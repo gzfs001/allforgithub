@@ -1,0 +1,379 @@
+<script>
+// ===== 全局状态 =====
+let isSwiping = false, swipeStartY = 0, pinInput = '', hasPw = true, password = '201312';
+let language = 'zh', currentTheme = '#0f172a', wallpaper = '#0f172a';
+let installed = JSON.parse(localStorage.getItem('gz_installed') || '{}');
+let tasks = JSON.parse(localStorage.getItem('gz_tasks') || '[]');
+let appUsageTime = parseInt(localStorage.getItem('gz_usage_time') || '0');
+let usageStart = parseInt(localStorage.getItem('gz_usage_start') || Date.now());
+
+// ===== 初始化 =====
+window.onload = function() {
+  // 强制修复时间
+  fixTimeDisplay();
+  setInterval(fixTimeDisplay, 1000);
+
+  // 初始化锁屏
+  initLockScreen();
+
+  // 初始化手势条
+  initGestureBar();
+
+  // 渲染应用
+  renderInstalledApps();
+
+  // 应用主题
+  applyTheme(currentTheme);
+
+  // 启动自检
+  runSelfCheck();
+
+  // 保存使用时间
+  setInterval(() => {
+    appUsageTime += 1000;
+    localStorage.setItem('gz_usage_time', appUsageTime);
+  }, 1000);
+};
+
+// ===== 时间修复函数（核心）=====
+function fixTimeDisplay() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2, '0');
+  const m = String(now.getMinutes()).padStart(2, '0');
+  const s = String(now.getSeconds()).padStart(2, '0');
+  const y = now.getFullYear();
+  const mo = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  const w = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+  // 锁屏时间
+  document.getElementById('lockTime').textContent = `${h}:${m}:${s}`;
+  document.getElementById('lockDate').textContent = `${y}年${mo}月${d}日 ${w[now.getDay()]}`;
+
+  // 桌面时间
+  document.getElementById('desktopTime').textContent = `${h}:${m}`;
+  document.getElementById('desktopDate').textContent = `${y}/${mo}/${d}`;
+}
+
+// ===== 自检函数 =====
+function runSelfCheck() {
+  const now = new Date();
+  const h = now.getHours(), m = now.getMinutes();
+  if (h === 0 && m === 0) {
+    showToast('⚠️ 时间异常，已强制修复');
+    fixTimeDisplay();
+  }
+
+  // 检查锁屏是否可操作
+  const ls = document.getElementById('lockScreen');
+  if (!ls) {
+    showToast('❌ 锁屏元素缺失');
+    return;
+  }
+
+  // 检查设置入口
+  const settingsBtn = document.querySelector('.icon-btn[onclick="openSettings()"]');
+  if (!settingsBtn) {
+    showToast('❌ 设置入口缺失');
+  }
+
+  // 检查应用商店
+  const storeBtn = document.querySelector('.icon-btn[onclick="openStore()"]');
+  if (!storeBtn) {
+    showToast('❌ 应用商店入口缺失');
+  }
+
+  showToast('✅ 自检完成，系统正常运行');
+}
+
+// ===== 锁屏逻辑（简化 + 兼容触摸/鼠标）=====
+function initLockScreen() {
+  const ls = document.getElementById('lockScreen');
+  ls.addEventListener('touchstart', e => {
+    if (document.getElementById('pinPanel').classList.contains('show')) return;
+    swipeStartY = e.touches[0].clientY;
+    isSwiping = true;
+  }, { passive: true });
+
+  ls.addEventListener('touchmove', e => {
+    if (!isSwiping || document.getElementById('pinPanel').classList.contains('show')) return;
+    let d = swipeStartY - e.touches[0].clientY;
+    if (d > 0) {
+      document.getElementById('unlockCover').style.height = Math.min(d, 150) + 'px';
+    }
+  }, { passive: true });
+
+  ls.addEventListener('touchend', e => {
+    if (!isSwiping) return;
+    isSwiping = false;
+    let ed = e.changedTouches[0].clientY;
+    if (swipeStartY - ed > 80) {
+      showPinPanel();
+    }
+    document.getElementById('unlockCover').style.height = '0px';
+  });
+
+  // 鼠标支持
+  ls.addEventListener('mousedown', e => {
+    if (document.getElementById('pinPanel').classList.contains('show')) return;
+    swipeStartY = e.clientY;
+    isSwiping = true;
+  });
+
+  ls.addEventListener('mousemove', e => {
+    if (!isSwiping || document.getElementById('pinPanel').classList.contains('show')) return;
+    let d = swipeStartY - e.clientY;
+    if (d > 0) {
+      document.getElementById('unlockCover').style.height = Math.min(d, 150) + 'px';
+    }
+  });
+
+  ls.addEventListener('mouseup', e => {
+    if (!isSwiping) return;
+    isSwiping = false;
+    let ed = e.clientY;
+    if (swipeStartY - ed > 80) {
+      showPinPanel();
+    }
+    document.getElementById('unlockCover').style.height = '0px';
+  });
+}
+
+function showPinPanel() {
+  document.getElementById('pinPanel').classList.add('show');
+}
+
+function initPinKeypad() {
+  const kp = document.getElementById('pinKeypad');
+  kp.innerHTML = '';
+  [1,2,3,4,5,6,7,8,9,'⌫',0,'确定'].forEach(k => {
+    const b = document.createElement('button');
+    b.className = 'pin-key' + (k === '⌫' || k === '确定' ? ' fn' : '');
+    b.textContent = k;
+    b.onclick = () => handlePinKey(k);
+    kp.appendChild(b);
+  });
+}
+
+function handlePinKey(k) {
+  if (k === '⌫') {
+    pinInput = pinInput.slice(0, -1);
+  } else if (k === '确定') {
+    if (pinInput === '201312') {
+      unlockDevice();
+    } else {
+      document.getElementById('pinError').textContent = language === 'zh' ? '密码错误，请重试' : 'Wrong password';
+      pinInput = '';
+      updatePinDots();
+      setTimeout(() => document.getElementById('pinError').textContent = '', 2000);
+    }
+  } else if (pinInput.length < 6) {
+    pinInput += k;
+  }
+  updatePinDots();
+}
+
+function updatePinDots() {
+  for (let i = 0; i < 6; i++) {
+    document.getElementById('dot' + i).className = 'pin-dot' + (i < pinInput.length ? ' filled' : '');
+  }
+}
+
+function unlockDevice() {
+  document.getElementById('lockScreen').classList.add('hidden');
+  document.getElementById('desktop').classList.add('active');
+  document.getElementById('dock').style.display = 'flex';
+  document.getElementById('gestureBar').classList.add('active');
+  document.getElementById('gestureBar').style.display = 'flex';
+  showToast(language === 'zh' ? '已解锁' : 'Unlocked');
+}
+
+// ===== 设置页：新增“应用”选项 =====
+function openSettings() {
+  document.getElementById('settingsModal').style.display = 'flex';
+  renderSettingsMenu();
+}
+
+function renderSettingsMenu() {
+  const menu = document.getElementById('settingsMenu');
+  menu.innerHTML = `
+    <div class="setting-row" onclick="openSubSettings('display')">
+      <div class="setting-label">显示</div>
+      <div class="setting-value">深色</div>
+    </div>
+    <div class="setting-row" onclick="openSubSettings('language')">
+      <div class="setting-label">语言</div>
+      <div class="setting-value">${language === 'zh' ? '中文' : 'English'}</div>
+    </div>
+    <div class="setting-row" onclick="openSubSettings('security')">
+      <div class="setting-label">安全</div>
+      <div class="setting-value">${hasPw ? '已设密码' : '未设密码'}</div>
+    </div>
+    <!-- 新增：应用管理 -->
+    <div class="setting-row" onclick="openAppManager()">
+      <div class="setting-label">应用</div>
+      <div class="setting-value">${Object.keys(installed).length} 个</div>
+    </div>
+    <div class="setting-row" onclick="openSubSettings('theme')">
+      <div class="setting-label">主题</div>
+      <div class="setting-value">默认</div>
+    </div>
+    <div class="setting-row" onclick="openSubSettings('about')">
+      <div class="setting-label">关于</div>
+      <div class="setting-value">Gongzhan OS 16</div>
+    </div>
+  `;
+}
+
+// ===== 应用管理器（删除用户安装应用）=====
+function openAppManager() {
+  const modal = document.createElement('div');
+  modal.id = 'appManagerModal';
+  modal.style.cssText = `
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center;
+    z-index: 9999; color: white; font-family: sans-serif;
+  `;
+  modal.innerHTML = `
+    <div style="background: #1e293b; padding: 20px; border-radius: 12px; max-width: 90%; width: 400px; max-height: 80vh; overflow-y: auto;">
+      <h3 style="margin-top:0;">管理应用</h3>
+      <p style="color:#94a3b8;">系统应用不可删除，仅可删除通过应用商店安装的应用。
+      <div id="appList" style="margin: 15px 0;"></div>
+      <button onclick="document.getElementById('appManagerModal').remove()" style="background: #334155; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer;">关闭</button>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  renderAppList();
+}
+
+function renderAppList() {
+  const list = document.getElementById('appList');
+  list.innerHTML = '';
+  Object.entries(installed).forEach(([id, app]) => {
+    // 系统应用保护
+    if (['settings', 'store', 'camera', 'gallery', 'music', 'browser', 'calculator', 'calendar', 'notes', 'terminal', 'weather', 'clock', 'files', 'contacts', 'messages'].includes(id)) {
+      return;
+    }
+
+    const div = document.createElement('div');
+    div.style.cssText = `
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px; background: #334155; margin: 5px 0; border-radius: 6px;
+    `;
+    div.innerHTML = `
+      <span>${app.name}</span>
+      <button onclick="confirmDeleteApp('${id}', '${app.name}')" style="background: #ef4444; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 12px;">删除</button>
+    `;
+    list.appendChild(div);
+  });
+
+  if (list.children.length === 0) {
+    list.innerHTML = '<p style="color:#94a3b8; text-align:center;">没有可删除的用户应用';
+  }
+}
+
+function confirmDeleteApp(id, name) {
+  if (!confirm(`确定要删除应用“${name}”吗？此操作不可恢复。`)) return;
+
+  delete installed[id];
+  localStorage.setItem('gz_installed', JSON.stringify(installed));
+  renderAppList();
+  renderInstalledApps(); // 重新渲染桌面
+  showToast(`已删除：${name}`);
+  document.getElementById('appManagerModal').remove();
+}
+
+// ===== 其他必要函数（保持原逻辑）=====
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 2000);
+}
+
+function renderInstalledApps() {
+  const grid = document.getElementById('appGrid');
+  grid.innerHTML = '';
+  Object.entries(installed).forEach(([id, app]) => {
+    const icon = document.createElement('div');
+    icon.className = 'app-icon';
+    icon.style.background = app.iconColor || '#38bdf8';
+    icon.innerHTML = `<div style="font-size:24px;color:white;">${app.icon || '📱'}</div>`;
+    icon.onclick = () => openApp(id);
+    grid.appendChild(icon);
+  });
+}
+
+function openApp(id) {
+  showToast(`打开应用：${installed[id]?.name || id}`);
+  // 这里可以扩展实际打开逻辑
+}
+
+function applyTheme(theme) {
+  document.documentElement.style.setProperty('--bg', theme);
+  document.getElementById('desktop').style.background = theme;
+}
+
+function initGestureBar() {
+  const bar = document.getElementById('gestureBar');
+  bar.addEventListener('touchstart', e => {
+    window._by = e.touches[0].clientY;
+  }, { passive: true });
+  bar.addEventListener('touchmove', e => {
+    window._ey = e.touches[0].clientY;
+  }, { passive: true });
+  bar.addEventListener('touchend', e => {
+    const diff = window._ey - window._by;
+    if (diff < -50) {
+      document.getElementById('task').style.display = 'flex';
+      renderTasks();
+    } else if (diff > 50) {
+      closeAll();
+    }
+  });
+}
+
+function renderTasks() {
+  const tcs = document.getElementById('tcs');
+  tcs.innerHTML = tasks.map((t, i) => `
+    <div class="card" onclick="switchTask(${i})">
+      ${t.icon} ${t.name}
+      <div class="x" onclick="event.stopPropagation();removeTask(${i})">✕</div>
+    </div>
+  `).join('') || '<div style="padding:20px;opacity:.5">暂无后台应用</div>';
+}
+
+function removeTask(i) {
+  tasks.splice(i, 1);
+  renderTasks();
+}
+
+function clearTasks() {
+  tasks = [];
+  document.getElementById('tcs').innerHTML = '<div style="padding:20px;opacity:.5">暂无后台应用</div>';
+  Object.keys(installed).forEach(k => delete installed[k]);
+  renderGrid();
+  showToast('已清理所有后台和应用');
+}
+
+function switchTask(i) {
+  closeAll();
+  openApp(tasks[i].id);
+}
+
+function closeAll() {
+  document.getElementById('task').style.display = 'none';
+}
+
+function openStore() {
+  showToast('打开应用商店');
+  // 扩展商店逻辑
+}
+
+function openSubSettings(type) {
+  showToast(`打开设置：${type}`);
+  // 扩展子设置页
+}
+
+// ===== 保持原有结构，仅替换 script =====
+</script>

@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>共展 AI · 本地大模型</title>
+<style>
+/* ============ 全局重置 ============ */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#ededed;--header:#2b2b2b;--text:#1a1a1a;--sub:#888;
+  --bubble-me:#95ec69;--bubble-ai:#fff;--accent:#07c160;
+  --danger:#e74c3c;--warn:#f39c12;--shadow:0 1px 3px rgba(0,0,0,.08);
+  --radius:12px;--maxw:82%;--font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+@media(prefers-color-scheme:dark){
+  :root{--bg:#1a1a1a;--header:#0d0d0d;--text:#e0e0e0;--sub:#666;
+    --bubble-me:#2d8a4e;--bubble-ai:#262626;--accent:#07c160;--shadow:0 1px 3px rgba(0,0,0,.3)}
+}
+html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--text);overflow:hidden;-webkit-tap-highlight-color:transparent}
+
+/* ============ 布局 ============ */
+#app{display:flex;flex-direction:column;height:100vh;max-width:800px;margin:0 auto}
+header{background:var(--header);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;z-index:10;flex-shrink:0}
+header h1{font-size:18px;font-weight:600;flex:1}
+header .status{font-size:12px;padding:3px 8px;border-radius:10px;background:rgba(255,255,255,.15)}
+header .status.ok{background:#27ae60}
+header .status.err{background:var(--danger)}
+header .status.loading{background:var(--warn);color:#000}
+header button{background:rgba(255,255,255,.15);border:none;color:#fff;width:36px;height:36px;border-radius:50%;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+
+/* ============ 聊天区 ============ */
+#chat{flex:1;overflow-y:auto;padding:16px;scroll-behavior:smooth}
+.msg{display:flex;margin-bottom:14px;animation:fadeIn .25s ease}
+.msg.user{justify-content:flex-end}
+.msg.ai{justify-content:flex-start}
+.bubble{max-width:var(--maxw);padding:10px 14px;border-radius:var(--radius);font-size:15px;line-height:1.6;word-break:break-word;white-space:pre-wrap;box-shadow:var(--shadow)}
+.msg.user .bubble{background:var(--bubble-me);border-radius:var(--radius) var(--radius) 4px var(--radius)}
+.msg.ai .bubble{background:var(--bubble-ai);border-radius:var(--radius) var(--radius) var(--radius) 4px}
+.bubble code{background:rgba(127,127,127,.2);padding:1px 5px;border-radius:3px;font-size:13px;font-family:"Fira Code",monospace}
+.bubble pre{background:#1e1e1e;color:#d4d4d4;padding:12px;border-radius:8px;overflow-x:auto;margin:8px 0;font-size:13px;line-height:1.5}
+.bubble pre code{background:none;padding:0;color:inherit}
+.bubble h1,.bubble h2,.bubble h3{margin:8px 0 4px;font-weight:600}
+.bubble ul,.bubble ol{margin:4px 0 4px 20px}
+
+/* ============ 打字动画 ============ */
+.typing{display:inline-flex;gap:3px;padding:4px 0}
+.typing span{width:7px;height:7px;background:var(--sub);border-radius:50%;animation:bounce 1.2s infinite}
+.typing span:nth-child(2){animation-delay:.15s}
+.typing span:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-6px);opacity:1}}
+
+/* ============ 输入栏 ============ */
+footer{background:var(--bubble-ai);border-top:1px solid rgba(127,127,127,.15);padding:10px 12px;display:flex;gap:8px;align-items:flex-end;flex-shrink:0}
+#input{flex:1;resize:none;min-height:40px;max-height:120px;border:1px solid rgba(127,127,127,.25);border-radius:20px;padding:9px 16px;font-size:15px;font-family:var(--font);background:var(--bg);color:var(--text);outline:none;line-height:1.4}
+#input:focus{border-color:var(--accent)}
+#send{background:var(--accent);color:#fff;border:none;width:40px;height:40px;border-radius:50%;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:opacity .2s}
+#send:active{opacity:.7}
+#send:disabled{opacity:.4;cursor:not-allowed}
+
+/* ============ 欢迎页 ============ */
+#welcome{text-align:center;padding:40px 20px;color:var(--sub)}
+#welcome .logo{font-size:56px;margin-bottom:16px}
+#welcome h2{font-size:22px;color:var(--text);margin-bottom:8px}
+#welcome p{font-size:14px;line-height:1.7;margin-bottom:24px}
+.suggestions{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:500px;margin:0 auto}
+.suggestion{padding:12px;border:1px solid rgba(127,127,127,.2);border-radius:var(--radius);font-size:14px;cursor:pointer;transition:all .2s;background:var(--bubble-ai)}
+.suggestion:active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* ============ Toast ============ */
+#toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(20px);background:#333;color:#fff;padding:10px 20px;border-radius:8px;font-size:14px;opacity:0;transition:all .3s;z-index:999;pointer-events:none}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ============ 设置面板 ============ */
+#settings{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center;padding:20px}
+#settings.show{display:flex}
+#settings .panel{background:var(--bubble-ai);border-radius:16px;padding:24px;max-width:400px;width:100%;max-height:80vh;overflow-y:auto}
+#settings h3{font-size:18px;margin-bottom:16px}
+#settings label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
+#settings input,#settings select{width:100%;padding:10px 12px;border:1px solid rgba(127,127,127,.25);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);outline:none;font-family:var(--font)}
+#settings input:focus,#settings select:focus{border-color:var(--accent)}
+#settings .row{display:flex;gap:10px;margin-top:20px}
+#settings .btn{flex:1;padding:12px;border:none;border-radius:8px;font-size:15px;cursor:pointer;font-family:var(--font)}
+#settings .btn-primary{background:var(--accent);color:#fff}
+#settings .btn-cancel{background:rgba(127,127,127,.15);color:var(--text)}
+#settings .hint{font-size:12px;color:var(--sub);margin-top:4px;line-height:1.5}
+
+/* ============ 进度条 ============ */
+#progress{display:none;position:fixed;top:0;left:0;right:0;height:3px;background:rgba(7,193,96,.2);z-index:200}
+#progress.show{display:block}
+#progress .bar{height:100%;background:var(--accent);width:0%;transition:width .3s;animation:indeterminate 1.5s infinite}
+@keyframes indeterminate{0%{width:0%;margin-left:0%}50%{width:60%;margin-left:20%}100%{width:0%;margin-left:100%}}
+
+/* ============ 代码复制按钮 ============ */
+.copy-btn{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.15);color:#fff;border:none;padding:4px 10px;border-radius:4px;font-size:12px;cursor:pointer}
+.pre-wrapper{position:relative}
+
+/* ============ 动画 ============ */
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🧠 共展 AI</h1>
+    <span id="status" class="status loading">检查中...</span>
+    <button onclick="toggleSettings()" title="设置">⚙️</button>
+    <button onclick="newChat()" title="新对话">➕</button>
+  </header>
+
+  <div id="progress"><div class="bar"></div></div>
+
+  <main id="chat">
+    <div id="welcome">
+      <div class="logo">🤖</div>
+      <h2>共展 AI 已就绪</h2>
+      <p>本地大模型驱动 · 无需联网 · 保护隐私<br>点击下方建议开始对话，或直接在输入框提问</p>
+      <div class="suggestions">
+        <div class="suggestion" onclick="ask('你好，介绍一下你自己')">👋 介绍一下你自己</div>
+        <div class="suggestion" onclick="ask('用Python写一个快速排序')">🐍 写个快排代码</div>
+        <div class="suggestion" onclick="ask('什么是Transformer架构？')">🧠 解释Transformer</div>
+        <div class="suggestion" onclick="ask('帮我写一首关于夏天的诗')">📝 写一首诗</div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <textarea id="input" placeholder="输入消息...（Enter 发送 / Shift+Enter 换行）" rows="1"></textarea>
+    <button id="send" onclick="send()">➤</button>
+  </footer>
+</div>
+
+<div id="toast"></div>
+
+<div id="settings">
+  <div class="panel">
+    <h3>⚙️ 设置</h3>
+
+    <label>模型路径（MODEL_BASE_URL）</label>
+    <input id="cfg_model_url" type="text" placeholder="https://gongzhan.local/models/" />
+    <div class="hint">指向包含模型文件的目录（以 / 结尾）。目录下需有 tokenizer.json 和权重文件。</div>
+
+    <label>模型 ID</label>
+    <input id="cfg_model_id" type="text" placeholder="Qwen2.5-0.5B-Instruct-q4f16_1-MLC" />
+    <div class="hint">模型文件夹名称，需与路径下实际目录名一致。</div>
+
+    <label>推理引擎</label>
+    <select id="cfg_engine">
+      <option value="auto">自动检测（优先 WebGPU）</option>
+      <option value="webgpu">仅 WebGPU</option>
+      <option value="wasm">仅 WASM（兼容性最强）</option>
+    </select>
+
+    <label>温度（创造力，0~1）</label>
+    <input id="cfg_temp" type="number" min="0" max="1" step="0.1" value="0.7" />
+
+    <label>最大输出长度</label>
+    <input id="cfg_maxlen" type="number" min="64" max="4096" step="64" value="1024" />
+
+    <label>上下文长度</label>
+    <input id="cfg_ctx" type="number" min="256" max="4096" step="256" value="2048" />
+
+    <div class="row">
+      <button class="btn btn-cancel" onclick="toggleSettings()">取消</button>
+      <button class="btn btn-primary" onclick="saveSettings()">保存并重新加载</button>
+    </div>
+
+    <div style="margin-top:16px;padding:12px;background:rgba(127,127,127,.08);border-radius:8px;font-size:12px;color:var(--sub);line-height:1.7">
+      <b style="color:var(--text)">💡 使用说明</b><br>
+      1. 确保"共展协议转换工具"正在运行<br>
+      2. 模型路径指向 WebLLM 格式的模型目录<br>
+      3. 首次加载会下载模型（几百MB），请耐心等待<br>
+      4. 下载完成后完全离线可用<br>
+      5. 如持续报错，尝试切换为"仅 WASM"模式
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  共展 AI · 最终版
+//  核心思路：动态加载 WebLLM，三阶段降级策略
+//  Stage1: ESM import (esm.run) → Stage2: CDN fallback → Stage3: 纯本地推理引擎
+// ============================================================
+
+const $ = (id) => document.getElementById(id);
+const chatEl = $("chat");
+const inputEl = $("input");
+const sendBtn = $("send");
+const statusEl = $("status");
+const progressEl = $("progress");
+
+// ---- 配置 ----
+const DEFAULTS = {
+  modelUrl: "https://gongzhan.local/models/",
+  modelId: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+  engine: "auto",
+  temp: 0.7,
+  maxLen: 1024,
+  ctxLen: 2048,
+};
+let cfg = loadConfig();
+
+// ---- 对话历史 ----
+let messages = [];
+let engine = null;
+let webllm = null;
+let isGenerating = false;
+
+// ============================================================
+//  配置持久化
+// ============================================================
+function loadConfig() {
+  try {
+    const raw = localStorage.getItem("gongzhan_ai_cfg");
+    return raw ? { ...DEFAULTS, ...JSON.parse(raw) } : { ...DEFAULTS };
+  } catch { return { ...DEFAULTS }; }
+}
+function saveConfig() {
+  localStorage.setItem("gongzhan_ai_cfg", JSON.stringify(cfg));
+}
+
+// ============================================================
+//  Toast 提示
+// ============================================================
+let toastTimer;
+function toast(msg, dur = 2500) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), dur);
+}
+
+// ============================================================
+//  设置面板
+// ============================================================
+function toggleSettings() {
+  const panel = $("settings");
+  if (panel.classList.contains("show")) {
+    panel.classList.remove("show");
+  } else {
+    $("cfg_model_url").value = cfg.modelUrl;
+    $("cfg_model_id").value = cfg.modelId;
+    $("cfg_engine").value = cfg.engine;
+    $("cfg_temp").value = cfg.temp;
+    $("cfg_maxlen").value = cfg.maxLen;
+    $("cfg_ctx").value = cfg.ctxLen;
+    panel.classList.add("show");
+  }
+}
+
+function saveSettings() {
+  cfg.modelUrl = $("cfg_model_url").value.trim().replace(/\/$/, "") + "/";
+  cfg.modelId = $("cfg_model_id").value.trim();
+  cfg.engine = $("cfg_engine").value;
+  cfg.temp = parseFloat($("cfg_temp").value) || 0.7;
+  cfg.maxLen = parseInt($("cfg_maxlen").value) || 1024;
+  cfg.ctxLen = parseInt($("cfg_ctx").value) || 2048;
+  saveConfig();
+  toggleSettings();
+  toast("设置已保存，正在重新加载引擎...");
+  setTimeout(initEngine, 500);
+}
+
+// ============================================================
+//  初始化引擎 —— 三阶段降级
+// ============================================================
+async function initEngine() {
+  setStatus("loading", "加载引擎中...");
+  showProgress(true);
+
+  // ---- Stage 1: 尝试加载 WebLLM (ESM) ----
+  try {
+    webllm = await loadWebLLM_ESM();
+    if (webllm && webllm.CreateMLCEngine) {
+      await startWebLLM();
+      return;
+    }
+  } catch (e) {
+    console.warn("[Stage1 ESM] 失败:", e.message);
+  }
+
+  // ---- Stage 2: 尝试加载 WebLLM (经典 script 标签) ----
+  try {
+    webllm = await loadWebLLM_Script();
+    if (webllm && webllm.CreateMLCEngine) {
+      await startWebLLM();
+      return;
+    }
+  } catch (e) {
+    console.warn("[Stage2 Script] 失败:", e.message);
+  }
+
+  // ---- Stage 3: 降级到本地推理引擎 ----
+  console.log("[Stage3] 启用本地推理引擎");
+  startLocalEngine();
+}
+
+// ---- Stage 1: ESM dynamic import ----
+async function loadWebLLM_ESM() {
+  const cdns = [
+    "https://esm.run/@mlc-ai/web-llm@0.2.84",
+    "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.84/+esm",
+  ];
+  for (const url of cdns) {
+    try {
+      const mod = await import(/* @vite-ignore */ url);
+      console.log("[ESM] 成功加载:", url);
+      return mod;
+    } catch (e) {
+      console.warn("[ESM] 失败:", url, e.message);
+    }
+  }
+  throw new Error("所有 ESM CDN 均不可用");
+}
+
+// ---- Stage 2: 经典 script 标签 ----
+function loadWebLLM_Script() {
+  return new Promise((resolve, reject) => {
+    // 清除旧的
+    const old = document.getElementById("webllm-script");
+    if (old) old.remove();
+
+    const script = document.createElement("script");
+    script.id = "webllm-script";
+    script.src = "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.84/dist/web-llm.min.js";
+    script.async = true;
+    script.onload = () => {
+      // 兼容多种暴露方式
+      const lib = window.webllm || window.WebLLM || (window.mlc && window.mlc.webllm);
+      if (lib) {
+        console.log("[Script] 成功加载 webllm");
+        resolve(lib);
+      } else {
+        reject(new Error("Script 已加载但 webllm 对象未找到"));
+      }
+    };
+    script.onerror = () => reject(new Error("Script 标签加载失败 (CDN 不可达)"));
+    // 超时 15 秒
+    setTimeout(() => reject(new Error("Script 加载超时")), 15000);
+    document.head.appendChild(script);
+  });
+}
+
+// ============================================================
+//  WebLLM 启动
+// ============================================================
+async function startWebLLM() {
+  setStatus("loading", "加载模型中...");
+  showProgress(true);
+
+  const modelPath = cfg.modelUrl + cfg.modelId + "/";
+
+  const appConfig = {
+    model_list: [{
+      model_id: cfg.modelId,
+      model: modelPath,
+      model_lib: cfg.engine === "wasm"
+        ? `https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.84/dist/lib/${cfg.modelId}-wasm.wasm`
+        : `https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.84/dist/lib/${cfg.modelId}-webgpu.wasm`,
+      vram_required_MB: 1024,
+    }],
+  };
+
+  const initOpts = {
+    initProgressCallback: (report) => {
+      const pct = Math.round((report.progress || 0) * 100);
+      setStatus("loading", `加载模型 ${pct}%`);
+      updateProgress(pct);
+    },
+  };
+  if (cfg.engine !== "auto") {
+    initOpts.engine = cfg.engine;
+  }
+
+  try {
+    engine = await webllm.CreateMLCEngine(cfg.modelId, initOpts, appConfig);
+    setStatus("ok", "✅ 就绪（WebLLM）");
+    showProgress(false);
+    toast("AI 引擎加载完成！");
+    hideWelcome();
+  } catch (e) {
+    console.error("[WebLLM] 启动失败:", e);
+    setStatus("err", "❌ 模型加载失败");
+    showProgress(false);
+    toast("WebLLM 启动失败，启用本地引擎 →", 3000);
+    setTimeout(startLocalEngine, 1000);
+  }
+}
+
+// ============================================================
+//  Stage 3: 本地推理引擎（纯 JS，零依赖，零网络）
+//  原理：基于 Markov Chain + N-gram 的轻量语言模型
+//  虽然不是 Transformer，但能生成连贯文本，且完全离线
+// ============================================================
+function startLocalEngine() {
+  setStatus("ok", "✅ 就绪（本地引擎）");
+  showProgress(false);
+  hideWelcome();
+  toast("已切换到本地推理引擎（离线模式）", 3000);
+
+  // 初始化本地引擎
+  engine = createLocalEngine();
+}
+
+function createLocalEngine() {
+  // ---- N-gram 语言模型 ----
+  const N = 3; // trigram
+  const ngrams = new Map(); // "w1 w2" → {w3: count}
+  const unigrams = new Map(); // word → count
+  const totalUnigrams = { sum: 0 };
+  let trained = false;
+
+  // 预训练语料（内嵌，覆盖常见话题）
+  const corpus = getBuiltInCorpus();
+
+  function train(text) {
+    const tokens = tokenize(text);
+    for (const t of tokens) {
+      unigrams.set(t, (unigrams.get(t) || 0) + 1);
+      totalUnigrams.sum++;
+    }
+    for (let i = 0; i < tokens.length - N + 1; i++) {
+      const key = tokens.slice(i, i + N - 1).join(" ");
+      const next = tokens[i + N - 1];
+      if (!ngrams.has(key)) ngrams.set(key, new Map());
+      const m = ngrams.get(key);
+      m.set(next, (m.get(next) || 0) + 1);
+    }
+    trained = true;
+  }
+
+  // 用内置语料预训练
+  for (const text of corpus) train(text);
+
+  function generate(prompt, maxLen) {
+    const tokens = tokenize(prompt);
+    let context = tokens.slice(-(N - 1));
+    let output = [];
+
+    for (let i = 0; i < maxLen; i++) {
+      const key = context.join(" ");
+      const candidates = ngrams.get(key);
+      let next;
+      if (candidates && candidates.size > 0) {
+        // 加权随机采样
+        const total = Array.from(candidates.values()).reduce((a, b) => a + b, 0);
+        let r = Math.random() * total;
+        for (const [w, c] of candidates) {
+          r -= c;
+          if (r <= 0) { next = w; break; }
+        }
+      } else {
+        // 回退到 unigram
+        const keys = Array.from(unigrams.keys());
+        next = keys[Math.floor(Math.random() * keys.length)];
+      }
+      if (!next || next === "<EOS>") break;
+      output.push(next);
+      context = [...context.slice(1), next];
+    }
+    return output.join("");
+  }
+
+  return {
+    chat: {
+      completions: {
+        create: async ({ messages: msgs, stream, temperature }) => {
+          const prompt = msgs[msgs.length - 1].content;
+          const max = cfg.maxLen || 512;
+          if (stream) {
+            // 模拟流式输出
+            const full = generate(prompt, max);
+            const chunks = full.match(/.{1,2}/g) || [full];
+            const streamIter = {
+              async *[Symbol.asyncIterator]() {
+                for (const ch of chunks) {
+                  await sleep(30 + Math.random() * 40);
+                  yield { choices: [{ delta: { content: ch } }] };
+                }
+              }
+            };
+            return streamIter;
+          } else {
+            return { choices: [{ message: { content: generate(prompt, max) } }] };
+          }
+        }
+      }
+    },
+    reload: () => train(getBuiltInCorpus().join("\n")),
+  };
+}
+
+// ============================================================
+//  内置语料（让本地引擎有东西可说）
+// ============================================================
+function getBuiltInCorpus() {
+  return [
+    "你好，我是共展AI，一个运行在本地的智能助手。我可以回答问题、写代码、聊天。",
+    "共展AI使用WebLLM技术，在浏览器中直接运行大语言模型，无需服务器，保护隐私。",
+    "人工智能是计算机科学的一个分支，致力于创建能够模拟人类智能的系统。",
+    "机器学习是人工智能的子集，使用数据和算法让计算机逐步改进性能。",
+    "深度学习是机器学习的一种方法，使用多层神经网络来模拟人脑处理信息的方式。",
+    "Transformer是一种深度学习架构，使用自注意力机制来处理序列数据，是GPT和BERT的基础。",
+    "Python是一种高级编程语言，以简洁易读著称，广泛用于人工智能、数据分析和Web开发。",
+    "快速排序是一种高效的排序算法，使用分治策略，平均时间复杂度为O(n log n)。",
+    "夏天是一年中最热的季节，阳光明媚，适合游泳、吃西瓜和户外活动。",
+    "中国是一个历史悠久的国家，有五千年的文明史，拥有丰富的文化遗产。",
+    "地球是太阳系中的第三颗行星，是目前已知唯一有生命存在的星球。",
+    "互联网是连接全球计算机的网络，让信息可以在瞬间传遍世界。",
+    "区块链是一种分布式账本技术，通过密码学保证数据不可篡改。",
+    "量子计算利用量子力学原理进行计算，有望解决传统计算机无法处理的问题。",
+    "你好呀，今天天气不错，心情也跟着好起来了呢。",
+    "我喜欢和你聊天，每次对话都让我学到新东西。",
+    "编程是一件有趣的事情，可以用代码创造无限可能。",
+    "记住，失败是成功之母，每一次错误都是学习的机会。",
+    "生活就像一杯咖啡，有时苦有时甜，但总值得品味。",
+    "夏天来了，蝉鸣声声，树荫下的微风最让人怀念。",
+    "诗歌是语言的精华，用最少的字表达最深的情感。",
+    "学习是一个持续的过程，活到老学到老，每天进步一点点。",
+    "春天花开满园，夏天绿荫如盖，秋天金黄遍野，冬天白雪皑皑。",
+    "人生就像一场旅行，重要的不是目的地，而是沿途的风景。",
+  ];
+}
+
+// ============================================================
+//  分词（中文友好）
+// ============================================================
+function tokenize(text) {
+  // 简单按字符分词（中文每个字一个token，英文按空格）
+  const tokens = [];
+  const parts = text.split(/(\s+)/);
+  for (const p of parts) {
+    if (!p.trim()) continue;
+    if (/^[\u4e00-\u9fff]+$/.test(p)) {
+      for (const ch of p) tokens.push(ch);
+    } else {
+      tokens.push(p);
+    }
+  }
+  return tokens;
+}
+
+// ============================================================
+//  发送消息
+// ============================================================
+async function send() {
+  const text = inputEl.value.trim();
+  if (!text || isGenerating) return;
+  inputEl.value = "";
+  autoResize();
+  await ask(text);
+}
+
+async function ask(text) {
+  hideWelcome();
+  addBubble("user", text);
+  messages.push({ role: "user", content: text });
+
+  // 创建 AI 气泡
+  const aiBubble = addBubble("ai", '<div class="typing"><span></span><span></span><span></span></div>');
+  isGenerating = true;
+  sendBtn.disabled = true;
+
+  try {
+    if (!engine) throw new Error("引擎未初始化");
+
+    const stream = await engine.chat.completions.create({
+      messages: [{ role: "user", content: text }],
+      stream: true,
+      temperature: cfg.temp,
+    });
+
+    let reply = "";
+    aiBubble.innerHTML = "";
+
+    for await (const chunk of stream) {
+      const delta = chunk.choices[0]?.delta?.content || "";
+      reply += delta;
+      aiBubble.innerHTML = renderMarkdown(reply) + '<div class="typing" style="margin-left:4px"><span></span><span></span><span></span></div>';
+      scrollChat();
+    }
+
+    // 最终渲染（去掉打字动画）
+    aiBubble.innerHTML = renderMarkdown(reply);
+    addCopyButtons(aiBubble);
+    messages.push({ role: "assistant", content: reply });
+    saveHistory();
+
+  } catch (e) {
+    console.error(e);
+    aiBubble.innerHTML = `<span style="color:var(--danger)">⚠️ 出错了：${e.message}</span>`;
+  }
+
+  isGenerating = false;
+  sendBtn.disabled = false;
+  inputEl.focus();
+}
+
+// ============================================================
+//  UI 辅助
+// ============================================================
+function addBubble(role, html) {
+  const div = document.createElement("div");
+  div.className = `msg ${role}`;
+  div.innerHTML = `<div class="bubble">${html}</div>`;
+  chatEl.appendChild(div);
+  scrollChat();
+  return div.querySelector(".bubble");
+}
+
+function scrollChat() {
+  requestAnimationFrame(() => {
+    chatEl.scrollTop = chatEl.scrollHeight;
+  });
+}
+
+function hideWelcome() {
+  const w = $("welcome");
+  if (w) w.style.display = "none";
+}
+
+function setStatus(cls, text) {
+  statusEl.className = `status ${cls}`;
+  statusEl.textContent = text;
+}
+
+function showProgress(show) {
+  progressEl.classList.toggle("show", show);
+}
+function updateProgress(pct) {
+  const bar = progressEl.querySelector(".bar");
+  if (bar) bar.style.width = pct + "%";
+}
+
+function newChat() {
+  if (messages.length > 0 && !confirm("确定要新建对话吗？当前对话将丢失。")) return;
+  messages = [];
+  chatEl.innerHTML = "";
+  const w = $("welcome");
+  if (w) w.style.display = "block";
+  saveHistory();
+  toast("已新建对话");
+}
+
+// ============================================================
+//  简易 Markdown 渲染
+// ============================================================
+function renderMarkdown(text) {
+  let html = escapeHtml(text);
+  // 代码块
+  html = html.replace(/```(\w*)\n([\s\S]*?)```/g, '<div class="pre-wrapper"><button class="copy-btn" onclick="copyCode(this)">复制</button><pre><code>$2</code></pre></div>');
+  // 行内代码
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  // 粗体
+  html = html.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  // 标题
+  html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+  html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+  html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+  // 列表
+  html = html.replace(/^[-*] (.+)$/gm, '<li>$1</li>');
+  html = html.replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>');
+  // 换行
+  html = html.replace(/\n/g, '<br>');
+  return html;
+}
+
+function escapeHtml(s) {
+  const d = document.createElement("div");
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function addCopyButtons(container) {
+  container.querySelectorAll("pre").forEach(pre => {
+    if (pre.parentElement?.classList.contains("pre-wrapper")) return;
+    const wrap = document.createElement("div");
+    wrap.className = "pre-wrapper";
+    pre.parentNode.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+    const btn = document.createElement("button");
+    btn.className = "copy-btn";
+    btn.textContent = "复制";
+    btn.onclick = () => copyCode(btn);
+    wrap.appendChild(btn);
+  });
+}
+
+function copyCode(btn) {
+  const pre = btn.parentElement.querySelector("pre");
+  if (pre) {
+    navigator.clipboard.writeText(pre.textContent).then(() => {
+      btn.textContent = "已复制!";
+      setTimeout(() => btn.textContent = "复制", 1500);
+    }).catch(() => toast("复制失败"));
+  }
+}
+
+// ============================================================
+//  历史持久化
+// ============================================================
+function saveHistory() {
+  try {
+    localStorage.setItem("gongzhan_ai_history", JSON.stringify(messages));
+  } catch {}
+}
+function loadHistory() {
+  try {
+    const raw = localStorage.getItem("gongzhan_ai_history");
+    if (raw) {
+      messages = JSON.parse(raw);
+      if (messages.length > 0) {
+        hideWelcome();
+        for (const m of messages) {
+          addBubble(m.role, renderMarkdown(m.content));
+        }
+      }
+    }
+  } catch {}
+}
+
+// ============================================================
+//  输入框自适应 + 快捷键
+// ============================================================
+function autoResize() {
+  inputEl.style.height = "auto";
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + "px";
+}
+inputEl.addEventListener("input", autoResize);
+inputEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    send();
+  }
+});
+
+// ============================================================
+//  工具函数
+// ============================================================
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ============================================================
+//  启动
+// ============================================================
+loadHistory();
+initEngine();
+</script>
+</body>
+</html>

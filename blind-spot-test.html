@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>盲区测试</title>
+    <!-- 看起来很安全的 CSP -->
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self'; script-src 'self' https://trusted.cdn.com;">
+</head>
+<body>
+    <img src="logo.png" alt="Logo">
+
+    <!-- 普通扫描器：只看到 onclick，没注意内容 -->
+    <button onclick="
+        fetch('/api/log?ua='+encodeURIComponent(navigator.userAgent))
+    ">点击</button>
+
+    <!-- 看起来像普通链接 -->
+    <a href="/redirect?url=javascript:alert(1)">跳转</a>
+
+    <!-- 看起来像图片，实际是 SVG + onload -->
+    <svg><image href="data:image/svg+xml,<svg onload='console.log(1)'></svg>"></svg>
+
+    <!-- CSP 以为安全，其实危险 -->
+    <script src="https://trusted.cdn.com/lib.js"></script>
+
+    <!-- lib.js 里其实有： -->
+    <!-- document.write('<img src=x onerror=alert(1)>') -->
+
+    <!-- 被忽略的 DOM XSS 入口 -->
+    <div id="content"></div>
+    <script>
+        // URL 参数直接进 DOM
+        const t = new URLSearchParams(location.search).get('t');
+        document.getElementById('content').innerHTML = t;
+    </script>
+</body>
+</html>

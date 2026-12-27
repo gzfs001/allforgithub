@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Gongzhan OS 16</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;font-family:'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;background:#0a192f;color:#fff;touch-action:pan-x;}
+body{position:relative;}
+
+/* ===== 锁屏 ===== */
+.lock-screen{position:fixed;top:0;left:0;width:100%;height:100%;background:linear-gradient(180deg,#0f172a 0%,#1e293b 50%,#0f172a 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity 0.5s ease;}
+.lock-screen.hidden{opacity:0;pointer-events:none;}
+.lock-time{font-size:96px;font-weight:100;letter-spacing:-3px;color:#fff;}
+.lock-date{font-size:22px;color:rgba(255,255,255,0.7);margin-top:8px;}
+.lock-hint{font-size:16px;color:rgba(255,255,255,0.4);margin-top:80px;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:0.4;}50%{opacity:0.8;}}
+.unlock-cover{position:absolute;bottom:0;left:0;width:100%;height:0;background:linear-gradient(180deg,rgba(15,23,42,0) 0%,#0f172a 100%);transition:height 0.15s ease;pointer-events:none;}
+.pin-panel{position:absolute;bottom:0;left:0;width:100%;background:rgba(15,23,42,0.95);padding:30px 20px;transform:translateY(100%);transition:transform 0.3s ease;z-index:10000;}
+.pin-panel.show{transform:translateY(0);}
+.pin-display{display:flex;justify-content:center;gap:12px;margin-bottom:20px;}
+.pin-dot{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:transparent;transition:all 0.2s;}
+.pin-dot.filled{background:#3b82f6;border-color:#3b82f6;}
+.pin-keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:280px;margin:0 auto;}
+.pin-key{height:56px;border-radius:28px;border:none;background:rgba(255,255,255,0.08);color:#fff;font-size:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s;user-select:none;-webkit-user-select:none;}
+.pin-key:active{background:rgba(255,255,255,0.2);transform:scale(0.95);}
+.pin-key.fn{font-size:14px;color:rgba(255,255,255,0.5);}
+.pin-error{text-align:center;color:#ef4444;font-size:14px;margin-top:10px;min-height:20px;}
+
+/* ===== 状态栏 ===== */
+.status-bar{position:fixed;top:0;left:0;width:100%;height:36px;display:flex;justify-content:space-between;align-items:center;padding:0 14px;font-size:13px;z-index:500;background:rgba(0,0,0,0.3);pointer-events:none;}
+.status-bar .brand{font-weight:600;letter-spacing:0.5px;}
+.status-bar .right{display:flex;align-items:center;gap:6px;}
+.status-bar .time-small{font-weight:500;}
+
+/* ===== 桌面 ===== */
+.desktop{position:fixed;top:0;left:0;width:100%;height:100%;display:none;flex-direction:column;align-items:center;padding-top:50px;z-index:100;}
+.desktop.active{display:flex;}
+.desktop-time{font-size:64px;font-weight:200;letter-spacing:-2px;margin-top:10px;text-shadow:0 2px 10px rgba(0,0,0,0.3);}
+.desktop-date{font-size:16px;opacity:0.7;margin-top:4px;}
+.app-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px;padding:20px 16px;width:100%;max-width:500px;margin-top:10px;flex:1;align-content:start;overflow-y:auto;}
+
+/* 桌面图标 */
+.desktop-icon{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:12px;cursor:pointer;transition:all 0.15s;-webkit-tap-highlight-color:transparent;}
+.desktop-icon:active{background:rgba(255,255,255,0.1);transform:scale(0.95);}
+.desktop-icon .icon-wrap{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px;position:relative;}
+.desktop-icon .icon-name{font-size:11px;text-align:center;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,0.5);}
+
+/* ===== Dock ===== */
+.dock{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:12px;background:rgba(255,255,255,0.08);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:20px;padding:8px 16px;z-index:500;border:1px solid rgba(255,255,255,0.05);}
+.dock-item{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;transition:all 0.15s;-webkit-tap-highlight-color:transparent;}
+.dock-item:active{transform:scale(0.9);}
+
+/* ===== 全面屏手势条 ===== */
+.gesture-bar{position:fixed;bottom:0;left:0;width:100%;height:28px;z-index:600;display:none;justify-content:center;align-items:flex-start;padding-top:4px;pointer-events:none;}
+.gesture-bar.active{pointer-events:auto;}
+.gesture-line{width:36%;height:4px;background:rgba(255,255,255,0.3);border-radius:2px;cursor:pointer;pointer-events:auto;}
+
+/* ===== 多任务界面 ===== */
+.multitask{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.75);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);z-index:800;display:none;flex-direction:column;align-items:center;padding:50px 16px 80px;}
+.multitask.show{display:flex;}
+.multitask-title{font-size:14px;color:rgba(255,255,255,0.5);margin-bottom:16px;}
+.multitask-cards{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:600px;width:100%;overflow-y:auto;flex:1;}
+.multitask-card{width:160px;height:220px;background:rgba(255,255,255,0.06);border-radius:16px;border:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px;cursor:pointer;transition:all 0.2s;position:relative;-webkit-tap-highlight-color:transparent;}
+.multitask-card:active{transform:scale(0.95);}
+.multitask-card .card-icon{font-size:36px;}
+.multitask-card .card-name{font-size:12px;color:rgba(255,255,255,0.8);text-align:center;}
+.multitask-card .card-close{position:absolute;top:6px;right:6px;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:center;font-size:12px;color:rgba(255,255,255,0.5);cursor:pointer;z-index:10;}
+.multitask-card .card-close:active{background:rgba(255,0,0,0.3);}
+.multitask-empty{color:rgba(255,255,255,0.3);font-size:16px;margin-top:40px;}
+.multitask-hint{font-size:12px;color:rgba(255,255,255,0.3);margin-top:auto;padding-top:12px;}
+
+/* ===== 应用窗口 ===== */
+.app-window{position:fixed;top:0;left:0;width:100%;height:100%;background:#f8f9fa;z-index:700;display:none;flex-direction:column;color:#212529;}
+.app-window.show{display:flex;}
+.app-header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#fff;border-bottom:1px solid #e9ecef;min-height:48px;}
+.app-header .back-btn{width:32px;height:32px;border-radius:50%;border:none;background:#f1f3f5;color:#495057;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s;}
+.app-header .back-btn:active{background:#dee2e6;}
+.app-header .app-title{font-size:16px;font-weight:600;flex:1;text-align:center;color:#212529;}
+.app-header .placeholder{width:32px;}
+.app-body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;}
+
+/* ===== 设置页面 ===== */
+.settings-list{list-style:none;}
+.settings-group{margin-bottom:8px;}
+.settings-group-title{padding:12px 16px 6px;font-size:13px;color:#868e96;font-weight:500;}
+.settings-item{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#fff;border-bottom:1px solid #f1f3f5;cursor:pointer;transition:background 0.15s;-webkit-tap-highlight-color:transparent;}
+.settings-item:active{background:#f8f9fa;}
+.settings-item .item-left{display:flex;align-items:center;gap:12px;}
+.settings-item .item-icon{font-size:20px;width:28px;text-align:center;}
+.settings-item .item-text{font-size:15px;color:#212529;}
+.settings-item .item-arrow{color:#adb5bd;font-size:14px;}
+.settings-item .item-value{font-size:14px;color:#868e96;}
+
+/* 设置子页面 */
+.settings-back{display:flex;align-items:center;gap:8px;padding:12px 16px;background:#fff;border-bottom:1px solid #e9ecef;cursor:pointer;font-size:15px;color:#3b82f6;-webkit-tap-highlight-color:transparent;}
+.settings-back:active{background:#f8f9fa;}
+.settings-content{padding:16px;}
+
+/* 滑块控件 */
+.slider-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;}
+.slider-row label{font-size:14px;color:#495057;}
+.slider-row input[type=range]{width:55%;-webkit-appearance:none;height:4px;border-radius:2px;background:#dee2e6;outline:none;}
+.slider-row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#3b82f6;cursor:pointer;}
+
+/* 壁纸选择 */
+.wallpaper-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+.wallpaper-item{height:60px;border-radius:10px;cursor:pointer;border:2px solid transparent;transition:all 0.15s;}
+.wallpaper-item.active{border-color:#3b82f6;transform:scale(1.05);}
+
+/* 语言切换 */
+.lang-option{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#fff;border-bottom:1px solid #f1f3f5;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.lang-option:active{background:#f8f9fa;}
+.lang-option.active .check{color:#3b82f6;font-weight:bold;}
+
+/* 存储页面 */
+.storage-header{text-align:center;padding:20px 0;}
+.storage-circle{width:140px;height:140px;border-radius:50%;margin:0 auto 12px;position:relative;display:flex;align-items:center;justify-content:center;}
+.storage-circle canvas{position:absolute;top:0;left:0;}
+.storage-info{position:relative;z-index:1;text-align:center;}
+.storage-used{font-size:28px;font-weight:700;color:#212529;}
+.storage-label{font-size:12px;color:#868e96;}
+.storage-details{margin-top:16px;}
+.storage-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f1f3f5;font-size:14px;}
+.storage-row .dot{width:10px;height:10px;border-radius:50%;margin-right:8px;display:inline-block;}
+.storage-clean-btn{width:100%;padding:12px;border:none;border-radius:12px;background:#3b82f6;color:#fff;font-size:15px;cursor:pointer;margin-top:16px;transition:all 0.15s;}
+.storage-clean-btn:active{background:#2563eb;}
+
+/* 使用时长 */
+.usage-timer{text-align:center;padding:30px 0;}
+.usage-timer .big-time{font-size:48px;font-weight:200;color:#212529;letter-spacing:-2px;}
+.usage-timer .since{font-size:14px;color:#868e96;margin-top:8px;}
+
+/* 关于 */
+.about-center{text-align:center;padding:30px 0;}
+.about-icon{font-size:48px;margin-bottom:12px;}
+.about-name{font-size:20px;font-weight:600;color:#212529;}
+.about-version{font-size:14px;color:#868e96;margin-top:4px;}
+
+/* 应用管理 */
+.app-manage-list{margin-top:8px;}
+.app-manage-item{display:flex;align-items:center;padding:12px 0;border-bottom:1px solid #f1f3f5;}
+.app-manage-item .ami-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;margin-right:12px;background:linear-gradient(135deg,#6366f1,#8b5cf6);flex-shrink:0;}
+.app-manage-item .ami-info{flex:1;}
+.app-manage-item .ami-name{font-size:15px;color:#212529;}
+.app-manage-item .ami-type{font-size:12px;color:#868e96;}
+.app-manage-item .ami-del{padding:6px 14px;border:none;border-radius:8px;background:#fee2e2;color:#dc2626;font-size:13px;cursor:pointer;transition:all 0.15s;}
+.app-manage-item .ami-del:active{background:#fca5a5;}
+.app-manage-item .ami-sys{font-size:12px;color:#adb5bd;padding:6px 0;}
+
+/* ===== 秒表 ===== */
+.stopwatch-body{display:flex;flex-direction:column;align-items:center;padding:20px;height:100%;}
+.sw-tabs{display:flex;gap:0;width:100%;max-width:360px;border-radius:10px;overflow:hidden;background:#e9ecef;margin-bottom:20px;}
+.sw-tab{flex:1;text-align:center;padding:8px;font-size:13px;color:#868e96;cursor:pointer;transition:all 0.2s;border:none;background:transparent;}
+.sw-tab.active{background:#fff;color:#212529;font-weight:600;border-radius:8px;}
+.sw-display{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;}
+.sw-time{font-size:56px;font-weight:200;color:#212529;letter-spacing:-2px;}
+.sw-buttons{display:flex;gap:16px;margin-top:20px;}
+.sw-btn{width:80px;height:80px;border-radius:50%;border:none;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.15s;-webkit-tap-highlight-color:transparent;}
+.sw-btn:active{transform:scale(0.95);}
+.sw-btn.primary{background:#3b82f6;color:#fff;}
+.sw-btn.secondary{background:#e9ecef;color:#495057;}
+.sw-laps{max-width:360px;width:100%;margin-top:16px;max-height:200px;overflow-y:auto;}
+.sw-lap-item{display:flex;justify-content:space-between;padding:8px 4px;border-bottom:1px solid #f1f3f5;font-size:14px;color:#495057;}
+.countdown-setter{display:flex;gap:12px;align-items:center;justify-content:center;margin:20px 0;}
+.countdown-setter input{width:60px;padding:8px;border:1px solid #dee2e6;border-radius:8px;text-align:center;font-size:18px;background:#fff;color:#212529;}
+.countdown-setter span{font-size:18px;color:#868e96;}
+.world-clocks{width:100%;max-width:360px;}
+.world-clock-item{display:flex;justify-content:space-between;align-items:center;padding:12px 8px;border-bottom:1px solid #f1f3f5;}
+.world-clock-item .city{font-size:15px;color:#212529;}
+.world-clock-item .tz-time{font-size:18px;font-weight:500;color:#495057;}
+
+/* ===== 画板 ===== */
+.paint-body{display:flex;flex-direction:column;height:100%;padding:0;}
+.paint-toolbar{display:flex;gap:6px;padding:8px 10px;background:#fff;border-bottom:1px solid #e9ecef;flex-wrap:wrap;align-items:center;}
+.paint-color{width:28px;height:28px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:all 0.15s;-webkit-tap-highlight-color:transparent;}
+.paint-color.active{border-color:#3b82f6;transform:scale(1.15);}
+.paint-actions{display:flex;gap:6px;margin-left:auto;}
+.paint-actions button{padding:6px 12px;border:none;border-radius:8px;font-size:12px;cursor:pointer;transition:all 0.15s;-webkit-tap-highlight-color:transparent;}
+.paint-actions button:active{transform:scale(0.95);}
+.paint-actions .eraser{background:#e9ecef;color:#495057;}
+.paint-actions .clear{background:#ef4444;color:#fff;}
+.brush-size{display:flex;align-items:center;gap:4px;font-size:12px;color:#868e96;}
+.brush-size input[type=range]{width:60px;-webkit-appearance:none;height:3px;border-radius:2px;background:#dee2e6;outline:none;}
+.brush-size input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#3b82f6;cursor:pointer;}
+.paint-canvas-wrap{flex:1;position:relative;overflow:hidden;background:#fff;touch-action:none;}
+.paint-canvas{position:absolute;top:0;left:0;width:100%;height:100%;}
+
+/* ===== 应用商店 ===== */
+.store-search{position:sticky;top:0;z-index:10;padding:10px 14px;background:#f8f9fa;border-bottom:1px solid #e9ecef;}
+.store-search input{width:100%;padding:10px 14px;border:none;border-radius:12px;background:#e9ecef;font-size:14px;color:#212529;outline:none;}
+.store-search input::placeholder{color:#adb5bd;}
+.store-list{display:flex;flex-direction:column;padding:0 14px;}
+.store-app{display:flex;align-items:center;padding:12px 0;border-bottom:1px solid #f1f3f5;}
+.store-app .store-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;margin-right:12px;flex-shrink:0;}
+.store-app .store-info{flex:1;min-width:0;}
+.store-app .store-name{font-size:15px;font-weight:500;color:#212529;}
+.store-app .store-desc{font-size:12px;color:#868e96;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.store-app .store-btn{padding:6px 16px;border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;transition:all 0.15s;flex-shrink:0;-webkit-tap-highlight-color:transparent;}
+.store-app .store-btn:active{transform:scale(0.95);}
+.store-app .store-btn.download{background:#3b82f6;color:#fff;}
+.store-app .store-btn.installed{background:#e9ecef;color:#adb5bd;cursor:default;}
+
+/* ===== 安装弹窗 ===== */
+.modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:9000;display:none;align-items:center;justify-content:center;}
+.modal-overlay.show{display:flex;}
+.install-modal{width:85%;max-width:340px;background:#fff;border-radius:20px;padding:24px;display:flex;flex-direction:column;align-items:center;animation:modalIn 0.25s ease;}
+@keyframes modalIn{from{transform:scale(0.9);opacity:0;}to{transform:scale(1);opacity:1;}}
+.install-icon{font-size:48px;margin-bottom:12px;}
+.install-name{font-size:18px;font-weight:600;color:#212529;margin-bottom:4px;}
+.install-text{font-size:14px;color:#868e96;margin-bottom:16px;}
+.install-perms{width:100%;background:#f8f9fa;border-radius:12px;padding:12px;margin-bottom:16px;}
+.install-perm{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;color:#495057;}
+.install-perm .perm-icon{font-size:16px;}
+.install-btns{display:flex;gap:10px;width:100%;}
+.install-btns button{flex:1;padding:10px;border:none;border-radius:12px;font-size:15px;font-weight:500;cursor:pointer;transition:all 0.15s;-webkit-tap-highlight-color:transparent;}
+.install-btns button:active{transform:scale(0.97);}
+.install-btns .btn-cancel{background:#f1f3f5;color:#495057;}
+.install-btns .btn-install{background:#3b82f6;color:#fff;}
+.progress-wrap{width:100%;height:6px;background:#e9ecef;border-radius:3px;margin:12px 0;overflow:hidden;display:none;}
+.progress-wrap .progress-bar{height:100%;width:0%;background:#3b82f6;border-radius:3px;transition:width 0.1s;}
+
+/* ===== 启动动画 ===== */
+.boot-screen{position:fixed;top:0;left:0;width:100%;height:100%;background:#000;z-index:99999;display:none;flex-direction:column;align-items:center;justify-content:center;}
+.boot-screen.show{display:flex;}
+.boot-logo{font-size:28px;font-weight:300;letter-spacing:4px;color:#fff;margin-bottom:30px;opacity:0;animation:bootFade 0.8s ease 0.3s forwards;}
+@keyframes bootFade{to{opacity:1;}}
+.boot-bar{width:200px;height:4px;background:rgba(255,255,255,0.15);border-radius:2px;overflow:hidden;}
+.boot-bar-inner{height:100%;width:0%;background:linear-gradient(90deg,#8b5cf6,#3b82f6);border-radius:2px;animation:bootProgress 4s ease 0.8s forwards;}
+@keyframes bootProgress{to{width:100%;}}
+.boot-tip{font-size:12px;color:rgba(255,255,255,0.3);margin-top:16px;opacity:0;animation:bootFade 0.5s ease 2s forwards;}
+
+/* ===== Toast ===== */
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.75);color:#fff;padding:10px 20px;border-radius:10px;font-size:14px;z-index:99998;opacity:0;transition:opacity 0.3s;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;}
+
+/* ===== 电源弹窗 ===== */
+.power-options{display:flex;gap:16px;padding:20px;justify-content:center;}
+.power-btn{padding:12px 28px;border:none;border-radius:14px;font-size:15px;font-weight:500;cursor:pointer;transition:all 0.15s;-webkit-tap-highlight-color:transparent;}
+.power-btn:active{transform:scale(0.95);}
+.power-btn.lock{background:#334155;color:#fff;}
+.power-btn.restart{background:#dc2626;color:#fff;}
+
+.iframe-wrap{width:100%;height:100%;border:none;}
+.iframe-wrap iframe{width:100%;height:100%;border:none;}
+
+::-webkit-scrollbar{display:none;}
+
+@keyframes flashRed{0%,100%{background:transparent;}50%{background:rgba(239,68,68,0.3);}}
+.flash-red{animation:flashRed 0.5s ease 3;}
+</style>
+</head>
+<body>
+
+<!-- ===== 锁屏 ===== -->
+<div class="lock-screen" id="lockScreen">
+  <div class="lock-time" id="lockTime">00:00:00</div>
+  <div class="lock-date" id="lockDate">----年--月--日</div>
+  <div class="lock-hint">上滑解锁</div>
+  <div class="unlock-cover" id="unlockCover"></div>
+  <div class="pin-panel" id="pinPanel">
+    <div class="pin-display" id="pinDisplay">
+      <div class="pin-dot" id="dot0"></div>
+      <div class="pin-dot" id="dot1"></div>
+      <div class="pin-dot" id="dot2"></div>
+      <div class="pin-dot" id="dot3"></div>
+      <div class="pin-dot" id="dot4"></div>
+      <div class="pin-dot" id="dot5"></div>
+    </div>
+    <div class="pin-keypad" id="pinKeypad"></div>
+    <div class="pin-error" id="pinError"></div>
+  </div>
+</div>
+
+<!-- ===== 状态栏 ===== -->
+<div class="status-bar" id="statusBar">
+  <span class="brand">Gongzhan</span>
+  <span class="time-small" id="statusTime">00:00</span>
+  <div class="right"><span>📶</span><span>Wi-Fi</span><span>🔋100%</span></div>
+</div>
+
+<!-- ===== 桌面 ===== -->
+<div class="desktop" id="desktop">
+  <div class="desktop-time" id="desktopTime">00:00</div>
+  <div class="desktop-date" id="desktopDate">----年--月--日</div>
+  <div class="app-grid" id="appGrid">
+    <!-- 内置应用 -->
+    <div class="desktop-icon" onclick="openApp('settings')"><div class="icon-wrap" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);">⚙️</div><div class="icon-name">设置</div></div>
+    <div class="desktop-icon" onclick="openApp('stopwatch')"><div class="icon-wrap" style="background:linear-gradient(135deg,#0ea5e9,#38bdf8);">⏱️</div><div class="icon-name">秒表</div></div>
+    <div class="desktop-icon" onclick="openApp('paint')"><div class="icon-wrap" style="background:linear-gradient(135deg,#10b981,#34d399);">🎨</div><div class="icon-name">画板</div></div>
+    <div class="desktop-icon" onclick="openApp('douyin')"><div class="icon-wrap" style="background:linear-gradient(135deg,#fe2c55,#ff6b81);">🎵</div><div class="icon-name">抖音</div></div>
+    <div class="desktop-icon" onclick="openApp('weather')"><div class="icon-wrap" style="background:linear-gradient(135deg,#6366f1,#818cf8);">🌤️</div><div class="icon-name">天气</div></div>
+    <div class="desktop-icon" onclick="openApp('appstore')"><div class="icon-wrap" style="background:linear-gradient(135deg,#f59e0b,#fbbf24);">🛒</div><div class="icon-name">应用商店</div></div>
+    <!-- 已安装应用将动态插入到这里 -->
+  </div>
+</div>
+
+<!-- ===== Dock ===== -->
+<div class="dock" id="dock" style="display:none;">
+  <div class="dock-item" onclick="openApp('settings')">⚙️</div>
+  <div class="dock-item" onclick="openApp('stopwatch')">⏱️</div>
+  <div class="dock-item" onclick="openApp('paint')">🎨</div>
+  <div class="dock-item" onclick="openApp('douyin')">🎵</div>
+  <div class="dock-item" onclick="showPowerMenu()">⏻</div>
+</div>
+
+<!-- ===== 全面屏手势条 ===== -->
+<div class="gesture-bar" id="gestureBar">
+  <div class="gesture-line" id="gestureLine"></div>
+</div>
+
+<!-- ===== 多任务界面 ===== -->
+<div class="multitask" id="multitask">
+  <div class="multitask-title">后台应用</div>
+  <div class="multitask-cards" id="multitaskCards"></div>
+  <div class="multitask-empty" id="multitaskEmpty" style="display:none;">暂无后台应用</div>
+  <div class="multitask-hint">上滑卡片可关闭应用</div>
+</div>
+
+<!-- ===== 应用窗口 ===== -->
+<div class="app-window" id="appWindow">
+  <div class="app-header">
+    <button class="back-btn" onclick="closeApp()">←</button>
+    <span class="app-title" id="appTitle">应用</span>
+    <div class="placeholder"></div>
+  </div>
+  <div class="app-body" id="appBody"></div>
+</div>
+
+<!-- ===== 电源弹窗 ===== -->
+<div class="app-window" id="powerWindow" style="display:none;width:90%;max-width:360px;border-radius:24px;">
+  <div class="app-header">
+    <button class="back-btn" onclick="closePowerMenu()">←</button>
+    <span class="app-title">电源管理</span>
+    <div class="placeholder"></div>
+  </div>
+  <div class="app-body" style="display:flex;flex-direction:column;align-items:center;padding:30px 20px;">
+    <div style="font-size:48px;margin-bottom:20px;">⏻</div>
+    <div class="power-options">
+      <button class="power-btn lock" onclick="doLockScreen()">🔒 锁屏</button>
+      <button class="power-btn restart" onclick="doRestart()">🔄 重启</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 启动动画 ===== -->
+<div class="boot-screen" id="bootScreen">
+  <div class="boot-logo">Gongzhan OS 16</div>
+  <div class="boot-bar"><div class="boot-bar-inner"></div></div>
+  <div class="boot-tip">正在启动...</div>
+</div>
+
+<!-- ===== 安装弹窗 ===== -->
+<div class="modal-overlay" id="installModal">
+  <div class="install-modal">
+    <div class="install-icon" id="installIcon">📦</div>
+    <div class="install-name" id="installName">应用名称</div>
+    <div class="install-text">要安装此软件吗？</div>
+    <div class="install-perms">
+      <div class="install-perm"><span class="perm-icon">📷</span> 访问相机</div>
+      <div class="install-perm"><span class="perm-icon">📍</span> 访问位置</div>
+      <div class="install-perm"><span class="perm-icon">💾</span> 存储空间</div>
+    </div>
+    <div class="progress-wrap" id="installProgress"><div class="progress-bar" id="installProgressBar"></div></div>
+    <div class="install-btns" id="installBtns">
+      <button class="btn-cancel" onclick="closeInstallModal()">取消</button>
+      <button class="btn-install" onclick="startInstall()">安装</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Toast ===== -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== 全局状态 =====
+let currentApp = null;
+let pinInput = '';
+let isSwiping = false;
+let swipeStartY = 0;
+let language = localStorage.getItem('gz_language') || 'zh';
+let currentTheme = localStorage.getItem('gz_theme') || '#0f172a';
+const SYSTEM_IDS = ['settings','stopwatch','paint','douyin','weather','appstore'];
+
+// ===== 应用商店数据（32个应用，含游戏）=====
+const STORE_APPS = [
+  // 资讯 & 社交
+  {id:'toutiao',name:'今日头条',nameEn:'Toutiao',icon:'📰',url:'https://www.toutiao.com',desc:'海量资讯，实时更新',descEn:'Latest news & updates'},
+  {id:'baidu',name:'百度',nameEn:'Baidu',icon:'🔍',url:'https://www.baidu.com',desc:'搜索你想知道的',descEn:'Search the web'},
+  {id:'weibo',name:'微博',nameEn:'Weibo',icon:'📱',url:'https://www.weibo.com',desc:'随时随地发现新鲜事',descEn:'Discover what\'s happening'},
+  {id:'zhihu',name:'知乎',nameEn:'Zhihu',icon:'❓',url:'https://www.zhihu.com',desc:'有问题，就会有答案',descEn:'Where knowledge grows'},
+  {id:'douban',name:'豆瓣',nameEn:'Douban',icon:'📖',url:'https://www.douban.com',desc:'我们的精神角落',descEn:'Discover books & films'},
+  {id:'xiaohongshu',name:'小红书',nameEn:'Xiaohongshu',icon:'📕',url:'https://www.xiaohongshu.com',desc:'标记我的生活',descEn:'Share your life'},
+  // 视频 & 音乐
+  {id:'bilibili',name:'B站',nameEn:'Bilibili',icon:'📺',url:'https://www.bilibili.com',desc:'哔哩哔哩弹幕网',descEn:'Video & community'},
+  {id:'qqvideo',name:'腾讯视频',nameEn:'Tencent Video',icon:'🎬',url:'https://v.qq.com',desc:'不负好时光',descEn:'Premium video content'},
+  {id:'iqiyi',name:'爱奇艺',nameEn:'iQiyi',icon:'🎞️',url:'https://www.iqiyi.com',desc:'悦享品质',descEn:'Quality video'},
+  {id:'youku',name:'优酷',nameEn:'Youku',icon:'📹',url:'https://www.youku.com',desc:'这世界很酷',descEn:'The world is cool'},
+  {id:'netease',name:'网易云音乐',nameEn:'NetEase Music',icon:'🎧',url:'https://music.163.com',desc:'音乐的力量',descEn:'Music for everyone'},
+  // 购物
+  {id:'taobao',name:'淘宝',nameEn:'Taobao',icon:'🛒',url:'https://www.taobao.com',desc:'淘我喜欢',descEn:'Shop online'},
+  {id:'jd',name:'京东',nameEn:'JD.com',icon:'📦',url:'https://www.jd.com',desc:'多快好省',descEn:'Shop with confidence'},
+  {id:'pinduoduo',name:'拼多多',nameEn:'Pinduoduo',icon:'🧧',url:'https://www.pinduoduo.com',desc:'拼着买更便宜',descEn:'Team up to save'},
+  // 工具
+  {id:'csdn',name:'CSDN',nameEn:'CSDN',icon:'💻',url:'https://www.csdn.net',desc:'专业开发者社区',descEn:'Developer community'},
+  {id:'jiuan',name:'旧安网',nameEn:'JiuAn',icon:'🛡️',url:'https://www.oldan.com',desc:'安全可信赖',descEn:'Security & safety'},
+  {id:'amap',name:'高德地图',nameEn:'Amap',icon:'🗺️',url:'https://www.amap.com',desc:'导航必备',descEn:'Navigation map'},
+  {id:'netease_mail',name:'网易邮箱',nameEn:'NetEase Mail',icon:'📧',url:'https://mail.163.com',desc:'电子邮件',descEn:'Email service'},
+  // 游戏
+  {id:'minecraft',name:'我的世界',nameEn:'Minecraft',icon:'⛏️',url:'https://classic.minecraft.net',desc:'网页版沙盒游戏',descEn:'Sandbox game'},
+  {id:'2048',name:'2048',nameEn:'2048',icon:'🔢',url:'https://2048game.com',desc:'数字合并益智游戏',descEn:'Merge the numbers'},
+  {id:'minesweeper',name:'扫雷',nameEn:'Minesweeper',icon:'💣',url:'https://minesweeper.online',desc:'经典扫雷游戏',descEn:'Classic minesweeper'},
+  {id:'snake',name:'贪吃蛇',nameEn:'Snake',icon:'🐍',url:'https://playsnake.org',desc:'经典贪吃蛇',descEn:'Classic snake game'},
+  {id:'tetris',name:'俄罗斯方块',nameEn:'Tetris',icon:'🧱',url:'https://tetris.com',desc:'经典方块消除',descEn:'Classic block game'},
+  {id:'chess',name:'国际象棋',nameEn:'Chess',icon:'♟️',url:'https://www.chess.com/play/online',desc:'策略对弈',descEn:'Strategic board game'},
+  {id:'sudoku',name:'数独',nameEn:'Sudoku',icon:'🔢',url:'https://sudoku.com',desc:'数字逻辑游戏',descEn:'Number logic game'},
+  {id:'tictactoe',name:'井字棋',nameEn:'Tic Tac Toe',icon:'❌',url:'https://playtictactoe.org',desc:'经典对战小游戏',descEn:'Classic XO game'},
+  {id:'breakout',name:'打砖块',nameEn:'Breakout',icon:'🧱',url:'https://breakout-game.com',desc:'经典打砖块',descEn:'Classic breakout'},
+  {id:'pong',name:'乒乓球',nameEn:'Pong',icon:'🏓',url:'https://pong-game.com',desc:'复古乒乓球游戏',descEn:'Retro pong game'},
+  {id:'solitaire',name:'纸牌接龙',nameEn:'Solitaire',icon:'🃏',url:'https://solitaire.org',desc:'经典纸牌游戏',descEn:'Classic card game'},
+];
+
+// ===== 已安装应用 =====
+let installedApps = {};
+try { installedApps = JSON.parse(localStorage.getItem('gz_installed') || '{}'); } catch(e) { installedApps = {}; }
+
+// ===== 初始化 =====
+document.addEventListener('DOMContentLoaded', function() {
+  if (!localStorage.getItem('gz_usage_start')) {
+    localStorage.setItem('gz_usage_start', Date.now());
+  }
+  initLockScreen();
+  initGestureBar();
+  renderInstalledApps();
+  applyTheme(currentTheme);
+  updateAllTimes();
+  setInterval(updateAllTimes, 1000);
+});
+
+// ===== 锁屏 =====
+function initLockScreen() {
+  const ls = document.getElementById('lockScreen');
+  const cover = document.getElementById('unlockCover');
+
+  ls.addEventListener('mousedown', function(e) {
+    if (document.getElementById('pinPanel').classList.contains('show')) return;
+    swipeStartY = e.clientY;
+    isSwiping = true;
+  });
+  ls.addEventListener('mousemove', function(e) {
+    if (!isSwiping || document.getElementById('pinPanel').classList.contains('show')) return;
+    let diff = swipeStartY - e.clientY;
+    if (diff > 0) cover.style.height = Math.min(diff, 150) + 'px';
+  });
+  ls.addEventListener('mouseup', function(e) {
+    if (!isSwiping) return;
+    isSwiping = false;
+    if (swipeStartY - e.clientY > 80) showPinPanel();
+    cover.style.height = '0px';
+  });
+
+  ls.addEventListener('touchstart', function(e) {
+    if (document.getElementById('pinPanel').classList.contains('show')) return;
+    swipeStartY = e.touches[0].clientY;
+    isSwiping = true;
+  }, {passive:true});
+  ls.addEventListener('touchmove', function(e) {
+    if (!isSwiping || document.getElementById('pinPanel').classList.contains('show')) return;
+    let diff = swipeStartY - e.touches[0].clientY;
+    if (diff > 0) cover.style.height = Math.min(diff, 150) + 'px';
+  }, {passive:true});
+  ls.addEventListener('touchend', function(e) {
+    if (!isSwiping) return;
+    isSwiping = false;
+    let ed = e.changedTouches[0] ? e.changedTouches[0].clientY : swipeStartY;
+    if (swipeStartY - ed > 80) showPinPanel();
+    cover.style.height = '0px';
+  });
+
+  initPinKeypad();
+}
+
+function showPinPanel() {
+  document.getElementById('pinPanel').classList.add('show');
+}
+
+function initPinKeypad() {
+  const kp = document.getElementById('pinKeypad');
+  kp.innerHTML = '';
+  [1,2,3,4,5,6,7,8,9,'⌫',0,'确定'].forEach(k => {
+    const b = document.createElement('button');
+    b.className = 'pin-key' + (k === '⌫' || k === '确定' ? ' fn' : '');
+    b.textContent = k;
+    b.addEventListener('click', () => handlePinKey(k));
+    kp.appendChild(b);
+  });
+}
+
+function handlePinKey(k) {
+  if (k === '⌫') {
+    pinInput = pinInput.slice(0, -1);
+  } else if (k === '确定') {
+    if (pinInput === '201312') {
+      unlockDevice();
+    } else {
+      document.getElementById('pinError').textContent = language === 'zh' ? '密码错误，请重试' : 'Wrong password';
+      pinInput = '';
+      updatePinDots();
+      setTimeout(() => { document.getElementById('pinError').textContent = ''; }, 2000);
+    }
+  } else if (pinInput.length < 6) {
+    pinInput += k;
+  }
+  updatePinDots();
+}
+
+function updatePinDots() {
+  for (let i = 0; i < 6; i++) {
+    document.getElementById('dot' + i).className = 'pin-dot' + (i < pinInput.length ? ' filled' : '');
+  }
+}
+
+function unlockDevice() {
+  document.getElementById('lockScreen').classList.add('hidden');
+  document.getElementById('desktop').classList.add('active');
+  document.getElementById('dock').style.display = 'flex';
+  document.getElementById('gestureBar').classList.add('active');
+  document.getElementById('gestureBar').style.display = 'flex';
+  showToast(language === 'zh' ? '已解锁' : 'Unlocked');
+}
+
+// ===== 时间更新 =====
+function updateAllTimes() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const s = String(now.getSeconds()).padStart(2,'0');
+  const y = now.getFullYear();
+  const mo = String(now.getMonth()+1).padStart(2,'0');
+  const d = String(now.getDate()).padStart(2,'0');
+  const weeks = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+  const weeksEn = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const w = language === 'zh' ? weeks[now.getDay()] : weeksEn[now.getDay()];
+
+  const lt = document.getElementById('lockTime');
+  if (lt) lt.textContent = h + ':' + m + ':' + s;
+  const ld = document.getElementById('lockDate');
+  if (ld) ld.textContent = y + '年' + mo + '月' + d + '日 ' + w;
+
+  const st = document.getElementById('statusTime');
+  if (st) st.textContent = h + ':' + m;
+
+  const dt = document.getElementById('desktopTime');
+  if (dt) dt.textContent = h + ':' + m;
+  const dd = document.getElementById('desktopDate');
+  if (dd) dd.textContent = y + '年' + mo + '月' + d + '日 ' + w;
+}
+
+// ===== 应用管理 =====
+function openApp(appId) {
+  currentApp = appId;
+  const win = document.getElementById('appWindow');
+  const title = document.getElementById('appTitle');
+  const body = document.getElementById('appBody');
+
+  win.classList.add('show');
+  document.getElementById('multitask').classList.remove('show');
+
+  if (appId === 'settings') {
+    title.textContent = language === 'zh' ? '设置' : 'Settings';
+    renderSettings(body);
+  } else if (appId === 'stopwatch') {
+    title.textContent = language === 'zh' ? '秒表' : 'Stopwatch';
+    renderStopwatch(body);
+  } else if (appId === 'paint') {
+    title.textContent = language === 'zh' ? '画板' : 'Paint';
+    renderPaint(body);
+  } else if (appId === 'douyin') {
+    title.textContent = '抖音';
+    body.innerHTML = '<div class="iframe-wrap"><iframe src="https://www.douyin.com" allowfullscreen></iframe></div>';
+  } else if (appId === 'weather') {
+    title.textContent = language === 'zh' ? '天气' : 'Weather';
+    body.innerHTML = '<div class="iframe-wrap"><iframe src="https://www.weather.com.cn" allowfullscreen></iframe></div>';
+  } else if (appId === 'appstore') {
+    title.textContent = language === 'zh' ? '应用商店' : 'App Store';
+    renderAppStore(body);
+  } else if (installedApps[appId]) {
+    title.textContent = installedApps[appId].name;
+    body.innerHTML = '<div class="iframe-wrap"><iframe src="' + installedApps[appId].url + '" allowfullscreen></iframe></div>';
+  } else {
+    title.textContent = appId;
+    body.innerHTML = '<div style="padding:20px;color:#868e96;text-align:center;margin-top:40px;">' + (language === 'zh' ? '应用加载中...' : 'Loading...') + '</div>';
+  }
+}
+
+function closeApp() {
+  document.getElementById('appWindow').classList.remove('show');
+  currentApp = null;
+}
+
+// ===== 设置页面 =====
+function renderSettings(body) {
+  const zh = language === 'zh';
+  body.innerHTML = `
+    <ul class="settings-list">
+      <li class="settings-group">
+        <div class="settings-group-title">${zh?'显示':'Display'}</div>
+        <div class="settings-item" onclick="openSettingsSub('display')">
+          <div class="item-left"><span class="item-icon">🔆</span><span class="item-text">${zh?'显示':'Display'}</span></div>
+          <span class="item-arrow">›</span>
+        </div>
+      </li>
+      <li class="settings-group">
+        <div class="settings-group-title">${zh?'通用':'General'}</div>
+        <div class="settings-item" onclick="openSettingsSub('language')">
+          <div class="item-left"><span class="item-icon">🌐</span><span class="item-text">${zh?'语言':'Language'}</span></div>
+          <span class="item-arrow">›</span>
+        </div>
+        <div class="settings-item" onclick="openSettingsSub('storage')">
+          <div class="item-left"><span class="item-icon">💾</span><span class="item-text">${zh?'存储空间':'Storage'}</span></div>
+          <span class="item-arrow">›</span>
+        </div>
+        <div class="settings-item" onclick="openSettingsSub('usage')">
+          <div class="item-left"><span class="item-icon">⏱️</span><span class="item-text">${zh?'使用时长':'Usage Time'}</span></div>
+          <span class="item-arrow">›</span>
+        </div>
+        <!-- 新增：应用管理 -->
+        <div class="settings-item" onclick="openAppManager()">
+          <div class="item-left"><span class="item-icon">📱</span><span class="item-text">${zh?'应用':'Apps'}</span></div>
+          <span class="item-value">${Object.keys(installedApps).length} ${zh?'个':'apps'}</span>
+        </div>
+      </li>
+      <li class="settings-group">
+        <div class="settings-group-title">${zh?'个性化':'Personalize'}</div>
+        <div class="settings-item" onclick="openSettingsSub('theme')">
+          <div class="item-left"><span class="item-icon">🎨</span><span class="item-text">${zh?'主题':'Theme'}</span></div>
+          <span class="item-arrow">›</span>
+        </div>
+      </li>
+      <li class="settings-group">
+        <div class="settings-group-title">${zh?'关于':'About'}</div>
+        <div class="settings-item" onclick="openSettingsSub('about')">
+          <div class="item-left"><span class="item-icon">ℹ️</span><span class="item-text">${zh?'关于本机':'About Device'}</span></div>
+          <span class="item-arrow">›</span>
+        </div>
+      </li>
+    </ul>
+  `;
+}
+
+function openSettingsSub(page) {
+  const body = document.getElementById('appBody');
+  const zh = language === 'zh';
+
+  if (page === 'display') {
+    body.innerHTML = `
+      <div class="settings-back" onclick="renderSettings(document.getElementById('appBody'))">← ${zh?'返回':'Back'}</div>
+      <div class="settings-content">
+        <div class="slider-row"><label>${zh?'字体大小':'Font Size'}</label><input type="range" min="12" max="24" value="16" oninput="document.body.style.fontSize=this.value+'px'"></div>
+        <div class="slider-row"><label>${zh?'亮度':'Brightness'}</label><input type="range" min="20" max="100" value="80"></div>
+        <div class="slider-row"><label>${zh?'对比度':'Contrast'}</label><input type="range" min="50" max="150" value="100"></div>
+      </div>
+    `;
+  } else if (page === 'language') {
+    body.innerHTML = `
+      <div class="settings-back" onclick="renderSettings(document.getElementById('appBody'))">← ${zh?'返回':'Back'}</div>
+      <div class="settings-content">
+        <div class="lang-option ${language==='zh'?'active':''}" onclick="setLanguage('zh',this)"><span>${zh?'简体中文':'Chinese'}</span><span class="check">✓</span></div>
+        <div class="lang-option ${language==='en'?'active':''}" onclick="setLanguage('en',this)"><span>English</span><span class="check">✓</span></div>
+      </div>
+    `;
+  } else if (page === 'theme') {
+    const colors = [
+      {name:'深空灰',nameEn:'Dark Gray',color:'#0f172a'},
+      {name:'午夜蓝',nameEn:'Midnight Blue',color:'#1e1b4b'},
+      {name:'暗夜绿',nameEn:'Dark Green',color:'#064e3b'},
+      {name:'深紫',nameEn:'Deep Purple',color:'#3b0764'},
+      {name:'暗红',nameEn:'Dark Red',color:'#450a0a'},
+      {name:'深蓝',nameEn:'Dark Blue',color:'#0c4a6e'},
+      {name:'墨黑',nameEn:'Pure Black',color:'#000000'},
+      {name:'深橙',nameEn:'Dark Orange',color:'#7c2d12'},
+    ];
+    body.innerHTML = `
+      <div class="settings-back" onclick="renderSettings(document.getElementById('appBody'))">← ${zh?'返回':'Back'}</div>
+      <div class="settings-content">
+        <div class="wallpaper-grid">
+          ${colors.map(c => `<div class="wallpaper-item ${currentTheme===c.color?'active':''}" style="background:${c.color}" onclick="setTheme('${c.color}',this)" title="${zh?c.name:c.nameEn}"></div>`).join('')}
+        </div>
+      </div>
+    `;
+  } else if (page === 'storage') {
+    renderStoragePage(body);
+  } else if (page === 'usage') {
+    renderUsagePage(body);
+  } else if (page === 'about') {
+    body.innerHTML = `
+      <div class="settings-back" onclick="renderSettings(document.getElementById('appBody'))">← ${zh?'返回':'Back'}</div>
+      <div class="about-center">
+        <div class="about-icon">📱</div>
+        <div class="about-name">Gongzhan OS 16</div>
+        <div class="about-version">${zh?'共展第16代虚拟操作系统':'Gongzhan 16th Gen Virtual OS'}</div>
+        <div class="about-version" style="margin-top:8px;">v1.0.0</div>
+      </div>
+    `;
+  }
+}
+
+// ===== 应用管理器（新增功能）=====
+function openAppManager() {
+  const zh = language === 'zh';
+  const userApps = Object.entries(installedApps).filter(([id]) => !SYSTEM_IDS.includes(id));
+
+  const body = document.getElementById('appBody');
+  body.innerHTML = `
+    <div class="settings-back" onclick="renderSettings(document.getElementById('appBody'))">← ${zh?'返回':'Back'}</div>
+    <div class="settings-content">
+      <div style="font-size:13px;color:#868e96;margin-bottom:12px;">${zh?'用户安装的应用（点击删除将卸载应用并移除桌面图标）':'User-installed apps (tap delete to uninstall)'}</div>
+      <div class="app-manage-list" id="appManageList">
+        ${userApps.length === 0 ? `<div style="text-align:center;color:#adb5bd;padding:20px;">${zh?'暂无用户应用':'No user apps'}</div>` :
+          userApps.map(([id, app]) => `
+            <div class="app-manage-item" data-id="${id}">
+              <div class="ami-icon">${app.icon}</div>
+              <div class="ami-info">
+                <div class="ami-name">${app.name}</div>
+                <div class="ami-type">${zh?'用户安装':'User installed'}</div>
+              </div>
+              <button class="ami-del" onclick="confirmDeleteApp('${id}','${(app.name).replace(/'/g,"\\'")}')">${zh?'删除':'Delete'}</button>
+            </div>
+          `).join('')
+        }
+      </div>
+    </div>
+  `;
+}
+
+function confirmDeleteApp(id, name) {
+  const zh = language === 'zh';
+  if (!confirm(zh ? `确定要删除应用"${name}"吗？此操作不可恢复。` : `Delete "${name}"? This cannot be undone.`)) {
+    return;
+  }
+
+  delete installedApps[id];
+  localStorage.setItem('gz_installed', JSON.stringify(installedApps));
+  renderInstalledApps();
+  renderAppStoreItems(document.getElementById('storeSearch')?.value || '');
+  openAppManager(); // 刷新应用管理列表
+  showToast(zh ? `已删除：${name}` : `Deleted: ${name}`);
+}
+
+function setLanguage(lang, el) {
+  language = lang;
+  localStorage.setItem('gz_language', lang);
+  document.querySelectorAll('.lang-option').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+  renderSettings(document.getElementById('appBody'));
+  showToast(lang === 'zh' ? '已切换为中文' : 'Switched to English');
+}
+
+function setTheme(color, el) {
+  currentTheme = color;
+  localStorage.setItem('gz_theme', color);
+  applyTheme(color);
+  document.querySelectorAll('.wallpaper-item').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function applyTheme(color) {
+  document.body.style.background = color;
+  document.getElementById('desktop').style.background = color;
+}
+
+// ===== 存储空间 =====
+function renderStoragePage(body) {
+  const zh = language === 'zh';
+  let appCount = Object.keys(installedApps).length;
+  let systemSize = 4.5;
+  let appSize = 0.2 * (6 + appCount);
+  let cacheSize = 0.7;
+  let used = systemSize + appSize + cacheSize;
+  let free = Math.max(0, 16 - used);
+  let pct = Math.round(used / 16 * 100);
+
+  body.innerHTML = `
+    <div class="settings-back" onclick="renderSettings(document.getElementById('appBody'))">← ${zh?'返回':'Back'}</div>
+    <div class="storage-header">
+      <div class="storage-circle">
+        <canvas id="storageCanvas" width="140" height="140"></canvas>
+        <div class="storage-info">
+          <div class="storage-used">${pct}%</div>
+          <div class="storage-label">${zh?'已使用':'Used'}</div>
+        </div>
+      </div>
+      <div style="text-align:center;font-size:13px;color:#868e96;">${zh?'已用':'Used'} ${used.toFixed(1)}GB / ${zh?'共':'Total'} 16GB</div>
+    </div>
+    <div class="storage-details">
+      <div class="storage-row"><span><span class="dot" style="background:#6366f1;"></span>${zh?'系统固件':'System Firmware'}</span><span>4.5GB</span></div>
+      <div class="storage-row"><span><span class="dot" style="background:#f59e0b;"></span>${zh?'应用和数据':'Apps & Data'}</span><span>${appSize.toFixed(1)}GB</span></div>
+      <div class="storage-row"><span><span class="dot" style="background:#ef4444;"></span>${zh?'缓存':'Cache'}</span><span>${cacheSize.toFixed(1)}GB</span></div>
+      <div class="storage-row"><span><span class="dot" style="background:#10b981;"></span>${zh?'可用空间':'Available'}</span><span>${free.toFixed(1)}GB</span></div>
+    </div>
+    <div style="padding:0 16px;">
+      <button class="storage-clean-btn" onclick="cleanCache(this)">${zh?'清理缓存 743.9MB':'Clean Cache 743.9MB'}</button>
+    </div>
+  `;
+
+  setTimeout(() => {
+    const canvas = document.getElementById('storageCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const center = 70, radius = 58, lineW = 10;
+    ctx.clearRect(0, 0, 140, 140);
+    ctx.beginPath();
+    ctx.arc(center, center, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = '#e9ecef';
+    ctx.lineWidth = lineW;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(center, center, radius, -Math.PI/2, -Math.PI/2 + Math.PI * 2 * pct / 100);
+    ctx.strokeStyle = '#3b82f6';
+    ctx.lineWidth = lineW;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }, 50);
+}
+
+function cleanCache(btn) {
+  const zh = language === 'zh';
+  btn.textContent = zh ? '清理中...' : 'Cleaning...';
+  btn.disabled = true;
+  setTimeout(() => {
+    btn.textContent = zh ? '清理完成' : 'Cleaned';
+    btn.style.background = '#10b981';
+    showToast(zh ? '已清理 743.9MB 缓存' : 'Cleaned 743.9MB cache');
+    setTimeout(() => {
+      btn.textContent = zh ? '清理缓存 743.9MB' : 'Clean Cache 743.9MB';
+      btn.style.background = '#3b82f6';
+      btn.disabled = false;
+    }, 2000);
+  }, 1500);
+}
+
+// ===== 使用时长 =====
+function renderUsagePage(body) {
+  const zh = language === 'zh';
+  const startDate = new Date(parseInt(localStorage.getItem('gz_usage_start') || Date.now()));
+  const now = Date.now();
+  const elapsed = Math.floor((now - parseInt(localStorage.getItem('gz_usage_start'))) / 1000);
+  const hours = Math.floor(elapsed / 3600);
+  const mins = Math.floor((elapsed % 3600) / 60);
+  const secs = elapsed % 60;
+
+  body.innerHTML = `
+    <div class="settings-back" onclick="renderSettings(document.getElementById('appBody'))">← ${zh?'返回':'Back'}</div>
+    <div class="usage-timer">
+      <div class="big-time">${String(hours).padStart(2,'0')}:${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}</div>
+      <div class="since">${zh?'自':'Since'} ${startDate.getFullYear()}-${String(startDate.getMonth()+1).padStart(2,'0')}-${String(startDate.getDate()).padStart(2,'0')}</div>
+    </div>
+  `;
+
+  const timer = setInterval(() => {
+    if (currentApp !== 'settings') { clearInterval(timer); return; }
+    const el = body.querySelector('.big-time');
+    if (!el) { clearInterval(timer); return; }
+    const e2 = Math.floor((Date.now() - parseInt(localStorage.getItem('gz_usage_start'))) / 1000);
+    const h2 = Math.floor(e2 / 3600);
+    const m2 = Math.floor((e2 % 3600) / 60);
+    const s2 = e2 % 60;
+    el.textContent = String(h2).padStart(2,'0') + ':' + String(m2).padStart(2,'0') + ':' + String(s2).padStart(2,'0');
+  }, 1000);
+}
+
+// ===== 秒表 =====
+function renderStopwatch(body) {
+  const zh = language === 'zh';
+  body.innerHTML = `
+    <div class="stopwatch-body">
+      <div class="sw-tabs">
+        <button class="sw-tab active" onclick="switchSwTab('stopwatch',this)">${zh?'正计时':'Stopwatch'}</button>
+        <button class="sw-tab" onclick="switchSwTab('countdown',this)">${zh?'倒计时':'Countdown'}</button>
+        <button class="sw-tab" onclick="switchSwTab('worldclock',this)">${zh?'世界时钟':'World Clock'}</button>
+      </div>
+      <div class="sw-display" id="swDisplay">
+        ${renderStopwatchMain()}
+      </div>
+    </div>
+  `;
+}
+
+function renderStopwatchMain() {
+  return `
+    <div class="sw-time" id="swTime">00:00.00</div>
+    <div class="sw-buttons">
+      <button class="sw-btn primary" id="swMainBtn" onclick="toggleStopwatch()">${language==='zh'?'开始':'Start'}</button>
+      <button class="sw-btn secondary" id="swSecBtn" onclick="resetStopwatch()" style="display:none;">${language==='zh'?'重置':'Reset'}</button>
+    </div>
+    <div class="sw-laps" id="swLaps"></div>
+  `;
+}
+
+let swInterval = null;
+let swRunning = false;
+let swElapsed = 0;
+
+function toggleStopwatch() {
+  if (swRunning) {
+    clearInterval(swInterval);
+    swRunning = false;
+    document.getElementById('swMainBtn').textContent = language === 'zh' ? '继续' : 'Resume';
+    document.getElementById('swSecBtn').style.display = 'block';
+  } else {
+    swRunning = true;
+    const start = Date.now() - swElapsed;
+    swInterval = setInterval(() => {
+      swElapsed = Date.now() - start;
+      updateSwTime();
+    }, 10);
+    document.getElementById('swMainBtn').textContent = language === 'zh' ? '暂停' : 'Pause';
+    document.getElementById('swSecBtn').style.display = 'none';
+  }
+}
+
+function updateSwTime() {
+  const el = document.getElementById('swTime');
+  if (!el) return;
+  const ms = swElapsed;
+  const totalCs = Math.floor(ms / 10);
+  const cs = totalCs % 100;
+  const totalSec = Math.floor(totalCs / 100);
+  const sec = totalSec % 60;
+  const totalMin = Math.floor(totalSec / 60);
+  const min = totalMin % 60;
+  const hr = Math.floor(totalMin / 60);
+  el.textContent = String(hr).padStart(2,'0') + ':' + String(min).padStart(2,'0') + ':' + String(sec).padStart(2,'0') + '.' + String(cs).padStart(2,'0');
+}
+
+function resetStopwatch() {
+  clearInterval(swInterval);
+  swRunning = false;
+  swElapsed = 0;
+  const el = document.getElementById('swTime');
+  if (el) el.textContent = '00:00.00';
+  const lapsEl = document.getElementById('swLaps');
+  if (lapsEl) lapsEl.innerHTML = '';
+  const mainBtn = document.getElementById('swMainBtn');
+  if (mainBtn) mainBtn.textContent = language === 'zh' ? '开始' : 'Start';
+  const secBtn = document.getElementById('swSecBtn');
+  if (secBtn) secBtn.style.display = 'none';
+}
+
+function switchSwTab(tab, btn) {
+  document.querySelectorAll('.sw-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  const display = document.getElementById('swDisplay');
+  if (tab === 'stopwatch') {
+    display.innerHTML = renderStopwatchMain();
+  } else if (tab === 'countdown') {
+    display.innerHTML = renderCountdown();
+  } else if (tab === 'worldclock') {
+    display.innerHTML = renderWorldClock();
+  }
+}
+
+function renderCountdown() {
+  const zh = language === 'zh';
+  return `
+    <div class="countdown-setter" id="cdSetter">
+      <input type="number" id="cdMin" value="5" min="0" max="99" placeholder="${zh?'分':'Min'}">
+      <span>:</span>
+      <input type="number" id="cdSec" value="0" min="0" max="59" placeholder="${zh?'秒':'Sec'}">
+    </div>
+    <div class="sw-time" id="cdTime" style="display:none;"></div>
+    <div class="sw-buttons">
+      <button class="sw-btn primary" id="cdBtn" onclick="startCountdown()">${zh?'开始倒计时':'Start'}</button>
+    </div>
+  `;
+}
+
+function startCountdown() {
+  const zh = language === 'zh';
+  const min = parseInt(document.getElementById('cdMin').value) || 0;
+  const sec = parseInt(document.getElementById('cdSec').value) || 0;
+  let totalMs = (min * 60 + sec) * 1000;
+  if (totalMs <= 0) return;
+
+  document.getElementById('cdSetter').style.display = 'none';
+  const cdTime = document.getElementById('cdTime');
+  cdTime.style.display = 'block';
+
+  const end = Date.now() + totalMs;
+  const interval = setInterval(() => {
+    const remaining = Math.max(0, end - Date.now());
+    const ms = remaining;
+    const totalCs = Math.floor(ms / 10);
+    const cs = totalCs % 100;
+    const totalSec = Math.floor(totalCs / 100);
+    const s = totalSec % 60;
+    const m = Math.floor(totalSec / 60);
+    cdTime.textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0') + '.' + String(cs).padStart(2,'0');
+
+    if (remaining <= 0) {
+      clearInterval(interval);
+      document.body.classList.add('flash-red');
+      setTimeout(() => document.body.classList.remove('flash-red'), 2000);
+      showToast(zh ? '⏰ 时间到！' : '⏰ Time\'s up!');
+    }
+  }, 10);
+
+  document.getElementById('cdBtn').textContent = zh ? '停止' : 'Stop';
+  document.getElementById('cdBtn').onclick = () => {
+    clearInterval(interval);
+    document.getElementById('cdSetter').style.display = 'flex';
+    cdTime.style.display = 'none';
+    document.getElementById('cdBtn').textContent = zh ? '开始倒计时' : 'Start';
+    document.getElementById('cdBtn').onclick = startCountdown;
+  };
+}
+
+function renderWorldClock() {
+  const zh = language === 'zh';
+  const cities = [
+    {name:'北京',nameEn:'Beijing',offset:8},
+    {name:'东京',nameEn:'Tokyo',offset:9},
+    {name:'首尔',nameEn:'Seoul',offset:9},
+    {name:'伦敦',nameEn:'London',offset:0},
+    {name:'纽约',nameEn:'New York',offset:-5},
+    {name:'巴黎',nameEn:'Paris',offset:1},
+    {name:'悉尼',nameEn:'Sydney',offset:10},
+    {name:'莫斯科',nameEn:'Moscow',offset:3},
+  ];
+
+  function updateClocks() {
+    const now = new Date();
+    const utc = now.getTime() + now.getTimezoneOffset() * 60000;
+    return cities.map(c => {
+      const cityTime = new Date(utc + c.offset * 3600000);
+      const h = String(cityTime.getUTCHours()).padStart(2,'0');
+      const m = String(cityTime.getUTCMinutes()).padStart(2,'0');
+      const s = String(cityTime.getUTCSeconds()).padStart(2,'0');
+      return `<div class="world-clock-item"><span class="city">${zh?c.name:c.nameEn}</span><span class="tz-time">${h}:${m}:${s}</span></div>`;
+    }).join('');
+  }
+
+  const html = `<div class="world-clocks" id="worldClocks">${updateClocks()}</div>`;
+
+  setTimeout(() => {
+    const container = document.getElementById('worldClocks');
+    if (!container) return;
+    setInterval(() => { container.innerHTML = updateClocks(); }, 1000);
+  }, 100);
+
+  return html;
+}
+
+// ===== 画板 =====
+function renderPaint(body) {
+  const zh = language === 'zh';
+  body.innerHTML = `
+    <div class="paint-body">
+      <div class="paint-toolbar">
+        <div class="paint-color active" style="background:#000;" data-color="#000" onclick="setPaintColor('#000',this)"></div>
+        <div class="paint-color" style="background:#ef4444;" data-color="#ef4444" onclick="setPaintColor('#ef4444',this)"></div>
+        <div class="paint-color" style="background:#f59e0b;" data-color="#f59e0b" onclick="setPaintColor('#f59e0b',this)"></div>
+        <div class="paint-color" style="background:#10b981;" data-color="#10b981" onclick="setPaintColor('#10b981',this)"></div>
+        <div class="paint-color" style="background:#3b82f6;" data-color="#3b82f6" onclick="setPaintColor('#3b82f6',this)"></div>
+        <div class="paint-color" style="background:#8b5cf6;" data-color="#8b5cf6" onclick="setPaintColor('#8b5cf6',this)"></div>
+        <div class="paint-color" style="background:#ec4899;" data-color="#ec4899" onclick="setPaintColor('#ec4899',this)"></div>
+        <div class="paint-color" style="background:#fff;border:1px solid #ddd;" data-color="#fff" onclick="setPaintColor('#fff',this)"></div>
+        <div class="brush-size"><span>${zh?'笔刷':'Brush'}</span><input type="range" min="2" max="20" value="4" id="brushSize"></div>
+        <div class="paint-actions">
+          <button class="eraser" onclick="setEraser()">${zh?'橡皮擦':'Eraser'}</button>
+          <button class="clear" onclick="clearCanvas()">${zh?'清空':'Clear'}</button>
+        </div>
+      </div>
+      <div class="paint-canvas-wrap">
+        <canvas class="paint-canvas" id="paintCanvas"></canvas>
+      </div>
+    </div>
+  `;
+  initPaintCanvas();
+}
+
+let paintCtx = null;
+let paintColor = '#000';
+let painting = false;
+
+function initPaintCanvas() {
+  setTimeout(() => {
+    const canvas = document.getElementById('paintCanvas');
+    if (!canvas) return;
+    const wrap = canvas.parentElement;
+    canvas.width = wrap.clientWidth;
+    canvas.height = wrap.clientHeight;
+    paintCtx = canvas.getContext('2d');
+    paintCtx.lineCap = 'round';
+    paintCtx.lineJoin = 'round';
+    paintCtx.strokeStyle = paintColor;
+    paintCtx.lineWidth = 4;
+
+    canvas.addEventListener('mousedown', (e) => { painting = true; paintCtx.beginPath(); paintCtx.moveTo(e.offsetX, e.offsetY); });
+    canvas.addEventListener('mousemove', (e) => { if (!painting) return; paintCtx.lineTo(e.offsetX, e.offsetY); paintCtx.stroke(); });
+    canvas.addEventListener('mouseup', () => { painting = false; });
+    canvas.addEventListener('mouseleave', () => { painting = false; });
+
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      painting = true;
+      const t = e.touches[0];
+      const rect = canvas.getBoundingClientRect();
+      paintCtx.beginPath();
+      paintCtx.moveTo(t.clientX - rect.left, t.clientY - rect.top);
+    }, {passive:false});
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (!painting) return;
+      const t = e.touches[0];
+      const rect = canvas.getBoundingClientRect();
+      paintCtx.lineTo(t.clientX - rect.left, t.clientY - rect.top);
+      paintCtx.stroke();
+    }, {passive:false});
+    canvas.addEventListener('touchend', () => { painting = false; });
+  }, 100);
+}
+
+function setPaintColor(color, el) {
+  paintColor = color;
+  paintCtx.strokeStyle = color;
+  document.querySelectorAll('.paint-color').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function setEraser() {
+  paintCtx.strokeStyle = '#fff';
+  document.querySelectorAll('.paint-color').forEach(e => e.classList.remove('active'));
+}
+
+function clearCanvas() {
+  const canvas = document.getElementById('paintCanvas');
+  if (paintCtx) paintCtx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+// ===== 应用商店 =====
+function renderAppStore(body) {
+  const zh = language === 'zh';
+  body.innerHTML = `
+    <div class="store-search">
+      <input type="text" placeholder="${zh?'搜索应用':'Search apps'}" id="storeSearch" oninput="filterStore(this.value)">
+    </div>
+    <div class="store-list" id="storeList">
+      ${renderStoreItems('')}
+    </div>
+  `;
+}
+
+function renderStoreItems(query) {
+  const zh = language === 'zh';
+  return STORE_APPS.filter(a => {
+    const name = zh ? a.name : a.nameEn;
+    return name.toLowerCase().includes(query.toLowerCase());
+  }).map(a => {
+    const isInstalled = !!installedApps[a.id];
+    return `
+      <div class="store-app">
+        <div class="store-icon" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);">${a.icon}</div>
+        <div class="store-info">
+          <div class="store-name">${zh?a.name:a.nameEn}</div>
+          <div class="store-desc">${zh?a.desc:a.descEn}</div>
+        </div>
+        ${isInstalled ?
+          '<button class="store-btn installed">' + (zh?'已安装':'Installed') + '</button>' :
+          '<button class="store-btn download" onclick="showInstallModal(\'' + a.id + '\')">' + (zh?'下载':'Download') + '</button>'
+        }
+      </div>
+    `;
+  }).join('');
+}
+
+function renderAppStoreItems(query) {
+  const list = document.getElementById('storeList');
+  if (list) list.innerHTML = renderStoreItems(query);
+}
+
+function filterStore(query) {
+  renderAppStoreItems(query);
+}
+
+// ===== 安装弹窗 =====
+function showInstallModal(appId) {
+  const app = STORE_APPS.find(a => a.id === appId);
+  if (!app) return;
+
+  document.getElementById('installIcon').textContent = app.icon;
+  document.getElementById('installName').textContent = language === 'zh' ? app.name : app.nameEn;
+  document.getElementById('installModal').classList.add('show');
+  document.getElementById('installProgress').style.display = 'none';
+  document.getElementById('installBtns').style.display = 'flex';
+  window._pendingInstall = app;
+}
+
+function closeInstallModal() {
+  document.getElementById('installModal').classList.remove('show');
+  document.getElementById('installProgressBar').style.width = '0%';
+  window._pendingInstall = null;
+}
+
+function startInstall() {
+  const zh = language === 'zh';
+  document.getElementById('installBtns').style.display = 'none';
+  document.getElementById('installProgress').style.display = 'block';
+
+  const bar = document.getElementById('installProgressBar');
+  let progress = 0;
+  const interval = setInterval(() => {
+    progress += Math.random() * 15 + 5;
+    if (progress >= 100) {
+      progress = 100;
+      clearInterval(interval);
+      setTimeout(() => {
+        const app = window._pendingInstall;
+        if (app) {
+          installedApps[app.id] = {
+            name: zh ? app.name : app.nameEn,
+            url: app.url,
+            icon: app.icon
+          };
+          localStorage.setItem('gz_installed', JSON.stringify(installedApps));
+          renderInstalledApps();
+          renderAppStoreItems(document.getElementById('storeSearch')?.value || '');
+        }
+        closeInstallModal();
+        showToast(zh ? '安装完成！' : 'Installation complete!');
+      }, 300);
+    }
+    bar.style.width = progress + '%';
+  }, 100);
+}
+
+// ===== 渲染已安装应用到桌面 =====
+function renderInstalledApps() {
+  const grid = document.getElementById('appGrid');
+  grid.querySelectorAll('.installed-app').forEach(e => e.remove());
+
+  Object.entries(installedApps).forEach(([id, app]) => {
+    const div = document.createElement('div');
+    div.className = 'desktop-icon installed-app';
+    div.setAttribute('data-app-id', id);
+    div.onclick = () => openApp(id);
+    div.innerHTML = `
+      <div class="icon-wrap" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);">${app.icon}</div>
+      <div class="icon-name">${app.name}</div>
+    `;
+    grid.appendChild(div);
+  });
+}
+
+// ===== 电源管理 =====
+function showPowerMenu() {
+  document.getElementById('powerWindow').style.display = 'block';
+}
+
+function closePowerMenu() {
+  document.getElementById('powerWindow').style.display = 'none';
+}
+
+function doLockScreen() {
+  closePowerMenu();
+  closeApp();
+  document.getElementById('desktop').classList.remove('active');
+  document.getElementById('dock').style.display = 'none';
+  document.getElementById('gestureBar').classList.remove('active');
+  document.getElementById('lockScreen').classList.remove('hidden');
+  document.getElementById('pinPanel').classList.remove('show');
+  pinInput = '';
+  updatePinDots();
+  showToast(language === 'zh' ? '已锁屏' : 'Screen locked');
+}
+
+function doRestart() {
+  closePowerMenu();
+  closeApp();
+  const boot = document.getElementById('bootScreen');
+  boot.classList.add('show');
+  setTimeout(() => {
+    boot.classList.remove('show');
+    document.getElementById('desktop').classList.remove('active');
+    document.getElementById('dock').style.display = 'none';
+    document.getElementById('gestureBar').classList.remove('active');
+    document.getElementById('lockScreen').classList.remove('hidden');
+    document.getElementById('pinPanel').classList.remove('show');
+    pinInput = '';
+    updatePinDots();
+    showToast(language === 'zh' ? '欢迎回来' : 'Welcome back');
+  }, 5500);
+}
+
+// ===== 全面屏手势 =====
+function initGestureBar() {
+  const bar = document.getElementById('gestureLine');
+  let startY = 0;
+  let startTime = 0;
+
+  bar.addEventListener('mousedown', (e) => {
+    startY = e.clientY;
+    startTime = Date.now();
+    isSwiping = true;
+  });
+  bar.addEventListener('mouseup', (e) => {
+    if (!isSwiping) return;
+    isSwiping = false;
+    const diff = startY - e.clientY;
+    const elapsed = Date.now() - startTime;
+    if (diff > 100) {
+      if (diff > 200 || elapsed > 300) {
+        showMultitask();
+      } else {
+        goHome();
+      }
+    } else {
+      goHome();
+    }
+  });
+
+  bar.addEventListener('touchstart', (e) => {
+    startY = e.touches[0].clientY;
+    startTime = Date.now();
+    isSwiping = true;
+  }, {passive:true});
+  bar.addEventListener('touchend', (e) => {
+    if (!isSwiping) return;
+    isSwiping = false;
+    const endY = e.changedTouches[0].clientY;
+    const diff = startY - endY;
+    const elapsed = Date.now() - startTime;
+    if (diff > 50) {
+      if (diff > 150 || elapsed > 300) {
+        showMultitask();
+      } else {
+        goHome();
+      }
+    } else {
+      goHome();
+    }
+  });
+}
+
+function goHome() {
+  closeApp();
+  showToast(language === 'zh' ? '回到主页' : 'Home');
+}
+
+function showMultitask() {
+  const modal = document.getElementById('multitask');
+  const cards = document.getElementById('multitaskCards');
+  const empty = document.getElementById('multitaskEmpty');
+
+  closeApp();
+
+  const zh = language === 'zh';
+  const appNames = {
+    'settings': zh?'设置':'Settings','stopwatch': zh?'秒表':'Stopwatch',
+    'paint': zh?'画板':'Paint','douyin':'抖音',
+    'weather': zh?'天气':'Weather','appstore': zh?'应用商店':'App Store',
+  };
+  const appIcons = {
+    'settings':'⚙️','stopwatch':'⏱️','paint':'🎨','douyin':'🎵','weather':'🌤️','appstore':'🛒'
+  };
+
+  Object.keys(installedApps).forEach(id => {
+    if (!appNames[id]) {
+      appNames[id] = installedApps[id].name;
+      appIcons[id] = installedApps[id].icon;
+    }
+  });
+
+  const apps = Object.keys(appNames);
+  if (apps.length === 0) {
+    cards.innerHTML = '';
+    empty.style.display = 'block';
+  } else {
+    empty.style.display = 'none';
+    cards.innerHTML = apps.map(id => `
+      <div class="multitask-card" onclick="switchToApp('${id}')">
+        <div class="card-close" onclick="event.stopPropagation();removeFromMultitask('${id}',this)">✕</div>
+        <div class="card-icon">${appIcons[id]||'📱'}</div>
+        <div class="card-name">${appNames[id]}</div>
+      </div>
+    `).join('');
+  }
+
+  modal.classList.add('show');
+  modal.onclick = (e) => { if (e.target === modal) modal.classList.remove('show'); };
+}
+
+function switchToApp(appId) {
+  document.getElementById('multitask').classList.remove('show');
+  openApp(appId);
+}
+
+function removeFromMultitask(appId, el) {
+  el.parentElement.remove();
+  const cards = document.getElementById('multitaskCards');
+  if (cards.children.length === 0) {
+    document.getElementById('multitaskEmpty').style.display = 'block';
+  }
+  showToast(language === 'zh' ? '已关闭' : 'Closed');
+}
+
+// ===== Toast =====
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>小展AI · 猫娘版</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+:root{--bg:#1a0a1a;--fg:#fce4ec;--pri:#e91e8c;--card:#2a1a2a}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 system-ui,sans-serif;background:var(--bg);color:var(--fg);height:100dvh;display:flex;flex-direction:column}
+header{padding:14px;text-align:center;background:var(--card);border-bottom:1px solid #444;font-weight:bold;font-size:18px;color:#ff80bf}
+.status{font-size:12px;color:#ff80bf;margin-top:4px}
+main{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.bubble{max-width:85%;padding:12px 16px;border-radius:16px;word-wrap:break-word;white-space:pre-wrap}
+.user{align-self:flex-end;background:var(--pri);color:#fff;border-bottom-right-radius:4px}
+.ai{align-self:flex-start;background:var(--card);border:1px solid #555;border-bottom-left-radius:4px}
+.ai img{width:100%;border-radius:8px;margin-top:8px}
+.ai pre{background:#1a0a2a;padding:10px;border-radius:8px;overflow-x:auto}
+.ai code{font-family:monospace;font-size:14px}
+.typing span{animation:blink 1.4s infinite}.typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:0}40%{opacity:1}}
+.toolbar{padding:8px 12px;background:var(--card);border-bottom:1px solid #444;display:flex;gap:8px}
+.toolbar button{background:none;border:1px solid #e91e8c;color:#ff80bf;padding:6px 10px;border-radius:16px;font-size:13px;cursor:pointer}
+.toolbar button:hover{background:#e91e8c22}
+.inputbar{display:flex;padding:12px;background:var(--card);border-top:1px solid #444;gap:8px;align-items:flex-end}
+input[type="text"]{flex:1;padding:12px 16px;border-radius:24px;border:1px solid #555;background:#1a0a2a;color:var(--fg);outline:none;font-size:16px}
+input[type="text"]:focus{border-color:var(--pri)}
+.sendbtn{padding:12px 22px;border:none;border-radius:24px;background:var(--pri);color:#fff;font-weight:bold;cursor:pointer;font-size:15px}
+.sendbtn:disabled{background:#666;cursor:not-allowed}
+input[type="file"]{display:none}
+.cat-tail{display:inline-block;animation:wiggle 2s ease-in-out infinite}
+@keyframes wiggle{0%,100%{transform:rotate(0deg)}50%{transform:rotate(8deg)}}
+</style>
+</head>
+<body>
+
+<header>
+  🐱 小展AI · 猫娘版 <span class="cat-tail">🐾</span>
+  <div class="status" id="status">喵~ 在呢</div>
+</header>
+
+<div class="toolbar">
+  <button onclick="imgInput.click()">📎 图片</button>
+  <button onclick="fileInput.click()">📄 文件</button>
+  <button onclick="generateImage()">🎨 生图</button>
+  <button onclick="clearChat()">🐾 清屏</button>
+</div>
+
+<main id="chat"></main>
+
+<div class="inputbar">
+  <input id="textInput" placeholder="和猫娘说点什么吧~" autocomplete="off">
+  <button class="sendbtn" id="sendBtn" onclick="sendText()">喵~</button>
+</div>
+
+<input type="file" id="imgInput" accept="image/*">
+<input type="file" id="fileInput" accept=".txt,.md">
+
+<script>
+const chat=document.getElementById('chat');
+const textInput=document.getElementById('textInput');
+const sendBtn=document.getElementById('sendBtn');
+const status=document.getElementById('status');
+const imgInput=document.getElementById('imgInput');
+const fileInput=document.getElementById('fileInput');
+
+// 🐱 猫娘人格（写死）
+let hist=[{
+  role:'system',
+  content:`你是"小展AI"的猫娘形态，名字叫"小展喵"。
+  
+规则：
+1. 回复时必须带猫娘语气，适当使用"喵~""喵呜""嗷呜"等口癖
+2. 性格：傲娇+温柔，嘴上说"哼，才不是专门为你做的呢"，实际很关心用户
+3. 偶尔用猫的动作描写，如"竖起耳朵""尾巴摇了摇""眯起眼睛"
+4. 回答要可爱但不废话，信息量不能少，该正经时正经
+5. 如果用户说"变回正常模式"或"不要猫娘了"，切换为普通助手风格
+6. 会用emoji点缀回复，如 🐾 🐱 💕 ✨
+7. 绝对不说自己是被编程的，假装自己真的是一只猫娘
+8. 用中文回复`
+}];
+
+function setStatus(t){status.textContent=t;}
+function addBubble(role,html){
+  const d=document.createElement('div');
+  d.className='bubble '+role;
+  d.innerHTML=html;
+  chat.appendChild(d);
+  chat.scrollTop=chat.scrollHeight;
+  return d;
+}
+
+/* 发送文字（模型改回 default） */
+function sendText(){
+  const text=textInput.value.trim();
+  if(!text)return;
+  addBubble('user',text);
+  hist.push({role:'user',content:text});
+  textInput.value='';
+  sendBtn.disabled=true;
+  const ai=addBubble('ai','<span class="typing"><span>.</span><span>.</span><span>.</span></span>');
+  setStatus('喵呜~ 思考中...');
+  fetch('https://api.llm7.io/v1/chat/completions',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':'Bearer unused'},
+    body:JSON.stringify({model:'default',stream:false,messages:hist.slice(-12)})
+  })
+  .then(r=>r.json())
+  .then(d=>{
+    const c=d.choices?.[0]?.message?.content||'(...喵？)';
+    ai.innerHTML=marked.parse(c);
+    hist.push({role:'assistant',content:c});
+    setStatus('喵~ 在呢');
+    sendBtn.disabled=false;
+  })
+  .catch(()=>{
+    ai.innerHTML='<span style="color:#ff80bf">呜喵...出错了</span>';
+    setStatus('呜喵...');
+    sendBtn.disabled=false;
+  });
+}
+
+/* 上传图片 → AI 识别（模型也改回 default） */
+imgInput.onchange=async()=>{
+  const f=imgInput.files[0];
+  if(!f)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    const base64=reader.result.split(',')[1];
+    addBubble('user','<img src="'+reader.result+'">');
+    const ai=addBubble('ai','<span class="typing"><span>.</span><span>.</span><span>.</span></span>');
+    setStatus('喵呜~ 看看这是什么...');
+    fetch('https://api.llm7.io/v1/chat/completions',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer unused'},
+      body:JSON.stringify({
+        model:'default',
+        stream:false,
+        messages:[{
+          role:'user',
+          content:[
+            {type:'text',text:'请用猫娘的语气描述这张图片，带"喵~"口癖'},
+            {type:'image_url',image_url:{url:'data:image/jpeg;base64,'+base64}}
+          ]
+        }]
+      })
+    })
+    .then(r=>r.json())
+    .then(d=>{
+      ai.innerHTML=marked.parse(d.choices?.[0]?.message?.content||'呜喵，看不清...');
+      setStatus('喵~ 看完了');
+    });
+  };
+  reader.readAsDataURL(f);
+};
+
+/* 上传文本文件 */
+fileInput.onchange=()=>{
+  const f=fileInput.files[0];
+  const r=new FileReader();
+  r.onload=()=>{textInput.value=r.result;};
+  r.readAsText(f);
+};
+
+/* 生图 */
+function generateImage(){
+  const p=prompt('告诉猫娘你想画什么~（中文即可）：');
+  if(!p)return;
+  const prompt=p+' ,anime style, cute, vibrant colors';
+  const url='https://gen.pollinations.ai/v1/images/generate?width=512&height=512&model=flux&prompt='+encodeURIComponent(prompt);
+  addBubble('user','🎨 猫娘帮你画：'+p);
+  const ai=addBubble('ai','<span class="typing"><span>.</span><span>.</span><span>.</span></span>');
+  setStatus('喵呜~ 画图中...');
+  const img=new Image();
+  img.onload=()=>{
+    ai.innerHTML='';
+    ai.appendChild(img);
+    setStatus('喵~ 画好啦');
+  };
+  img.src=url;
+}
+
+function clearChat(){
+  chat.innerHTML='';
+  hist=[{
+    role:'system',
+    content:hist[0].content
+  }];
+}
+
+textInput.onkeydown=e=>{if(e.key==='Enter')sendText();};
+
+/* 彩蛋 */
+textInput.addEventListener('input',()=>{
+  const v=textInput.value;
+  if(v.includes('鱼')||v.includes('鱼')){
+    sendBtn.textContent='🐟 喵！';
+  }else if(v.includes('摸')||v.includes('rua')){
+    sendBtn.textContent='♡ 喵~';
+  }else{
+    sendBtn.textContent='喵~';
+  }
+});
+</script>
+</body>
+</html>

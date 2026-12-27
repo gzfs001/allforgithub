@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Minecraft 3D</title>
+<style>
+*{margin:0;padding:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+body{background:#000;font-family:'Segoe UI',Arial,sans-serif}
+canvas{display:block}
+
+#crosshair{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:5}
+#crosshair::before,#crosshair::after{content:'';position:absolute;background:#fff}
+#crosshair::before{width:2px;height:14px;left:-1px;top:-7px}
+#crosshair::after{width:14px;height:2px;left:-7px;top:-1px}
+
+#breakProgress{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:6;display:none}
+
+#hud{position:fixed;top:0;left:0;right:0;pointer-events:none;z-index:10;padding:8px 10px;box-sizing:border-box}
+#hudTop{display:flex;justify-content:space-between;align-items:flex-start}
+#timeDisplay{color:#fff;font-size:13px;text-shadow:1px 1px 2px #000;background:rgba(0,0,0,.4);padding:2px 8px;border-radius:8px}
+#stats{color:#aaa;font-size:11px;text-align:right;line-height:1.4}
+
+.barWrap{width:160px;height:14px;background:rgba(0,0,0,.5);border-radius:7px;margin:2px 0;position:relative;border:1px solid rgba(255,255,255,.15)}
+.barFill{height:100%;border-radius:7px;transition:width .3s}
+#healthBar .barFill{background:linear-gradient(90deg,#f44,#e00)}
+#hungerBar .barFill{background:linear-gradient(90deg,#fa0,#c80)}
+.barText{position:absolute;top:0;left:0;right:0;bottom:0;color:#fff;font-size:10px;text-align:center;line-height:14px;text-shadow:0 0 2px #000}
+
+#hotbar{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);display:flex;gap:2px;background:rgba(0,0,0,.5);padding:3px;border-radius:6px;z-index:10;pointer-events:auto}
+.slot{width:34px;height:34px;border:2px solid #555;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff;position:relative}
+.slot.sel{border-color:#fff;background:rgba(255,255,255,.15)}
+.slot .count{position:absolute;bottom:0;right:2px;font-size:9px;color:#ddd}
+
+#inventory{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:20;display:none;align-items:center;justify-content:center;pointer-events:auto}
+#invContent{background:rgba(40,40,40,.95);border:2px solid #666;border-radius:10px;padding:15px;max-width:340px;width:90%}
+#invTitle{color:#fff;font-size:16px;text-align:center;margin-bottom:10px}
+#invGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.invSlot{width:100%;aspect-ratio:1;border:1px solid #555;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;position:relative;background:rgba(0,0,0,.3);border-radius:3px}
+.invSlot .count{position:absolute;bottom:0;right:2px;font-size:9px;color:#ddd}
+#invClose{color:#fff;margin-top:10px;width:100%;padding:6px;background:#555;border:none;border-radius:5px;font-size:14px;cursor:pointer}
+
+/* 摇杆 - 固定大按钮 */
+#joystickArea{position:fixed;bottom:70px;left:15px;z-index:15;pointer-events:auto;width:130px;height:130px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.2) 0%,rgba(255,255,255,.06) 70%,transparent 71%);border:3px solid rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center}
+#joystickKnob{width:50px;height:50px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.55) 0%,rgba(255,255,255,.2) 100%);pointer-events:none;transition:none}
+
+#rightButtons{position:fixed;bottom:70px;right:10px;z-index:15;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:auto}
+.actionBtn{width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.3);font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;touch-action:none;-webkit-tap-highlight-color:transparent}
+.actionBtn:active{filter:brightness(1.5);transform:scale(1.1)}
+#btnBreak{background:rgba(220,50,50,.7)}
+#btnPlace{background:rgba(50,120,220,.7)}
+#btnJump{background:rgba(240,240,240,.35)}
+#btnSneak{background:rgba(240,240,240,.2);font-size:16px}
+#btnInv{background:rgba(200,160,50,.5);font-size:18px;width:44px;height:44px}
+
+#tip{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);color:#fff;font-size:14px;background:rgba(0,0,0,.6);padding:8px 16px;border-radius:8px;z-index:10;pointer-events:none;display:none}
+</style>
+</head>
+<body>
+
+<div id="crosshair"></div>
+<div id="breakProgress"><canvas id="breakCanvas" width="40" height="40"></canvas></div>
+
+<div id="hud">
+  <div id="hudTop">
+    <div>
+      <div id="timeDisplay">☀ 12:00</div>
+      <div class="barWrap" id="healthBar"><div class="barFill" style="width:100%"></div><div class="barText">❤️ 20/20</div></div>
+      <div class="barWrap" id="hungerBar"><div class="barFill" style="width:100%"></div><div class="barText">🍖 20/20</div></div>
+    </div>
+    <div id="stats">FPS:--<br>区块:0<br>方块:0</div>
+  </div>
+</div>
+
+<div id="hotbar"></div>
+
+<div id="inventory">
+  <div id="invContent">
+    <div id="invTitle">🎒 背包</div>
+    <div id="invGrid"></div>
+    <button id="invClose">关闭</button>
+  </div>
+</div>
+
+<div id="joystickArea">
+  <div id="joystickKnob"></div>
+</div>
+
+<div id="rightButtons">
+  <button class="actionBtn" id="btnBreak">⛏️</button>
+  <button class="actionBtn" id="btnPlace">🧱</button>
+  <button class="actionBtn" id="btnJump">↑</button>
+  <button class="actionBtn" id="btnSneak">↓</button>
+  <button class="actionBtn" id="btnInv">🎒</button>
+</div>
+
+<div id="tip"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ============ 配置 ============
+const C={BLOCK:1,CHUNK:16,RENDER_R:3,UNLOAD_R:5,GRAV:-22,JUMP_V:7,MOVE_SPD:4.2,
+  P_W:.35,P_D:.35,P_H:1.6,EYE_H:1.5,DAY_LEN:180,FOG_DAY:80,FOG_NIGHT:40};
+
+// ============ 方块定义 ============
+const BT=[{n:'grass',c:0x6ab04c,h:0.6},{n:'dirt',c:0x8B6914,h:0.5},
+  {n:'stone',c:0x7f8c8d,h:1.5},{n:'wood',c:0x8B4513,h:0.8},
+  {n:'leaves',c:0x27ae60,h:0.2},{n:'sand',c:0xf0c040,h:0.4},
+  {n:'water',c:0x3498db,h:0.1},{n:'brick',c:0xc0392b,h:2.0},
+  {n:'glass',c:0xaaddff,h:0.3}];
+
+// ============ 全局状态 ============
+let scene,camera,renderer,clock;
+let blockSet={},chunkMeshes={},chunks={};
+let playerPos=new THREE.Vector3(0,C.P_H+3,5);
+let velY=0,onGround=false;
+let moveX=0,moveZ=0,sneak=false;
+let yaw=0,pitch=0;
+let breaking=false,breakTimer=0,breakTarget=null;
+let placing=false;
+let health=20,hunger=20,lastHungerTime=0;
+let gameTime=0,paused=false;
+let invOpen=false;
+
+// ============ 噪声 ============
+function getHeight(x,z){
+  const nx=x/80,y=0,nz=z/80;
+  let h=Math.sin(nx*2)*1.5+Math.sin(nz*3)*1.2;
+  h+=Math.sin(nx*5)*0.5+Math.sin(nz*7)*0.4;
+  h=Math.floor((h+3)*2);
+  return Math.max(1,h);
+}
+function getBlockIndex(x,y,z){return `${x},${y},${z}`;}
+
+// ============ 共享几何和材质（BufferGeometry）============
+const unitGeo=new THREE.BoxBufferGeometry(C.BLOCK,C.BLOCK,C.BLOCK);
+const geoCache={};
+function getGeo(type){
+  if(!geoCache[type]){
+    if(type===6){ // water - 半高
+      geoCache[type]=new THREE.BoxBufferGeometry(C.BLOCK,C.BLOCK*0.6,C.BLOCK);
+    } else {
+      geoCache[type]=unitGeo;
+    }
+  }
+  return geoCache[type];
+}
+const matCache={};
+function getMat(type){
+  if(!matCache[type]){
+    const t=BT[type];
+    matCache[type]=new THREE.MeshLambertMaterial({color:t.c,transparent:type===6||type===8,opacity:type===6?0.6:type===8?0.7:1});
+  }
+  return matCache[type];
+}
+
+// ============ 区块生成（BufferGeometry 合并）============
+const CHK_KEY=(cx,cz)=>`${cx},${cz}`;
+
+function genChunkMesh(cx,cz){
+  const key=CHK_KEY(cx,cz);
+  if(chunkMeshes[key]) return;
+  chunks[key]=true;
+
+  // 收集每种类型的方块位置
+  const typePositions={}; // type -> [{x,y,z}]
+  for(let i=0;i<9;i++) typePositions[i]=[];
+
+  const R=Math.random()*9999;
+  for(let x=0;x<C.CHUNK;x++) for(let z=0;z<C.CHUNK;z++){
+    const wx=cx*C.CHUNK+x, wz=cz*C.CHUNK+z;
+    const h=getHeight(wx,wz,R);
+    for(let y=0;y<=h;y++){
+      const idx=getBlockIndex(wx,y,wz);
+      if(blockSet[idx]!==undefined) continue;
+      let type=y===h?0:y>=h-1?1:(y>=h-3?1:2);
+      if(y===h && Math.random()>0.7) type=5;
+      blockSet[idx]=type;
+      typePositions[type].push([wx,y,wz]);
+    }
+  }
+
+  // 为每种类型创建一个合并的 BufferGeometry
+  const group=new THREE.Group();
+  const baseX=cx*C.CHUNK*C.BLOCK, baseZ=cz*C.CHUNK*C.BLOCK;
+
+  for(const type in typePositions){
+    const positions=typePositions[type];
+    if(positions.length===0) continue;
+    const geo=getGeo(parseInt(type));
+    const instGeo=mergeBoxes(geo, positions, baseX, baseZ);
+    const mesh=new THREE.Mesh(instGeo, getMat(parseInt(type)));
+    mesh.castShadow=true; mesh.receiveShadow=true;
+    group.add(mesh);
+  }
+
+  if(group.children.length===0) return;
+  scene.add(group);
+  chunkMeshes[key]=group;
+}
+
+function mergeBoxes(templateGeo, positions, baseX, baseZ){
+  const posArr=templateGeo.getAttribute('position').array;
+  const normArr=templateGeo.getAttribute('normal').array;
+  const uvArr=templateGeo.getAttribute('uv').array;
+  const idxArr=templateGeo.index?templateGeo.index.array:null;
+  const vertCount=posArr.length/3;
+  const faceCount=idxArr?idxArr.length/3:vertCount/3;
+
+  const totalVerts=positions.length*vertCount;
+  const totalFaces=positions.length*faceCount;
+
+  const newPos=new Float32Array(totalVerts*3);
+  const newNorm=new Float32Array(totalVerts*3);
+  const newUv=new Float32Array(totalVerts*2);
+  const newIdx=new Uint32Array(totalFaces*3);
+
+  for(let i=0;i<positions.length;i++){
+    const [wx,y,wz]=positions[i];
+    const ox=wx*C.BLOCK-baseX, oy=y*C.BLOCK, oz=wz*C.BLOCK-baseZ;
+    // 复制顶点
+    for(let v=0;v<vertCount;v++){
+      newPos[(i*vertCount+v)*3]  =posArr[v*3]+ox;
+      newPos[(i*vertCount+v)*3+1]=posArr[v*3+1]+oy;
+      newPos[(i*vertCount+v)*3+2]=posArr[v*3+2]+oz;
+      newNorm[(i*vertCount+v)*3]  =normArr[v*3];
+      newNorm[(i*vertCount+v)*3+1]=normArr[v*3+1];
+      newNorm[(i*vertCount+v)*3+2]=normArr[v*3+2];
+      newUv[(i*vertCount+v)*2]  =uvArr[v*2];
+      newUv[(i*vertCount+v)*2+1]=uvArr[v*2+1];
+    }
+    // 复制索引
+    if(idxArr){
+      for(let f=0;f<faceCount;f++){
+        newIdx[(i*faceCount+f)*3]  =idxArr[f*3]+i*vertCount;
+        newIdx[(i*faceCount+f)*3+1]=idxArr[f*3+1]+i*vertCount;
+        newIdx[(i*faceCount+f)*3+2]=idxArr[f*3+2]+i*vertCount;
+      }
+    }
+  }
+
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(newPos,3));
+  geo.setAttribute('normal',new THREE.BufferAttribute(newNorm,3));
+  geo.setAttribute('uv',new THREE.BufferAttribute(newUv,2));
+  if(idxArr) geo.setIndex(new THREE.BufferAttribute(newIdx,1));
+  return geo;
+}
+
+function unloadChunk(cx,cz){
+  const key=CHK_KEY(cx,cz);
+  if(!chunkMeshes[key]) return;
+  const group=chunkMeshes[key];
+  group.children.forEach(c=>{c.geometry.dispose();});
+  scene.remove(group);
+  delete chunkMeshes[key]; delete chunks[key];
+}
+
+// ============ 单个方块操作 ============
+function createBlockMesh(wx,y,wz,type){
+  const mesh=new THREE.Mesh(getGeo(type),getMat(type));
+  mesh.position.set(wx*C.BLOCK,y*C.BLOCK,wz*C.BLOCK);
+  mesh.castShadow=true; mesh.receiveShadow=true;
+  mesh.userData={gx:wx,gy:y,gz:wz,type:type};
+  scene.add(mesh);
+  return mesh;
+}
+
+function removeBlockMesh(wx,y,wz){
+  const key=getBlockIndex(wx,y,wz);
+  if(blockSet[key]===undefined) return;
+  delete blockSet[key];
+  // 重建所在 chunk
+  const cx=Math.floor(wx/C.CHUNK), cz=Math.floor(wz/C.CHUNK);
+  unloadChunk(cx,cz);
+  genChunkMesh(cx,cz);
+}
+
+// ============ 射线检测（DDA）============
+function rayBlock(dist){
+  const dir=new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
+  const o=playerPos.clone().add(new THREE.Vector3(0,C.EYE_H,0));
+  const step=0.1;
+  for(let t=0;t<dist;t+=step){
+    const p=o.clone().add(dir.clone().multiplyScalar(t));
+    const gx=Math.floor(p.x),gy=Math.floor(p.y),gz=Math.floor(p.z);
+    const idx=getBlockIndex(gx,gy,gz);
+    if(blockSet[idx]!==undefined){
+      return {x:gx,y:gy,z:gz,type:blockSet[idx],dist:t};
+    }
+  }
+  return null;
+}
+
+// ============ 碰撞 ============
+function aabbOverlap(px,py,pz,bx,by,bz){
+  return px+C.P_W/2>bx&&px-C.P_W/2<bx+1&&py>pby&&py-C.P_H<pby+1&&pz+C.P_D/2>bz&&pz-C.P_D/2<bz+1;
+}
+
+// ============ HUD ============
+const hotbarEl=document.getElementById('hotbar');
+const healthBar=document.querySelector('#healthBar .barFill');
+const healthText=document.querySelector('#healthBar .barText');
+const hungerBar=document.querySelector('#hungerBar .barFill');
+const hungerText=document.querySelector('#hungerBar .barText');
+const timeEl=document.getElementById('timeDisplay');
+const statsEl=document.getElementById('stats');
+const breakCanvas=document.getElementById('breakCanvas');
+const breakCtx=breakCanvas.getContext('2d');
+const tipEl=document.getElementById('tip');
+
+let selectedSlot=0;
+const hotbarItems=[];
+const invItems=[];
+for(let i=0;i<9;i++) hotbarItems.push(null);
+for(let i=0;i<36;i++) invItems.push(null);
+
+function initHotbar(){
+  hotbarEl.innerHTML='';
+  for(let i=0;i<9;i++){
+    const d=document.createElement('div');d.className='slot'+(i===0?' sel':'');
+    d.dataset.i=i; d.innerHTML='<span class="count"></span>';
+    hotbarEl.appendChild(d);
+  }
+}
+function updateHotbar(){
+  const slots=hotbarEl.querySelectorAll('.slot');
+  slots.forEach((s,i)=>{
+    s.classList.toggle('sel',i===selectedSlot);
+    const item=hotbarItems[i];
+    s.textContent=item?BT[item.type].n.charAt(0).toUpperCase():'';
+    s.innerHTML+='<span class="count">'+(item&&item.count>1?item.count:'')+'</span>';
+  });
+}
+function selectSlot(i){selectedSlot=Math.max(0,Math.min(8,i));updateHotbar();}
+
+function addToInventory(type){
+  for(let i=0;i<9;i++){
+    if(hotbarItems[i]&&hotbarItems[i].type===type){hotbarItems[i].count++;updateHotbar();return}
+  }
+  for(let i=0;i<9;i++){
+    if(!hotbarItems[i]){hotbarItems[i]={type,count:1};updateHotbar();return}
+  }
+  for(let i=0;i<36;i++){
+    if(invItems[i]&&invItems[i].type===type){invItems[i].count++;return}
+  }
+  for(let i=0;i<36;i++){
+    if(!invItems[i]){invItems[i]={type,count:1};return}
+  }
+}
+
+function getHeldItem(){return hotbarItems[selectedSlot];}
+function consumeHeldItem(){
+  const item=hotbarItems[selectedSlot];
+  if(!item) return false;
+  item.count--;
+  if(item.count<=0) hotbarItems[selectedSlot]=null;
+  updateHotbar(); return true;
+}
+
+// ============ 背包 UI ============
+const invGrid=document.getElementById('invGrid');
+function openInventory(){
+  invOpen=true; paused=true;
+  document.getElementById('inventory').style.display='flex';
+  renderInvGrid();
+}
+function closeInventory(){
+  invOpen=false; paused=false;
+  document.getElementById('inventory').style.display='none';
+}
+function renderInvGrid(){
+  invGrid.innerHTML='';
+  for(let i=0;i<36;i++){
+    const d=document.createElement('div');d.className='invSlot';
+    const item=invItems[i];
+    d.textContent=item?BT[item.type].n.charAt(0).toUpperCase():'';
+    d.innerHTML+='<span class="count">'+(item&&item.count>1?item.count:'')+'</span>';
+    d.onclick=()=>{
+      if(item){
+        for(let j=0;j<9;j++) if(!hotbarItems[j]){hotbarItems[j]={type:item.type,count:item.count};item.count=0;break}
+        renderInvGrid(); updateHotbar();
+      }
+    };
+    invGrid.appendChild(d);
+  }
+}
+document.getElementById('invClose').onclick=closeInventory;
+document.getElementById('btnInv').onclick=()=>invOpen?closeInventory():openInventory();
+
+// ============ 挖掘进度 ============
+function showBreakProgress(pct){
+  const el=document.getElementById('breakProgress');
+  el.style.display='block';
+  breakCtx.clearRect(0,0,40,40);
+  breakCtx.beginPath(); breakCtx.arc(20,20,18,0,Math.PI*2);
+  breakCtx.strokeStyle='rgba(255,255,255,0.15)'; breakCtx.lineWidth=3; breakCtx.stroke();
+  breakCtx.beginPath(); breakCtx.arc(20,20,18,-Math.PI/2,Math.PI*2*pct-Math.PI/2);
+  breakCtx.strokeStyle='#fff'; breakCtx.lineWidth=3; breakCtx.stroke();
+}
+function hideBreakProgress(){document.getElementById('breakProgress').style.display='none'}
+
+// ============ 昼夜 ============
+const sunLight=new THREE.DirectionalLight(0xffffff,1);
+const ambientLight=new THREE.AmbientLight(0x404040,0.5);
+const hemiLight=new THREE.HemisphereLight(0x87CEEB,0x556B2F,0.3);
+let skyColor=new THREE.Color(0x87CEEB);
+
+function updateTime(dt){
+  gameTime=(gameTime+dt)%C.DAY_LEN;
+  const t=gameTime/C.DAY_LEN;
+  let hour=t*24;
+  let sunAngle=t*Math.PI*2-Math.PI/2;
+  sunLight.position.set(Math.cos(sunAngle)*50,Math.sin(sunAngle)*50,20);
+
+  let brightness,sunR,sunG,sunB,ambR,ambG,ambB;
+  if(t<0.2){
+    let f=t/0.2; brightness=0.15+f*0.7;
+    sunR=0.3+f*0.7; sunG=0.3+f*0.6; sunB=0.5+f*0.5;
+    ambR=0.1+f*0.3; ambG=0.1+f*0.3; ambB=0.15+f*0.35;
+  } else if(t<0.3){
+    let f=(t-0.2)/0.1; brightness=0.85+f*0.15;
+    sunR=1; sunG=0.9-f*0.1; sunB=1-f*0.3;
+    ambR=0.4+f*0.2; ambG=0.4+f*0.2; ambB=0.5+f*0.2;
+  } else if(t<0.5){
+    brightness=1; sunR=1;sunG=0.85;sunB=0.7; ambR=0.6;ambG=0.6;ambB=0.7;
+  } else if(t<0.6){
+    let f=(t-0.5)/0.1; brightness=1-f*0.15;
+    sunR=1; sunG=0.85-f*0.35; sunB=0.7-f*0.5;
+    ambR=0.6-f*0.15; ambG=0.6-f*0.15; ambB=0.7-f*0.2;
+  } else if(t<0.8){
+    let f=(t-0.6)/0.2; brightness=0.85-f*0.7;
+    sunR=1-f*0.7; sunG=0.5-f*0.2; sunB=0.2;
+    ambR=0.45-f*0.35; ambG=0.45-f*0.35; ambB=0.5-f*0.35;
+  } else {
+    let f=(t-0.8)/0.2; brightness=0.15;
+    sunR=0.3; sunG=0.3; sunB=0.5;
+    ambR=0.1; ambG=0.1; ambB=0.15;
+  }
+  sunLight.intensity=brightness*0.9;
+  sunLight.color.setRGB(sunR,sunG,sunB);
+  ambientLight.color.setRGB(ambR,ambG,ambB);
+  scene.fog.color.setRGB(ambR*1.3,ambG*1.3,ambB*1.3);
+  skyColor.setRGB(sunR*0.5+0.2,sunG*0.5+0.2,sunB*0.4+0.3);
+  if(scene.background) scene.background.copy(skyColor);
+
+  let timeStr;
+  if(t<0.2||t>=0.8) timeStr='🌙 '; else if(t>0.2&&t<0.6) timeStr='☀ '; else timeStr='🌅 ';
+  timeStr+=String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.floor((hour%1)*60)).padStart(2,'0');
+  timeEl.textContent=timeStr;
+}
+
+// ============ 区块更新 ============
+let lastChunkUpdate=0;
+function updateChunks(){
+  const now=performance.now();
+  if(now-lastChunkUpdate<300) return;
+  lastChunkUpdate=now;
+  const pcx=Math.floor(playerPos.x/(C.CHUNK*C.BLOCK)), pcz=Math.floor(playerPos.z/(C.CHUNK*C.BLOCK));
+  for(const k in chunks){
+    const [cx,cz]=k.split(',').map(Number);
+    if(Math.abs(cx-pcx)>C.UNLOAD_R||Math.abs(cz-pcz)>C.UNLOAD_R) unloadChunk(cx,cz);
+  }
+  for(let dx=-C.RENDER_R;dx<=C.RENDER_R;dx++) for(let dz=-C.RENDER_R;dz<=C.RENDER_R;dz++){
+    if(dx*dx+dz*dz>C.RENDER_R*C.RENDER_R) continue;
+    genChunkMesh(pcx+dx,pcz+dz);
+  }
+}
+
+// ============ 主循环 ============
+let frameCount=0,lastFpsTime=0;
+function animate(){
+  requestAnimationFrame(animate);
+  if(paused) return;
+  const dt=Math.min(clock.getDelta(),0.05);
+  frameCount++;
+
+  updateTime(dt);
+  updateChunks();
+
+  // 移动
+  const fwd=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)).normalize();
+  const rgt=new THREE.Vector3(-Math.cos(yaw),0,Math.sin(yaw)).normalize();
+  let mx=0,mz=0;
+  if(moveZ!==0) mx+=fwd.x*moveZ, mz+=fwd.z*moveZ;
+  if(moveX!==0) mx+=rgt.x*moveX, mz+=rgt.z*moveX;
+  const len=Math.hypot(mx,mz);
+  if(len>0) mx/=len, mz/=len;
+  const spd=sneak?C.MOVE_SPD*0.4:C.MOVE_SPD;
+
+  // 碰撞 X
+  let nx=playerPos.x+mx*spd*dt;
+  let ok=true;
+  for(const k in blockSet){
+    const [bx,by,bz]=k.split(',').map(Number);
+    if(blockSet[k]===undefined) continue;
+    if(aabbOverlap(nx,playerPos.y,playerPos.z,bx,by,bz)){ok=false;break}
+  }
+  if(ok) playerPos.x=nx;
+  // 碰撞 Z
+  let nz=playerPos.z+mz*spd*dt;
+  ok=true;
+  for(const k in blockSet){
+    const [bx,by,bz]=k.split(',').map(Number);
+    if(blockSet[k]===undefined) continue;
+    if(aabbOverlap(playerPos.x,playerPos.y,nz,bx,by,bz)){ok=false;break}
+  }
+  if(ok) playerPos.z=nz;
+
+  // 重力
+  onGround=false;
+  for(const k in blockSet){
+    const [bx,by,bz]=k.split(',').map(Number);
+    if(aabbOverlap(playerPos.x,playerPos.y-0.05,playerPos.z,bx,by,bz)){onGround=true;break}
+  }
+  if(onGround&&velY<0) velY=0;
+  else velY+=C.GRAV*dt;
+
+  let ny=playerPos.y+velY*dt;
+  ok=true;
+  for(const k in blockSet){
+    const [bx,by,bz]=k.split(',').map(Number);
+    if(aabbOverlap(playerPos.x,ny,playerPos.z,bx,by,bz)){ok=false;velY=0;onGround=true;break}
+  }
+  if(ok) playerPos.y=ny;
+
+  // 饥饿
+  if(performance.now()-lastHungerTime>3000){
+    lastHungerTime=performance.now();
+    if(hunger>0) hunger=Math.max(0,hunger-1);
+    else health=Math.max(0,health-1);
+  }
+
+  // 死亡
+  if(health<=0){
+    health=20; hunger=20; velY=0;
+    tipEl.textContent='💀 你死了...'; tipEl.style.display='block';
+    setTimeout(()=>tipEl.style.display='none',1500);
+  }
+
+  // 挖掘
+  if(breaking&&breakTarget){
+    const hard=BT[breakTarget.type].h;
+    breakTimer+=dt;
+    const pct=Math.min(breakTimer/hard,1);
+    showBreakProgress(pct);
+    if(pct>=1){
+      addToInventory(breakTarget.type);
+      removeBlockMesh(breakTarget.x,breakTarget.y,breakTarget.z);
+      hideBreakProgress(); breaking=false; breakTimer=0; breakTarget=null;
+    }
+  } else if(!breaking){hideBreakProgress();breakTimer=0}
+
+  // 放置
+  if(placing){
+    const hit=rayBlock(6);
+    if(hit){
+      const item=getHeldItem();
+      if(item){
+        const px=hit.x,py=hit.y+1,pz=hit.z;
+        const idx=getBlockIndex(px,py,pz);
+        if(!blockSet[idx]&&!aabbOverlap(playerPos.x,playerPos.y,playerPos.z,px,py,pz)){
+          blockSet[idx]=item.type;
+          createBlockMesh(px,py,pz,item.type);
+          consumeHeldItem();
+        }
+      }
+    }
+    placing=false;
+  }
+
+  // 更新相机
+  const euler=new THREE.Euler(pitch,0,0,'YXZ');
+  const q=new THREE.Quaternion().setFromEuler(euler);
+  const yawQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw);
+  camera.quaternion.multiplyQuaternions(yawQ,q);
+  camera.position.copy(playerPos);
+  camera.position.y+=C.EYE_H;
+
+  renderer.render(scene, camera);
+
+  // FPS
+  if(performance.now()-lastFpsTime>500){
+    const fps=Math.round(frameCount/( (performance.now()-lastFpsTime)/1000 ));
+    statsEl.innerHTML=`FPS:${fps}<br>区块:${Object.keys(chunks).length}<br>方块:${Object.keys(blockSet).length}`;
+    frameCount=0; lastFpsTime=performance.now();
+  }
+}
+
+// ============ 输入 ============
+const keys={};
+document.addEventListener('keydown',e=>{
+  if(invOpen) return;
+  keys[e.code]=true;
+  if(e.code==='KeyW') moveZ=1;
+  if(e.code==='KeyS') moveZ=-1;
+  if(e.code==='KeyA') moveX=-1;
+  if(e.code==='KeyD') moveX=1;
+  if(e.code==='Space'){if(onGround) velY=C.JUMP_V}
+  if(e.code==='ShiftLeft') sneak=true;
+  if(e.key>='1'&&e.key<='9') selectSlot(parseInt(e.key)-1);
+  if(e.key==='e'||e.key==='E') invOpen?closeInventory():openInventory();
+  if(e.key==='Escape') closeInventory();
+});
+document.addEventListener('keyup',e=>{
+  keys[e.code]=false;
+  if(e.code==='KeyW'&&!keys['KeyS']) moveZ=keys['KeyS']?-1:0;
+  if(e.code==='KeyS'&&!keys['KeyW']) moveZ=keys['KeyW']?1:0;
+  if(e.code==='KeyA'&&!keys['KeyD']) moveX=keys['KeyD']?1:0;
+  if(e.code==='KeyD'&&!keys['KeyA']) moveX=keys['KeyA']?-1:0;
+  if(e.code==='ShiftLeft') sneak=false;
+});
+
+// 鼠标
+let mouseDown=false;
+document.addEventListener('mousedown',e=>{
+  if(invOpen) return;
+  if(e.button===0){ mouseDown=true; startBreak(); }
+  if(e.button===2){ startPlace(); }
+});
+document.addEventListener('mouseup',e=>{
+  if(e.button===0){ mouseDown=false; breaking=false; breakTarget=null; hideBreakProgress(); }
+});
+document.addEventListener('mousemove',e=>{
+  if(invOpen) return;
+  yaw-=e.movementX*0.002;
+  pitch-=e.movementY*0.002;
+  pitch=Math.max(-Math.PI/2.2,Math.min(Math.PI/2.2,pitch));
+});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+
+// 触摸 - 摇杆
+const jBase=document.getElementById('joystickArea');
+const jKnob=document.getElementById('joystickKnob');
+let jActive=false,jID=null;
+const jCenter={x:0,y:0};
+
+jBase.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  const t=e.changedTouches[0];
+  const rect=jBase.getBoundingClientRect();
+  jCenter.x=rect.left+rect.width/2;
+  jCenter.y=rect.top+rect.height/2;
+  jActive=true; jID=t.identifier;
+  moveX=0; moveZ=0;
+},{passive:false});
+
+document.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  if(!jActive) return;
+  for(const t of e.changedTouches){
+    if(t.identifier!==jID) continue;
+    let dx=t.clientX-jCenter.x, dy=t.clientY-jCenter.y;
+    const max=40;
+    if(Math.hypot(dx,dy)>max){dx=dx/Math.hypot(dx,dy)*max;dy=dy/Math.hypot(dx,dy)*max}
+    jKnob.style.transform=`translate(${dx-25}px,${dy-25}px)`;
+    moveX=dx/max; moveZ=-dy/max;
+  }
+},{passive:false});
+
+document.addEventListener('touchend',e=>{
+  for(const t of e.changedTouches){
+    if(t.identifier===jID){jActive=false;moveX=0;moveZ=0;jKnob.style.transform='translate(-25px,-25px)'}
+  }
+});
+
+// 触摸 - 右侧视角
+let touchYaw=0, touchPitch=0, touchStartX=0, touchStartY=0;
+document.addEventListener('touchstart',e=>{
+  if(invOpen) return;
+  for(const t of e.changedTouches){
+    if(t.clientX>window.innerWidth*0.4 && !jActive){
+      touchYaw=yaw; touchPitch=pitch;
+      touchStartX=t.clientX; touchStartY=t.clientY;
+    }
+  }
+},{passive:true});
+
+document.addEventListener('touchmove',e=>{
+  if(invOpen) return;
+  for(const t of e.changedTouches){
+    if(t.clientX>window.innerWidth*0.4 && !jActive){
+      yaw=touchYaw-(t.clientX-touchStartX)*0.005;
+      pitch=touchPitch-(t.clientY-touchStartY)*0.005;
+      pitch=Math.max(-Math.PI/2.2,Math.min(Math.PI/2.2,pitch));
+    }
+  }
+},{passive:true});
+
+// 按钮
+document.getElementById('btnBreak').addEventListener('touchstart',e=>{e.preventDefault();if(!invOpen) startBreak()},{passive:false});
+document.getElementById('btnBreak').addEventListener('touchend',()=>{breaking=false;breakTarget=null;hideBreakProgress()});
+document.getElementById('btnPlace').addEventListener('touchstart',e=>{e.preventDefault();if(!invOpen) startPlace()},{passive:false});
+document.getElementById('btnJump').addEventListener('touchstart',e=>{e.preventDefault();if(onGround) velY=C.JUMP_V},{passive:false});
+document.getElementById('btnSneak').addEventListener('touchstart',()=>{sneak=true},{passive:false});
+document.getElementById('btnSneak').addEventListener('touchend',()=>{sneak=false});
+
+// 鼠标模拟按钮
+document.getElementById('btnBreak').addEventListener('mousedown',()=>{if(!invOpen) startBreak()});
+document.getElementById('btnBreak').addEventListener('mouseup',()=>{breaking=false;breakTarget=null;hideBreakProgress()});
+document.getElementById('btnPlace').addEventListener('mousedown',()=>{if(!invOpen) startPlace()});
+document.getElementById('btnJump').addEventListener('mousedown',()=>{if(onGround) velY=C.JUMP_V});
+
+// ============ 挖掘/放置 ============
+function startBreak(){
+  const hit=rayBlock(6);
+  if(hit){breaking=true;breakTimer=0;breakTarget=hit}
+}
+function startPlace(){
+  const hit=rayBlock(6);
+  if(hit){
+    const item=getHeldItem();
+    if(!item) return;
+    const px=hit.x,py=hit.y+1,pz=hit.z;
+    const idx=getBlockIndex(px,py,pz);
+    if(!blockSet[idx]&&!aabbOverlap(playerPos.x,playerPos.y,playerPos.z,px,py,pz)){
+      blockSet[idx]=item.type;
+      createBlockMesh(px,py,pz,item.type);
+      consumeHeldItem();
+    }
+  }
+}
+
+// ============ 初始化 ============
+function init(){
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x87CEEB);
+  scene.fog=new THREE.Fog(0x87CEEB,C.FOG_DAY,C.FOG_DAY*2);
+
+  camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.1,200);
+  renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.shadowMap.enabled=false;
+  document.body.appendChild(renderer.domElement);
+
+  scene.add(sunLight); scene.add(ambientLight); scene.add(hemiLight);
+
+  clock=new THREE.Clock();
+  initHotbar(); updateHotbar();
+
+  // 生成初始区块
+  genChunkMesh(0,0);
+  for(let dx=-1;dx<=1;dx++) for(let dz=-1;dz<=1;dz++){
+    if(dx!==0||dz!==0) genChunkMesh(dx,dz);
+  }
+
+  // 安全出生点
+  let spawnY=10;
+  for(let y=10;y>0;y--){
+    const idx=getBlockIndex(0,y,5);
+    if(blockSet[idx]!==undefined){spawnY=y+1;break}
+  }
+  playerPos.y=spawnY+C.P_H;
+
+  renderer.domElement.addEventListener('click',()=>{
+    if(!invOpen&&!jActive) renderer.domElement.requestPointerLock();
+  });
+
+  animate();
+  lastFpsTime=performance.now();
+}
+
+window.addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+
+init();
+</script>
+</body>
+</html>

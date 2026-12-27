@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>实时测速助手 · GPS时速 / 计时 / 存档</title>
+<style>
+:root{--bg:#eef2f9;--card:#fff;--ink:#14203a;--sub:#6d7a92;--line:#e6ecf6;--brand:#2f6bff;--brand2:#7b5cff;--ok:#10a37f;--warn:#f59e0b;--red:#e5484d;--shadow:0 6px 22px rgba(30,60,120,.08)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding-bottom:36px}
+.wrap{max-width:720px;margin:0 auto;padding:0 14px}
+header{background:linear-gradient(135deg,#2f6bff,#7b5cff);color:#fff;padding:20px 0 18px;border-radius:0 0 22px 22px;box-shadow:var(--shadow)}
+header h1{margin:0;font-size:21px;font-weight:800}
+header p{margin:5px 0 0;font-size:12.5px;opacity:.92}
+.card{background:var(--card);border-radius:16px;padding:16px;box-shadow:var(--shadow);margin-top:14px}
+.card h2{margin:0 0 12px;font-size:16px;font-weight:800}
+.speedbox{text-align:center;padding:10px 0 4px}
+#speed{font-size:82px;font-weight:800;line-height:1;letter-spacing:-3px;font-variant-numeric:tabular-nums;background:linear-gradient(135deg,#2f6bff,#7b5cff);-webkit-background-clip:text;background-clip:text;color:transparent}
+#speed.zero{background:none;color:#c3ccdd;-webkit-text-fill-color:#c3ccdd}
+.unit{font-size:13px;color:var(--sub);letter-spacing:2px;margin-top:2px}
+#status{display:inline-block;font-size:12px;border-radius:20px;padding:4px 12px;margin-top:10px;background:#f1f4fa;color:var(--sub)}
+#status.live{background:#e6f8f1;color:var(--ok)}
+#status.wait{background:#fff5e4;color:#b26a00}
+#status.err{background:#ffeded;color:var(--red)}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:14px;text-align:center}
+.metrics div{background:#f7f9ff;border-radius:12px;padding:10px 2px}
+.metrics b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.metrics small{font-size:11px;color:var(--sub)}
+canvas{width:100%;height:130px;display:block;margin-top:12px;border-radius:10px;background:#f8faff}
+.charttip{font-size:11.5px;color:var(--sub);text-align:right}
+.btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.btn{border:0;border-radius:12px;padding:12px 10px;font-size:14.5px;font-weight:700;color:#fff;background:linear-gradient(135deg,#2f6bff,#7b5cff);flex:1;min-width:88px}
+.btn.gray{background:#eef2f9;color:var(--sub)}
+.btn.ghost{background:#fff;border:1.5px solid var(--line);color:var(--brand)}
+.btn.green{background:linear-gradient(135deg,#10a37f,#39c39c)}
+.btn:disabled{opacity:.42}
+.rowline{display:flex;gap:8px;margin-top:8px}
+.muted{color:var(--sub);font-size:12.5px}
+.tip{background:#f0fbf7;border:1px solid #d8f1e8;border-radius:12px;padding:11px 13px;font-size:12.5px;color:#256c5a;margin-top:12px}
+.warn{background:#fff8ec;border:1px solid #ffe6bf;border-radius:12px;padding:11px 13px;font-size:12.5px;color:#8a5a00;margin-top:10px}
+.rec{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:13px 14px;margin-top:10px}
+.rtop{display:flex;align-items:center;gap:10px;cursor:pointer}
+.rtop .t{flex:1;min-width:0}
+.rtop .t b{font-size:14.5px}
+.rtop .t small{display:block;color:var(--sub);font-size:12px}
+.rnum{font-size:20px;font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums}
+.rnum small{font-size:11px;color:var(--sub);font-weight:400}
+.rbody{display:none;border-top:1px dashed var(--line);margin-top:10px;padding-top:10px}
+.rbody.open{display:block}
+.rbody canvas{height:96px}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:12.5px;text-align:center;margin-top:8px}
+.kv div{background:#f7f9ff;border-radius:10px;padding:8px 2px}
+.kv b{display:block;font-size:15px}
+.kv span{color:var(--sub);font-size:11px}
+.mini{border:0;background:#f1f5ff;color:var(--brand);border-radius:8px;padding:7px 12px;font-size:12.5px;font-weight:700;margin:8px 8px 0 0}
+.mini.red{background:#fff0f0;color:var(--red)}
+.empty{text-align:center;color:#a4b0c4;font-size:13px;padding:22px 0}
+footer{text-align:center;color:#9aa6ba;font-size:11.5px;padding:20px 10px;line-height:1.8}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>📡 实时测速助手</h1>
+  <p>GPS 真实时速 · 行程计时 · 本地存档 · 无需联网服务</p>
+</div></header>
+<div class="wrap">
+
+<div class="card">
+  <div class="speedbox">
+    <div id="speed" class="zero">0.0</div>
+    <div class="unit">km/h　当前时速</div>
+    <div id="status">⏸ 未开始 · 点击「开始测速」授权定位</div>
+  </div>
+  <div class="metrics">
+    <div><b id="mTime">00:00</b><small>计时</small></div>
+    <div><b id="mDist">0.00</b><small>距离 km</small></div>
+    <div><b id="mAvg">0.0</b><small>均速 km/h</small></div>
+    <div><b id="mMax">0.0</b><small>最高 km/h</small></div>
+  </div>
+  <canvas id="chart"></canvas>
+  <div class="charttip" id="chartTip">实时曲线 · 最近 90 秒</div>
+  <div class="btns">
+    <button class="btn green" id="btnStart">▶ 开始测速</button>
+    <button class="btn gray" id="btnPause" disabled>⏸ 暂停</button>
+    <button class="btn ghost" id="btnSave" disabled>💾 保存快照</button>
+  </div>
+  <div class="rowline"><button class="btn" id="btnStop" disabled>■ 结束并存档</button></div>
+  <div class="muted" style="margin-top:10px" id="gpsInfo">GPS 精度：— · 速度来源：—</div>
+  <div class="warn">需浏览器允许「位置」权限，且页面通过 HTTPS（或 localhost）打开；直接以本地文件（file://）打开时，部分手机浏览器会拒绝定位，可放到任意 HTTPS 网页托管后再访问。室内 / 地铁隧道内 GPS 会丢失，属正常现象。手机静止时 GPS 漂移已被过滤，测速建议放稳手机。</div>
+  <div class="tip">原理：优先读取 GPS 芯片直接给出的速度（多普勒频移，较准）；设备不提供时用相邻两次定位的球面距离 ÷ 时间差自算，再做平滑滤波与静止死区处理。数据仅存本机浏览器，不上传。</div>
+</div>
+
+<div class="card">
+  <h2>🗂 存档记录 <span class="muted" id="recCount" style="font-weight:400"></span></h2>
+  <div class="btns" style="margin-top:0">
+    <button class="mini" id="btnExport">导出 JSON</button>
+    <button class="mini" id="btnExportCsv">导出 CSV</button>
+    <button class="mini red" id="btnClear">清空记录</button>
+  </div>
+  <div id="recList" style="margin-top:10px"></div>
+</div>
+
+<footer>数据保存在本浏览器 localStorage · 清除浏览器数据会一并删除，重要记录请导出备份<br>时速为估算值，请勿用于执法 / 计量用途</footer>
+</div>
+
+<script>
+/* ============ 状态 ============ */
+var STORE='speedmeter_records_v1';
+var state='idle';                 // idle | running | paused
+var watchId=null;
+var runStart=0, pausedTotal=0, pauseAt=0;
+var elapsedMs=0;                  // 当前行程已计时毫秒
+var distKm=0, maxKmh=0;
+var smooth=null, lastFix=null, lastIntegrateT=0, lastSampleMs=0;
+var speedSource='—', accuracy=null;
+var live=[];                      // 实时曲线数据 {t,v}
+var samples=[];                   // 本次行程存档采样
+var curveDirty=true;
+
+var $=function(id){return document.getElementById(id)};
+function fmtTime(ms){var s=Math.floor(ms/1000);var h=Math.floor(s/3600);var m=Math.floor(s%3600/60);var q=s%60;return (h?String(h).padStart(2,'0')+':':'')+String(m).padStart(2,'0')+':'+String(q).padStart(2,'0')}
+function nowMs(){return Date.now()}
+function curElapsed(){return state==='running'?nowMs()-runStart-pausedTotal:elapsedMs}
+
+/* ============ 速度算法 ============ */
+function hav(lat1,lon1,lat2,lon2){
+  var R=6371000,r=Math.PI/180;
+  var dLat=(lat2-lat1)*r,dLon=(lon2-lon1)*r;
+  var a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(lat1*r)*Math.cos(lat2*r)*Math.sin(dLon/2)*Math.sin(dLon/2);
+  return 2*R*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function setStatus(txt,cls){var e=$('status');e.textContent=txt;e.className=cls||''}
+function onFix(pos){
+  if(state!=='running')return;
+  var c=pos.coords, t=nowMs(), v=null, src='';
+  accuracy=c.accuracy; speedSource='—';
+  // 1) 优先 GPS 芯片自带速度
+  if(c.speed!==null && isFinite(c.speed) && c.speed>=0){v=c.speed*3.6;src='GPS 芯片';}
+  // 2) 回退：两点距离 / 时间差
+  if(v===null && lastFix){
+    var dt=(t-lastFix.t)/1000, d=hav(lastFix.lat,lastFix.lon,c.latitude,c.longitude);
+    if(dt>=0.8 && d>=3 && d<6000){v=d/dt*3.6;src='定位点自算';}
+  }
+  // 合理性过滤
+  if(v!==null && !isFinite(v))v=null;
+  if(v!==null && v>400)v=null;                 // 排除飞机/跳点
+  if(v!==null && v<1.2)v=0;                    // 静止死区
+  if(v!==null){
+    speedSource=src;
+    smooth=smooth===null?v:smooth+0.35*(v-smooth);
+    if(smooth<1.2)smooth=0;
+    // 用平滑速度积分距离（km）
+    if(lastIntegrateT){var dts=(t-lastIntegrateT)/1000;if(dts>0&&dts<10)distKm+=smooth*dts/3600;}
+    lastIntegrateT=t;
+    if(smooth>maxKmh)maxKmh=smooth;
+  }
+  lastFix={lat:c.latitude,lon:c.longitude,t:t};
+  // 采样：>=1 秒一个点
+  if(t-lastSampleMs>=1000){
+    lastSampleMs=t;
+    var sec=curElapsed()/1000, sv=smooth||0;
+    live.push({t:sec,v:+sv.toFixed(1)});
+    if(live.length>600)live.shift();
+    samples.push({t:Math.round(sec),v:+sv.toFixed(1)});
+    if(samples.length>3600){ // 超长行程降采样
+      var ns=[];for(var i=0;i<samples.length;i+=2)ns.push(samples[i]);samples=ns;
+    }
+    curveDirty=true;
+    $('gpsInfo').textContent='GPS 精度：'+(accuracy!=null?'±'+Math.round(accuracy)+' m':'—')+' · 速度来源：'+speedSource;
+  }
+}
+function onErr(e){
+  var msg={1:'定位权限被拒绝，请在浏览器设置中允许「位置」后重试',2:'暂时无法获取位置信号，请到室外 / 窗边再试',3:'定位超时，正在重试…'}[e.code]||('定位异常：'+e.message);
+  if(e.code===3)return;
+  setStatus('⚠ '+msg,'err');
+}
+function startWatch(){
+  if(!navigator.geolocation){setStatus('⚠ 当前浏览器不支持定位','err');return;}
+  watchId=navigator.geolocation.watchPosition(onFix,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:12000});
+}
+function stopWatch(){if(watchId!==null&&navigator.geolocation.clearWatch)navigator.geolocation.clearWatch(watchId);watchId=null;lastFix=null;lastIntegrateT=0;}
+
+/* ============ 计时 / 控制 ============ */
+function resetRun(){
+  distKm=0;maxKmh=0;smooth=null;lastFix=null;lastIntegrateT=0;lastSampleMs=0;
+  live=[];samples=[];elapsedMs=0;pausedTotal=0;curveDirty=true;accuracy=null;speedSource='—';
+}
+function tick(){
+  if(state==='running'){
+    elapsedMs=curElapsed();
+    $('mTime').textContent=fmtTime(elapsedMs);
+    $('mDist').textContent=distKm.toFixed(2);
+    $('mAvg').textContent=(elapsedMs>0?(distKm/(elapsedMs/3600000)):0).toFixed(1);
+    $('mMax').textContent=maxKmh.toFixed(1);
+    var v=smooth||0;
+    $('speed').textContent=v.toFixed(1);
+    $('speed').className=v<0.05?'zero':'';
+    if(curveDirty){drawChart($('chart'),live,true);curveDirty=false;}
+  }
+}
+setInterval(tick,200);
+
+function resumeRun(){
+  pausedTotal+=nowMs()-pauseAt;state='running';startWatch();
+  setStatus('🟢 测速中 · 正在获取 GPS','live');
+  $('btnStart').textContent='▶ 开始测速';
+  $('btnStart').disabled=true;$('btnPause').disabled=false;$('btnSave').disabled=false;$('btnStop').disabled=false;
+  $('btnPause').textContent='⏸ 暂停';
+}
+$('btnStart').onclick=function(){
+  if(state==='running')return;
+  if(state==='paused'){resumeRun();return}
+  resetRun();state='running';runStart=nowMs();startWatch();
+  setStatus('🟢 测速中 · 正在获取 GPS','live');
+  $('btnStart').textContent='▶ 开始测速';
+  $('btnStart').disabled=true;$('btnPause').disabled=false;$('btnSave').disabled=false;$('btnStop').disabled=false;
+  $('btnPause').textContent='⏸ 暂停';
+};
+$('btnPause').onclick=function(){
+  if(state==='running'){
+    elapsedMs=curElapsed();pauseAt=nowMs();state='paused';stopWatch();
+    setStatus('⏸ 已暂停（计时与距离已冻结）','wait');
+    $('btnPause').textContent='▶ 继续';$('btnStart').disabled=false;$('btnStart').textContent='▶ 继续测速';$('btnSave').disabled=true;
+  }else if(state==='paused'){resumeRun();}
+};
+$('btnStop').onclick=function(){
+  if(state==='idle')return;
+  elapsedMs=curElapsed();stopWatch();
+  var rec=makeRecord(false);
+  state='idle';smooth=null;
+  $('btnStart').disabled=false;$('btnPause').disabled=true;$('btnSave').disabled=true;$('btnStop').disabled=true;
+  $('btnPause').textContent='⏸ 暂停';
+  $('speed').textContent='0.0';$('speed').className='zero';
+  if(rec&&saveRecord(rec)){setStatus('✅ 已结束并存档（'+fmtTime(elapsedMs)+'）','live');renderRecords();}
+  else setStatus('⏱ 本次行程过短，未存档','wait');
+  $('mTime').textContent=fmtTime(elapsedMs);
+  $('mDist').textContent=distKm.toFixed(2);
+  $('mAvg').textContent=(elapsedMs>0?(distKm/(elapsedMs/3600000)):0).toFixed(1);
+  $('mMax').textContent=maxKmh.toFixed(1);
+};
+$('btnSave').onclick=function(){
+  if(state!=='running')return;
+  var rec=makeRecord(true);
+  if(rec&&saveRecord(rec)){setStatus('💾 快照已存档，测速继续中','live');renderRecords();}
+};
+function makeRecord(snap){
+  if(curElapsed()<1000||samples.length===0)return null;
+  return {id:'r'+Date.now(),ts:Date.now(),date:new Date().toLocaleString('zh-CN',{hour12:false}),
+    snap:!!snap,durationSec:Math.round(curElapsed()/1000),distanceKm:+distKm.toFixed(3),
+    maxKmh:+maxKmh.toFixed(1),avgKmh:+(distKm/(curElapsed()/3600000)).toFixed(1),samples:samples.slice()};
+}
+
+/* ============ 存档 ============ */
+function loadRecords(){try{return JSON.parse(localStorage.getItem(STORE)||'[]')}catch(e){return []}}
+function saveRecord(rec){
+  try{var a=loadRecords();a.unshift(rec);if(a.length>100)a=a.slice(0,100);localStorage.setItem(STORE,JSON.stringify(a));return true}
+  catch(e){setStatus('⚠ 存档失败：本地存储不可用','err');return false}
+}
+function delRecord(id){var a=loadRecords().filter(function(r){return r.id!==id});localStorage.setItem(STORE,JSON.stringify(a));renderRecords()}
+function renderRecords(){
+  var a=loadRecords();$('recCount').textContent='（'+a.length+' 条）';
+  var box=$('recList');
+  if(!a.length){box.innerHTML='<div class="empty">还没有存档，开始测速后点「结束并存档」即可保存</div>';return}
+  box.innerHTML=a.map(function(r){
+    return '<div class="rec"><div class="rtop" data-id="'+r.id+'"><div class="t"><b>'+(r.snap?'📌 中途快照':'🏁 完整行程')+'</b><small>'+r.date+' · '+fmtTime(r.durationSec*1000)+' · '+r.distanceKm+' km</small></div>'+
+      '<div class="rnum">'+r.maxKmh+'<small> km/h 最高</small></div><span class="muted">▾</span></div>'+
+      '<div class="rbody" id="rb-'+r.id+'"><canvas id="rc-'+r.id+'"></canvas>'+
+      '<div class="kv"><div><b>'+r.maxKmh+'</b><span>最高 km/h</span></div><div><b>'+r.avgKmh+'</b><span>均速 km/h</span></div><div><b>'+r.distanceKm+'</b><span>距离 km</span></div></div>'+
+      '<button class="mini" data-csv="'+r.id+'">导出该条 CSV</button><button class="mini red" data-del="'+r.id+'">删除</button></div></div>';
+  }).join('');
+  box.querySelectorAll('.rtop').forEach(function(t){t.onclick=function(){
+    var b=$('rb-'+t.dataset.id),open=b.classList.toggle('open');
+    if(open)drawChart($('rc-'+t.dataset.id),(loadRecords().find(function(r){return r.id===t.dataset.id})||{}).samples||[],false);
+  }});
+  box.querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){if(confirm('删除这条存档？'))delRecord(b.dataset.del)}});
+  box.querySelectorAll('[data-csv]').forEach(function(b){b.onclick=function(){
+    var r=loadRecords().find(function(x){return x.id===b.dataset.csv});if(!r)return;
+    download('测速_'+r.id+'.csv','时间(秒),时速(km/h)\n'+r.samples.map(function(s){return s.t+','+s.v}).join('\n'),'text/csv');
+  }});
+}
+function download(name,text,type){
+  var b=new Blob([text],{type:type+';charset=utf-8'}),u=URL.createObjectURL(b),a=document.createElement('a');
+  a.href=u;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(u)},2000);
+}
+$('btnExport').onclick=function(){download('测速存档_'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(loadRecords(),null,2),'application/json')};
+$('btnExportCsv').onclick=function(){
+  var a=loadRecords();if(!a.length){alert('暂无存档');return}
+  var lines=['行程ID,时间,时长(秒),距离(km),最高(km/h),均速(km/h),时间点(秒),时速(km/h)'];
+  a.forEach(function(r){(r.samples||[]).forEach(function(s){lines.push([r.id,r.date,r.durationSec,r.distanceKm,r.maxKmh,r.avgKmh,s.t,s.v].join(','))})});
+  download('测速明细.csv',lines.join('\n'),'text/csv');
+};
+$('btnClear').onclick=function(){if(confirm('清空全部存档？建议先导出备份')){localStorage.removeItem(STORE);renderRecords()}};
+
+/* ============ 曲线绘制 ============ */
+function drawChart(cv,data,isLive){
+  if(!cv||!cv.getContext)return;
+  var dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  cv.width=w*dpr;cv.height=h*dpr;
+  var g=cv.getContext('2d');g.scale(dpr,dpr);g.clearRect(0,0,w,h);
+  var pts=(isLive?data.slice(-90):data).filter(function(p){return p&&isFinite(p.v)});
+  // 网格
+  g.strokeStyle='#e9eef8';g.lineWidth=1;
+  for(var i=1;i<4;i++){var y=h*i/4;g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}
+  if(!pts.length){g.fillStyle='#aab6c9';g.font='12px sans-serif';g.textAlign='center';g.fillText('等待 GPS 数据…',w/2,h/2);return}
+  var max=Math.max.apply(null,pts.map(function(p){return p.v}));max=Math.max(max*1.2,10);
+  var n=pts.length,px=function(i){return n===1?0:i*w/(n-1)},py=function(v){return h-6-(v/max)*(h-16)};
+  // 面积
+  var grad=g.createLinearGradient(0,0,0,h);grad.addColorStop(0,'rgba(47,107,255,.28)');grad.addColorStop(1,'rgba(123,92,255,.02)');
+  g.beginPath();g.moveTo(px(0),h);pts.forEach(function(p,i){g.lineTo(px(i),py(p.v))});g.lineTo(px(n-1),h);g.closePath();g.fillStyle=grad;g.fill();
+  // 线
+  g.beginPath();pts.forEach(function(p,i){i?g.lineTo(px(i),py(p.v)):g.moveTo(px(i),py(p.v))});
+  g.strokeStyle='#2f6bff';g.lineWidth=2;g.lineJoin='round';g.stroke();
+  // 末点
+  var lx=px(n-1),ly=py(pts[n-1].v);g.beginPath();g.arc(lx,ly,3.5,0,Math.PI*2);g.fillStyle='#7b5cff';g.fill();
+  g.fillStyle='#6d7a92';g.font='11px sans-serif';g.textAlign='left';g.fillText('上限 '+max.toFixed(0)+' km/h',6,13);
+  g.textAlign='right';g.fillText(pts[n-1].v.toFixed(1)+' km/h',w-6,13);
+}
+window.addEventListener('resize',function(){curveDirty=true});
+renderRecords();
+drawChart($('chart'),[],true);
+</script>
+</body>
+</html>

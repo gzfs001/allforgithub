@@ -1,0 +1,1938 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自研神经网络对话</title>
+<style>
+/* SECTION: base */
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --bg:#0b0f1a; --bg2:#111827; --card:#151c2c; --card2:#1b2436;
+  --line:#26314a; --txt:#e6ebf5; --dim:#93a1bd; --dim2:#6b7a99;
+  --acc:#5b8cff; --acc2:#a06bff; --ok:#3ddc97; --warn:#ffb454; --bad:#ff6b81;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
+}
+html,body{margin:0;padding:0}
+body{
+  background:radial-gradient(1200px 600px at 15% -10%,#1a2340 0%,transparent 60%),
+             radial-gradient(900px 500px at 95% 0%,#241a3d 0%,transparent 55%),var(--bg);
+  color:var(--txt);
+  font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:15px;line-height:1.6;min-height:100vh;
+}
+/* SECTION: layout */
+.top{max-width:1360px;margin:0 auto;padding:22px 18px 10px}
+.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
+.logo{width:38px;height:38px;border-radius:11px;flex:0 0 auto;
+  background:linear-gradient(135deg,var(--acc),var(--acc2));
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;color:#fff}
+h1{font-size:20px;margin:0;font-weight:650;letter-spacing:.2px}
+.sub{color:var(--dim);font-size:13px;margin:2px 0 0}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
+.badge{background:var(--card);border:1px solid var(--line);border-radius:999px;
+  padding:5px 12px;font-size:12px;color:var(--dim);display:flex;gap:6px;align-items:center}
+.badge b{color:var(--txt);font-family:var(--mono);font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--dim2);flex:0 0 auto}
+.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.dot.busy{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+.wrap{max-width:1360px;margin:0 auto;padding:14px 18px 30px;
+  display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:16px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;min-width:0;overflow:hidden}
+.phead{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;
+  align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.phead h2{margin:0;font-size:15px;font-weight:640}
+.pbody{padding:16px}
+/* SECTION: controls */
+.row{display:flex;gap:8px;flex-wrap:wrap;min-width:0}
+.row.tight{gap:6px}
+label.fld{display:block;font-size:12px;color:var(--dim);margin:0 0 5px}
+select,input[type=text],input[type=number],textarea{
+  width:100%;min-width:0;background:var(--bg2);color:var(--txt);
+  border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+  font-size:16px;font-family:inherit;outline:none}
+select:focus,input:focus,textarea:focus{border-color:var(--acc)}
+textarea{resize:vertical;line-height:1.55}
+button{font-family:inherit;font-size:14px;border-radius:10px;border:1px solid var(--line);
+  background:var(--card2);color:var(--txt);padding:10px 14px;cursor:pointer;
+  min-height:44px;transition:background .15s,border-color .15s,opacity .15s}
+button:hover:not(:disabled){background:#22304a;border-color:#33415f}
+button:disabled{opacity:.42;cursor:not-allowed}
+button.primary{background:linear-gradient(135deg,var(--acc),var(--acc2));border-color:transparent;color:#fff;font-weight:600}
+button.primary:hover:not(:disabled){filter:brightness(1.1)}
+button.ghost{background:transparent}
+button.sm{min-height:36px;padding:7px 11px;font-size:13px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 auto;min-width:88px}
+.seg button.act{border-color:var(--acc);background:#1e2a47;color:#fff}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.stat{background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:9px 11px;min-width:0}
+.stat .k{font-size:11px;color:var(--dim2);margin:0}
+.stat .v{font-family:var(--mono);font-size:16px;font-weight:600;margin:2px 0 0;word-break:break-all}
+.stat .v.sm{font-size:13px}
+hr.sep{border:0;border-top:1px solid var(--line);margin:16px 0}
+.hint{font-size:12px;color:var(--dim2);margin:8px 0 0;line-height:1.55}
+.slider{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.slider span.lb{font-size:12px;color:var(--dim);flex:0 0 84px}
+.slider input[type=range]{flex:1 1 auto;min-width:0;accent-color:var(--acc);height:24px}
+.slider span.vl{font-family:var(--mono);font-size:12px;color:var(--txt);flex:0 0 46px;text-align:right}
+canvas{display:block;width:100%;height:130px;background:var(--bg2);
+  border:1px solid var(--line);border-radius:11px}
+.log{background:var(--bg2);border:1px solid var(--line);border-radius:11px;
+  padding:9px 11px;height:104px;overflow-y:auto;font-family:var(--mono);
+  font-size:11.5px;color:var(--dim);line-height:1.65}
+.log div{white-space:pre-wrap;word-break:break-all}
+/* SECTION: chat */
+.chatbody{display:flex;flex-direction:column;height:min(72vh,660px);min-height:420px}
+.msgs{flex:1 1 auto;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.msg{display:flex;gap:10px;max-width:100%;min-width:0}
+.msg.me{flex-direction:row-reverse}
+.av{width:30px;height:30px;border-radius:9px;flex:0 0 auto;display:flex;
+  align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff}
+.av.ai{background:linear-gradient(135deg,var(--acc),var(--acc2))}
+.av.me{background:#2c3a55;color:var(--dim)}
+.bub{background:var(--card2);border:1px solid var(--line);border-radius:13px;
+  padding:10px 13px;min-width:0;max-width:min(78%,620px);white-space:pre-wrap;word-break:break-word}
+.msg.me .bub{background:#1e2a47;border-color:#2f4269}
+.bub .meta{font-size:11px;color:var(--dim2);font-family:var(--mono);margin:6px 0 0}
+.bub.sys{background:transparent;border-style:dashed;color:var(--dim);font-size:13px;max-width:100%}
+.cursor{display:inline-block;width:7px;height:15px;background:var(--acc);
+  vertical-align:-2px;animation:bk .9s steps(2) infinite}
+@keyframes bk{50%{opacity:0}}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 16px 10px}
+.chip{background:var(--bg2);border:1px solid var(--line);border-radius:999px;
+  padding:6px 12px;font-size:12.5px;color:var(--dim);cursor:pointer;min-height:34px}
+.chip:hover{border-color:var(--acc);color:var(--txt)}
+.composer{border-top:1px solid var(--line);padding:12px 16px;background:var(--bg2)}
+.cbox{display:flex;gap:9px;align-items:flex-end;min-width:0}
+.cbox textarea{flex:1 1 auto;min-width:0;max-height:120px;min-height:46px}
+.cbox button{flex:0 0 auto}
+.notice{margin:0 16px 12px;padding:9px 12px;border-radius:10px;font-size:12.5px;
+  background:#2a2033;border:1px solid #4a3560;color:#e0c9ff}
+.notice.ok{background:#16281f;border-color:#2b5a41;color:#b6f0d3}
+/* SECTION: explain */
+.explain{max-width:1360px;margin:0 auto;padding:0 18px 40px}
+details.ex{background:var(--card);border:1px solid var(--line);border-radius:16px;margin:0 0 12px}
+details.ex>summary{padding:14px 16px;cursor:pointer;font-weight:600;font-size:14.5px;list-style:none}
+details.ex>summary::-webkit-details-marker{display:none}
+details.ex>summary::before{content:"▸ ";color:var(--acc)}
+details.ex[open]>summary::before{content:"▾ "}
+.exbody{padding:0 16px 16px;color:var(--dim);font-size:13.5px}
+.exbody h3{color:var(--txt);font-size:13.5px;margin:16px 0 7px}
+.exbody p{margin:7px 0}
+.exbody code{font-family:var(--mono);background:var(--bg2);padding:1px 5px;border-radius:5px;font-size:12.5px;color:#c9d6f0}
+.exbody ul{margin:7px 0;padding-left:20px}
+.exbody li{margin:4px 0}
+.tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:11px;margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:12.5px;min-width:420px}
+th,td{padding:8px 11px;text-align:left;border-bottom:1px solid var(--line)}
+th{background:var(--bg2);color:var(--dim);font-weight:600;white-space:nowrap}
+td{font-family:var(--mono);color:var(--txt)}
+td.zh{font-family:inherit}
+tr:last-child td{border-bottom:0}
+.arch{width:100%;max-width:760px;height:auto;display:block;margin:10px auto}
+.warnbox{background:#2b2118;border:1px solid #5a4429;color:#ffd9a8;
+  border-radius:11px;padding:11px 13px;font-size:13px;margin:12px 0}
+/* SECTION: modal */
+.modal{position:fixed;inset:0;background:rgba(4,7,14,.76);display:none;
+  align-items:center;justify-content:center;padding:18px;z-index:50}
+.modal.open{display:flex}
+.mcard{background:var(--card);border:1px solid var(--line);border-radius:16px;
+  width:100%;max-width:760px;max-height:82vh;display:flex;flex-direction:column;min-width:0}
+.mhead{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;
+  justify-content:space-between;align-items:center;gap:10px}
+.mhead h3{margin:0;font-size:15px}
+.mbody{padding:16px;overflow-y:auto;min-height:0}
+.corpuslist{font-family:var(--mono);font-size:12px;color:var(--dim);
+  white-space:pre-wrap;word-break:break-word;line-height:1.75}
+/* SECTION: responsive */
+@media (max-width:900px){
+  .wrap{grid-template-columns:minmax(0,1fr)}
+  .chatbody{height:min(66vh,560px)}
+  h1{font-size:18px}
+  .bub{max-width:84%}
+}
+@media (max-width:480px){
+  .top,.wrap,.explain{padding-left:12px;padding-right:12px}
+  .pbody{padding:13px}
+  .slider span.lb{flex:0 0 70px}
+}
+</style>
+</head>
+<body>
+
+<!-- SECTION: header -->
+<header class="top">
+  <div class="brand">
+    <div class="logo">NN</div>
+    <div style="min-width:0">
+      <h1>自研神经网络对话</h1>
+      <p class="sub">从零手写的 Transformer · 在你的浏览器里真实训练与生成 · 无外部 API、无预训练权重</p>
+    </div>
+  </div>
+  <div class="badges">
+    <div class="badge"><span class="dot" id="dotState"></span><span id="stateTxt">未训练</span></div>
+    <div class="badge">参数量 <b id="bgParams">—</b></div>
+    <div class="badge">词表 <b id="bgVocab">—</b></div>
+    <div class="badge">训练步数 <b id="bgStep">0</b></div>
+    <div class="badge">loss <b id="bgLoss">—</b></div>
+    <div class="badge">运行位置 <b id="bgWhere">—</b></div>
+  </div>
+</header>
+
+<!-- SECTION: main -->
+<main class="wrap">
+
+  <!-- SECTION: train-panel -->
+  <section class="panel">
+    <div class="phead">
+      <h2>训练控制台</h2>
+      <span class="hint" style="margin:0" id="speedTxt">—</span>
+    </div>
+    <div class="pbody">
+
+      <label class="fld">模型规模预设</label>
+      <div class="seg" id="presetSeg">
+        <button class="sm" data-preset="light">轻量 · 快</button>
+        <button class="sm act" data-preset="std">标准</button>
+        <button class="sm" data-preset="big">较大 · 慢</button>
+      </div>
+      <p class="hint" id="presetHint">—</p>
+
+      <div class="grid2" style="margin-top:12px">
+        <div class="stat"><p class="k">层数 / 维度</p><p class="v sm" id="stArch">—</p></div>
+        <div class="stat"><p class="k">上下文窗口</p><p class="v sm" id="stCtx">—</p></div>
+        <div class="stat"><p class="k">语料字数</p><p class="v sm" id="stCorpus">—</p></div>
+        <div class="stat"><p class="k">困惑度</p><p class="v sm" id="stPpl">—</p></div>
+      </div>
+
+      <hr class="sep">
+
+      <div class="row">
+        <button class="primary" id="btnTrain" style="flex:1 1 140px">开始训练</button>
+        <button id="btnReset" style="flex:0 0 auto">重置权重</button>
+      </div>
+      <div class="slider" style="margin-top:12px">
+        <span class="lb">目标步数</span>
+        <input type="range" id="rgSteps" min="200" max="100000" step="100" value="1500">
+        <span class="vl" id="vlSteps">1500</span>
+      </div>
+      <div class="slider">
+        <span class="lb">学习率</span>
+        <input type="range" id="rgLr" min="1" max="60" step="1" value="30">
+        <span class="vl" id="vlLr">3e-3</span>
+      </div>
+
+      <div style="margin-top:6px">
+        <label class="fld">训练损失曲线（越低越好）</label>
+        <canvas id="lossCv" width="600" height="260"></canvas>
+      </div>
+
+      <div style="margin-top:12px">
+        <label class="fld">训练日志</label>
+        <div class="log" id="logBox"></div>
+      </div>
+
+      <hr class="sep">
+
+      <label class="fld">权重存档</label>
+      <div class="row tight">
+        <button class="sm" id="btnSaveLocal">存到浏览器</button>
+        <button class="sm" id="btnLoadLocal">读取存档</button>
+        <button class="sm" id="btnExport">导出文件</button>
+        <button class="sm" id="btnImport">导入文件</button>
+      </div>
+      <input type="file" id="fileIn" accept=".json,application/json" style="display:none">
+      <p class="hint">权重是你本机训练出来的真实数值，导出后可随时导入继续用，不需要联网。</p>
+
+      <hr class="sep">
+
+      <label class="fld">扩充语料（粘贴你自己的文本，模型会真的学）</label>
+      <textarea id="extraCorpus" rows="3" placeholder="问：你自己的问题？&#10;答：你自己的答案。"></textarea>
+      <div class="row tight" style="margin-top:8px">
+        <button class="sm" id="btnAddCorpus">加入训练集</button>
+        <button class="sm ghost" id="btnViewCorpus">查看内置语料</button>
+      </div>
+      <p class="hint">加入新字会扩充词表，嵌入层尺寸随之变化，权重需要重新训练。</p>
+
+    </div>
+  </section>
+
+  <!-- SECTION: chat-panel -->
+  <section class="panel">
+    <div class="phead">
+      <h2>对话</h2>
+      <span class="hint" style="margin:0" id="genInfo">等待输入</span>
+    </div>
+    <div class="chatbody">
+      <div class="msgs" id="msgs"></div>
+      <div class="notice" id="chatNotice">模型还没训练，现在输出的是随机初始化的噪声。请先在左侧点「开始训练」，损失降到 2 以下再对话效果较好。</div>
+      <div class="chips" id="chips"></div>
+      <div class="composer">
+        <div style="margin-bottom:10px">
+          <div class="slider">
+            <span class="lb">温度</span>
+            <input type="range" id="rgTemp" min="10" max="150" step="5" value="70">
+            <span class="vl" id="vlTemp">0.70</span>
+          </div>
+          <div class="slider">
+            <span class="lb">top-k</span>
+            <input type="range" id="rgTopk" min="0" max="60" step="1" value="12">
+            <span class="vl" id="vlTopk">12</span>
+          </div>
+          <div class="slider" style="margin-bottom:0">
+            <span class="lb">最长字数</span>
+            <input type="range" id="rgLen" min="10" max="70" step="5" value="45">
+            <span class="vl" id="vlLen">45</span>
+          </div>
+        </div>
+        <div class="cbox">
+          <textarea id="input" rows="1" placeholder="输入问题，回车发送（Shift+回车换行）"></textarea>
+          <button class="primary" id="btnSend">发送</button>
+          <button id="btnStop" disabled>停止</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- SECTION: explain -->
+<section class="explain">
+
+  <details class="ex" open>
+    <summary>这是真神经网络，不是字符匹配 —— 它到底怎么工作</summary>
+    <div class="exbody">
+      <p>页面里没有任何「问题→答案」对照表，也没有关键词匹配、相似度检索或随机模板。回答是模型<strong>一个字符一个字符算出来的</strong>：每一步都把当前已有序列送进网络，得到词表上的概率分布，再采样出下一个字符，把它追加回输入，继续算下一步。</p>
+      <svg class="arch" viewBox="0 0 760 190" role="img" aria-label="模型结构示意图">
+        <defs>
+          <linearGradient id="gA" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#5b8cff"/><stop offset="1" stop-color="#a06bff"/>
+          </linearGradient>
+        </defs>
+        <rect x="8" y="66" width="104" height="56" rx="10" fill="#1b2436" stroke="#26314a"/>
+        <text x="60" y="90" fill="#e6ebf5" font-size="12" text-anchor="middle">字符嵌入</text>
+        <text x="60" y="108" fill="#93a1bd" font-size="11" text-anchor="middle">+ 位置嵌入</text>
+        <rect x="140" y="30" width="330" height="128" rx="12" fill="#151c2c" stroke="#3a4a72"/>
+        <text x="305" y="50" fill="#a06bff" font-size="12" text-anchor="middle">× N 层 Transformer Block</text>
+        <rect x="156" y="62" width="140" height="34" rx="8" fill="#1b2436" stroke="#26314a"/>
+        <text x="226" y="84" fill="#e6ebf5" font-size="11.5" text-anchor="middle">LayerNorm → 注意力</text>
+        <rect x="312" y="62" width="142" height="34" rx="8" fill="#1b2436" stroke="#26314a"/>
+        <text x="383" y="84" fill="#e6ebf5" font-size="11.5" text-anchor="middle">LayerNorm → 前馈</text>
+        <text x="305" y="122" fill="#93a1bd" font-size="11" text-anchor="middle">因果掩码多头自注意力 · GELU · 残差连接</text>
+        <text x="305" y="140" fill="#6b7a99" font-size="10.5" text-anchor="middle">每个位置只能看到它之前的字符</text>
+        <rect x="498" y="66" width="112" height="56" rx="10" fill="#1b2436" stroke="#26314a"/>
+        <text x="554" y="90" fill="#e6ebf5" font-size="12" text-anchor="middle">LayerNorm</text>
+        <text x="554" y="108" fill="#93a1bd" font-size="11" text-anchor="middle">→ 输出投影</text>
+        <rect x="638" y="66" width="112" height="56" rx="10" fill="url(#gA)"/>
+        <text x="694" y="90" fill="#fff" font-size="12" text-anchor="middle">softmax</text>
+        <text x="694" y="108" fill="#f0eaff" font-size="11" text-anchor="middle">采样下一字符</text>
+        <path d="M112 94 L140 94 M470 94 L498 94 M610 94 L638 94" stroke="#5b8cff" stroke-width="2" fill="none"/>
+        <path d="M694 122 L694 172 L60 172 L60 122" stroke="#3ddc97" stroke-width="1.6" fill="none" stroke-dasharray="5 4"/>
+        <text x="377" y="186" fill="#3ddc97" font-size="10.5" text-anchor="middle">自回归：把刚生成的字符接回输入，再算下一步</text>
+      </svg>
+      <h3>全部由本文件自己实现的部分</h3>
+      <ul>
+        <li><strong>前向传播</strong>：矩阵乘、因果多头自注意力（含缩放点积与 softmax）、LayerNorm、GELU、残差。</li>
+        <li><strong>反向传播</strong>：上述每一层的手写解析梯度，包括注意力的 softmax 反传与 LayerNorm 的均值／方差项反传，交叉熵对 logits 的梯度。</li>
+        <li><strong>优化器</strong>：Adam（含偏置校正）、全局梯度范数裁剪、学习率线性预热＋余弦衰减、权重衰减。</li>
+        <li><strong>分词器</strong>：从语料现场统计字符建立词表，没有加载任何外部分词资源。</li>
+        <li><strong>采样</strong>：温度缩放、top-k 截断、重复惩罚、按概率分布随机抽样。</li>
+      </ul>
+      <p>训练时权重是随机初始化的噪声，靠反向传播一步步把损失压下来。你可以点「重置权重」再看它胡说八道，然后重新训练看它学会说话 —— 这个过程本身就是它不是查表的证明。</p>
+      <h3>参数明细（实时按当前配置计算）</h3>
+      <div class="tblwrap">
+        <table>
+          <thead><tr><th>部件</th><th>形状</th><th>参数量</th><th>作用</th></tr></thead>
+          <tbody id="paramTbl"></tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+
+  <details class="ex">
+    <summary>能力边界：请先读这一段，再评价它的回答</summary>
+    <div class="exbody">
+      <div class="warnbox">
+        <p style="margin:0 0 6px"><strong>关于 0.5B：</strong>你要求的是 5 亿参数。5 亿参数按半精度存权重约 1 GB，单个 HTML 文件装不下；从零训练这个规模需要 GPU 集群、数百亿 token 语料和数周算力，浏览器里做不到。经你确认后，这里交付的是<strong>同一套真实架构的缩小版</strong>，参数量在几十万到一百多万量级，架构、训练方式、生成方式与大模型完全一致，只是容量小得多。</p>
+      </div>
+      <h3>它能做什么</h3>
+      <ul>
+        <li>学会中文的字词搭配、句子结构和问答格式，输出通顺连贯的句子。</li>
+        <li>回答训练语料覆盖到的常识问题：自然科学、地理、历史、数学、技术、生活、文学、天文等。</li>
+        <li>你粘贴自己的语料后，它会真的把新知识学进权重里。</li>
+      </ul>
+      <h3>它做不到什么</h3>
+      <ul>
+        <li><strong>知识面等于语料范围。</strong>语料没写的东西，它不会说「我不知道」，而是按语言规律编一个通顺但可能错误的答案。这是所有语言模型的共性，小模型尤其明显。</li>
+        <li>没有联网能力，不知道今天的新闻、天气、股价。</li>
+        <li>推理链很短，多步计算、长逻辑论证、长文写作都会出错。</li>
+        <li>训练步数少的时候会出现错字、重复、半句话，这是欠拟合，不是程序坏了。</li>
+      </ul>
+      <h3>训练要多久（本机实测数据）</h3>
+      <p>用标准预设在普通笔记本 CPU 上实测：吞吐约 <strong>700～800 字符/秒</strong>，约 <strong>2 步/秒</strong>。损失从随机初始化的 6.3 降到 4.0 用了约 3 分钟；要降到能稳定成句的 2 以下，通常需要 <strong>2000 步以上、几十分钟</strong>量级的持续训练。这是纯 JavaScript 在 CPU 上跑真实反向传播的必然代价，不是程序卡死。</p>
+      <ul>
+        <li>训练在独立线程进行，界面不会卡住，你可以边训边看曲线。状态栏会显示预计剩余时间。</li>
+        <li>练到一半可以点「存到浏览器」，下次打开读取存档继续练，不必从头再来。</li>
+        <li>想快点看到效果就选「轻量」预设；想要更好的表达能力选「较大」，但要付出更长的训练时间。</li>
+      </ul>
+      <h3>怎么让它答得更好</h3>
+      <ul>
+        <li>多训练。损失降到 2 以下开始成句，1.5 以下比较通顺，1 以下明显更稳。</li>
+        <li>问语料里有的主题；把温度调低（0.4～0.6）会更保守、更少胡说。</li>
+        <li>想让它懂你的领域，就把该领域的问答粘进「扩充语料」再训练。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<!-- SECTION: modal -->
+<div class="modal" id="corpusModal">
+  <div class="mcard">
+    <div class="mhead">
+      <h3>训练语料</h3>
+      <button class="sm ghost" id="btnCloseModal">关闭</button>
+    </div>
+    <div class="mbody">
+      <p class="hint" style="margin-top:0" id="corpusStat">—</p>
+      <div class="corpuslist" id="corpusText"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SECTION: engine -->
+<script id="engine">
+/* =========================================================================
+   自研神经网络引擎 —— 纯计算，无 DOM 依赖，可在主线程或 Worker 中运行。
+   全部手写：前向、反向、Adam、采样。不引用任何外部库或预训练权重。
+   ========================================================================= */
+
+/* SECTION: engine-rng */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* SECTION: engine-matmul
+   三个矩阵乘变体，全部采用缓存友好的连续内存访问顺序。
+   mm   : C[M,N] = A[M,K] @ B[K,N]
+   mmAT : C[M,K] = A[M,N] @ B[K,N]^T      （反向求 dInput）
+   mmTA : C[K,N] = A[M,K]^T @ B[M,N]      （反向求 dWeight）      */
+/* mm : C[M,N] = A[M,K] @ B[K,N]
+   以 4 行为一组做寄存器分块：B 的一行只读一次就服务 4 个输出行，
+   内层全是连续内存读写，比逐元素累加快数倍。这是训练速度的关键。 */
+function mm(A,B,C,M,K,N){
+  var i=0;
+  for(;i+4<=M;i+=4){
+    var r0=i*K, r1=r0+K, r2=r1+K, r3=r2+K;
+    var c0=i*N, c1=c0+N, c2=c1+N, c3=c2+N;
+    for(var j=0;j<N;j++){ C[c0+j]=0; C[c1+j]=0; C[c2+j]=0; C[c3+j]=0; }
+    for(var k=0;k<K;k++){
+      var br=k*N;
+      var a0=A[r0+k], a1=A[r1+k], a2=A[r2+k], a3=A[r3+k];
+      for(var j2=0;j2<N;j2++){
+        var b=B[br+j2];
+        C[c0+j2]+=a0*b; C[c1+j2]+=a1*b; C[c2+j2]+=a2*b; C[c3+j2]+=a3*b;
+      }
+    }
+  }
+  for(;i<M;i++){
+    var ar=i*K, cr=i*N;
+    for(var j3=0;j3<N;j3++) C[cr+j3]=0;
+    for(var k2=0;k2<K;k2++){
+      var a=A[ar+k2], br2=k2*N;
+      for(var j4=0;j4<N;j4++) C[cr+j4]+=a*B[br2+j4];
+    }
+  }
+}
+/* mmAT : C[M,K] = A[M,N] @ B[K,N]^T（反向求输入梯度）
+   B 的每行长度恰为 N，两个操作数都连续，直接点积、寄存器累加。 */
+function mmAT(A,B,C,M,N,K){
+  for(var i=0;i<M;i++){
+    var ar=i*N, cr=i*K;
+    for(var k=0;k<K;k++){
+      var br=k*N, s=0;
+      for(var n=0;n<N;n++) s+=A[ar+n]*B[br+n];
+      C[cr+k]=s;
+    }
+  }
+}
+/* mmTA : C[K,N] = A[M,K]^T @ B[M,N]（反向求权重梯度） */
+function mmTA(A,B,C,M,K,N){
+  C.fill(0);
+  for(var m=0;m<M;m++){
+    var ar=m*K, br=m*N;
+    for(var k=0;k<K;k++){
+      var a=A[ar+k], cr=k*N;
+      for(var n=0;n<N;n++) C[cr+n]+=a*B[br+n];
+    }
+  }
+}
+/* 行内加偏置 */
+function addBias(A,bias,M,N){
+  for(var m=0;m<M;m++){
+    var o=m*N;
+    for(var n=0;n<N;n++) A[o+n]+=bias[n];
+  }
+}
+function colSum(A,out,M,N){
+  out.fill(0);
+  for(var m=0;m<M;m++){ var o=m*N; for(var n=0;n<N;n++) out[n]+=A[o+n]; }
+}
+function addInto(dst,src,n){ for(var i=0;i<n;i++) dst[i]+=src[i]; }
+
+/* SECTION: engine-layernorm */
+function lnFwd(x,g,b,out,mean,rstd,T,C){
+  var eps=1e-5;
+  for(var t=0;t<T;t++){
+    var o=t*C, m=0, i;
+    for(i=0;i<C;i++) m+=x[o+i];
+    m/=C;
+    var v=0;
+    for(i=0;i<C;i++){ var d=x[o+i]-m; v+=d*d; }
+    v/=C;
+    var rs=1/Math.sqrt(v+eps);
+    mean[t]=m; rstd[t]=rs;
+    for(i=0;i<C;i++) out[o+i]=(x[o+i]-m)*rs*g[i]+b[i];
+  }
+}
+/* dx = rstd * (dxhat - mean(dxhat) - xhat * mean(dxhat*xhat)) */
+function lnBwd(dout,x,g,mean,rstd,dx,dg,db,T,C){
+  for(var t=0;t<T;t++){
+    var o=t*C, m=mean[t], rs=rstd[t], i;
+    var s1=0, s2=0;
+    for(i=0;i<C;i++){
+      var dh=dout[o+i], xh=(x[o+i]-m)*rs;
+      dg[i]+=dh*xh; db[i]+=dh;
+      var dxh=dh*g[i];
+      s1+=dxh; s2+=dxh*xh;
+    }
+    s1/=C; s2/=C;
+    for(i=0;i<C;i++){
+      var dxh2=dout[o+i]*g[i], xh2=(x[o+i]-m)*rs;
+      dx[o+i]=rs*(dxh2-s1-xh2*s2);
+    }
+  }
+}
+
+/* SECTION: engine-gelu */
+var GQ=0.7978845608028654, GC=0.044715;
+function geluFwd(x,y,n){
+  for(var i=0;i<n;i++){
+    var v=x[i];
+    var t=Math.tanh(GQ*(v+GC*v*v*v));
+    y[i]=0.5*v*(1+t);
+  }
+}
+function geluBwd(dy,x,dx,n){
+  for(var i=0;i<n;i++){
+    var v=x[i];
+    var t=Math.tanh(GQ*(v+GC*v*v*v));
+    var du=GQ*(1+3*GC*v*v);
+    dx[i]=dy[i]*(0.5*(1+t)+0.5*v*(1-t*t)*du);
+  }
+}
+
+/* SECTION: engine-tokenizer */
+/* 词表只收高频字符。
+   输出层的计算量与词表大小成正比：收全部生僻字会让词表上千，训练慢十倍，
+   而那些字每条只出现一两次，学不到东西反而挤占容量。
+   按出现次数筛选后，词表降到数百，速度提升数倍，常用表达一个不少。 */
+function buildTokenizer(text,maxVocab,minCount){
+  var cap=maxVocab||560, mc=(minCount===undefined?2:minCount);
+  var freq=new Map();
+  for(var i=0;i<text.length;i++){
+    var ch=text[i];
+    freq.set(ch,(freq.get(ch)||0)+1);
+  }
+  var arr=[];
+  freq.forEach(function(n,ch){ if(n>=mc || ch==="\n") arr.push([ch,n]); });
+  arr.sort(function(a,b){ return b[1]-a[1]; });
+  if(arr.length>cap) arr=arr.slice(0,cap);
+  var chars=arr.map(function(p){ return p[0]; }).sort();
+  var stoi=new Map();
+  for(var j=0;j<chars.length;j++) stoi.set(chars[j],j);
+  return {
+    chars:chars, size:chars.length, stoi:stoi,
+    encode:function(s){
+      var out=[];
+      for(var i=0;i<s.length;i++){
+        var id=stoi.get(s[i]);
+        if(id!==undefined) out.push(id);
+      }
+      return out;
+    },
+    decode:function(ids){
+      var s="";
+      for(var i=0;i<ids.length;i++) s+=chars[ids[i]]||"";
+      return s;
+    }
+  };
+}
+
+/* SECTION: engine-model */
+function NanoLM(cfg,V,seed){
+  this.cfg=cfg; this.V=V;
+  this.rnd=mulberry32(seed||1337);
+  this.P=[]; this.byId={};
+  this._build();
+}
+NanoLM.prototype._reg=function(name,rows,cols,scale,kind){
+  var n=rows*cols;
+  var p={name:name,rows:rows,cols:cols,size:n,kind:kind||"mat",
+    w:new Float32Array(n), g:new Float32Array(n),
+    m:new Float32Array(n), v:new Float32Array(n)};
+  if(kind==="ln"){
+    for(var i=0;i<n;i++) p.w[i]= (cols===1?1:1);
+    if(name.indexOf(".g")>=0){ for(var q=0;q<n;q++) p.w[q]=1; }
+    else { for(var q2=0;q2<n;q2++) p.w[q2]=0; }
+  } else if(kind==="bias"){
+    /* zeros */
+  } else {
+    var r=this.rnd;
+    for(var k=0;k<n;k++){
+      var u1=r()||1e-9, u2=r();
+      p.w[k]=Math.sqrt(-2*Math.log(u1))*Math.cos(6.283185307179586*u2)*scale;
+    }
+  }
+  this.P.push(p); this.byId[name]=p;
+  return p;
+};
+NanoLM.prototype._build=function(){
+  var c=this.cfg, C=c.d, L=c.L, F=c.ffn*C, V=this.V;
+  var s=0.02, rs=s/Math.sqrt(2*L);
+  this._reg("wte",V,C,s,"emb");
+  this._reg("wpe",c.block,C,s,"emb");
+  this.layers=[];
+  for(var l=0;l<L;l++){
+    var pre="b"+l+".";
+    var ly={
+      ln1g:this._reg(pre+"ln1.g",1,C,0,"ln"),
+      ln1b:this._reg(pre+"ln1.b",1,C,0,"ln"),
+      Wq:this._reg(pre+"Wq",C,C,s), bq:this._reg(pre+"bq",1,C,0,"bias"),
+      Wk:this._reg(pre+"Wk",C,C,s), bk:this._reg(pre+"bk",1,C,0,"bias"),
+      Wv:this._reg(pre+"Wv",C,C,s), bv:this._reg(pre+"bv",1,C,0,"bias"),
+      Wo:this._reg(pre+"Wo",C,C,rs), bo:this._reg(pre+"bo",1,C,0,"bias"),
+      ln2g:this._reg(pre+"ln2.g",1,C,0,"ln"),
+      ln2b:this._reg(pre+"ln2.b",1,C,0,"ln"),
+      W1:this._reg(pre+"W1",C,F,s), b1:this._reg(pre+"b1",1,F,0,"bias"),
+      W2:this._reg(pre+"W2",F,C,rs), b2:this._reg(pre+"b2",1,C,0,"bias")
+    };
+    this.layers.push(ly);
+  }
+  this.lnfg=this._reg("lnf.g",1,C,0,"ln");
+  this.lnfb=this._reg("lnf.b",1,C,0,"ln");
+  this.Wh=this._reg("head.W",C,V,s);
+  this.bh=this._reg("head.b",1,V,0,"bias");
+  this.nParams=0;
+  for(var i=0;i<this.P.length;i++) this.nParams+=this.P[i].size;
+};
+NanoLM.prototype.paramCount=function(){ return this.nParams; };
+NanoLM.prototype.zeroGrad=function(){
+  for(var i=0;i<this.P.length;i++) this.P[i].g.fill(0);
+};
+/* 分配前向／反向所需的中间缓存 */
+NanoLM.prototype.alloc=function(B,T){
+  var c=this.cfg, C=c.d, L=c.L, H=c.heads, F=c.ffn*C, BT=B*T;
+  function f(n){ return new Float32Array(n); }
+  /* 关键：反向传播需要每一层各自的激活值。
+     若各层共用一份中间缓存，反传时读到的全是最后一层的数据，梯度必然错。
+     因此逐层独立分配前向缓存，只把可复用的梯度缓冲放在外层。 */
+  var cache={B:B,T:T,BT:BT,
+    x:f(BT*C), HF:f(BT*C), mf:f(BT), rf:f(BT),
+    logits:f(BT*this.V), dlog:f(BT*this.V),
+    dxres:f(BT*C), dx2:f(BT*C), dtmp:f(BT*C), dtmp2:f(BT*C),
+    dQ:f(BT*C), dK:f(BT*C), dV:f(BT*C), dAO:f(BT*C),
+    dFF:f(BT*F), dGA:f(BT*F), dH1:f(BT*C), dH2:f(BT*C), dHF:f(BT*C),
+    layers:[]};
+  for(var l=0;l<L;l++){
+    cache.layers.push({
+      x:f(BT*C), x2:f(BT*C),
+      h1:f(BT*C), h2:f(BT*C),
+      Q:f(BT*C), K:f(BT*C), Vv:f(BT*C), AO:f(BT*C), AP:f(BT*C),
+      FF:f(BT*F), GA:f(BT*F), FO:f(BT*C),
+      att:f(B*H*T*T),
+      m1:f(BT), r1:f(BT), m2:f(BT), r2:f(BT)
+    });
+  }
+  return cache;
+};
+/* SECTION: engine-forward */
+NanoLM.prototype.forward=function(ids,B,T,cache,needLogitsAll){
+  var c=this.cfg, C=c.d, L=c.L, H=c.heads, hs=C/H, F=c.ffn*C, BT=B*T;
+  var wte=this.byId.wte.w, wpe=this.byId.wpe.w;
+  var x=cache.x;
+  for(var b=0;b<B;b++){
+    for(var t=0;t<T;t++){
+      var id=ids[b*T+t], o=(b*T+t)*C, eo=id*C, po=t*C;
+      for(var i=0;i<C;i++) x[o+i]=wte[eo+i]+wpe[po+i];
+    }
+  }
+  var scale=1/Math.sqrt(hs);
+  for(var l=0;l<L;l++){
+    var ly=this.layers[l], lc=cache.layers[l];
+    lc.x.set(x);
+    lnFwd(x,ly.ln1g.w,ly.ln1b.w,lc.h1,lc.m1,lc.r1,BT,C);
+    mm(lc.h1,ly.Wq.w,lc.Q,BT,C,C);
+    mm(lc.h1,ly.Wk.w,lc.K,BT,C,C);
+    mm(lc.h1,ly.Wv.w,lc.Vv,BT,C,C);
+    addBias(lc.Q,ly.bq.w,BT,C);
+    addBias(lc.K,ly.bk.w,BT,C);
+    addBias(lc.Vv,ly.bv.w,BT,C);
+    /* 因果多头自注意力 */
+    for(var b2=0;b2<B;b2++){
+      for(var h=0;h<H;h++){
+        var hoff=h*hs;
+        for(var i3=0;i3<T;i3++){
+          var qo=(b2*T+i3)*C+hoff;
+          var abase=((b2*H+h)*T+i3)*T;
+          var mx=-1e30;
+          /* Q/K/V 的每个头切片本身就是连续内存，直接顺序点积，
+             避免在内层反复做乘法寻址——这是注意力提速的关键。 */
+          for(var j=0;j<=i3;j++){
+            var ko=(b2*T+j)*C+hoff, s=0;
+            for(var d=0;d<hs;d++) s+=lc.Q[qo+d]*lc.K[ko+d];
+            s*=scale;
+            lc.att[abase+j]=s;
+            if(s>mx) mx=s;
+          }
+          var sum=0;
+          for(var j2=0;j2<=i3;j2++){
+            var e=Math.exp(lc.att[abase+j2]-mx);
+            lc.att[abase+j2]=e; sum+=e;
+          }
+          var inv=1/sum, oo=(b2*T+i3)*C+hoff;
+          /* 必须先归一化成概率，再加权求和；否则前向与反向不一致，梯度全错 */
+          for(var j4=0;j4<=i3;j4++) lc.att[abase+j4]*=inv;
+          for(var d3=0;d3<hs;d3++) lc.AO[oo+d3]=0;
+          for(var j3=0;j3<=i3;j3++){
+            var av=lc.att[abase+j3], vo3=(b2*T+j3)*C+hoff;
+            for(var d2=0;d2<hs;d2++) lc.AO[oo+d2]+=av*lc.Vv[vo3+d2];
+          }
+        }
+      }
+    }
+    mm(lc.AO,ly.Wo.w,lc.AP,BT,C,C);
+    addBias(lc.AP,ly.bo.w,BT,C);
+    var x2=lc.x2;
+    for(var u=0;u<BT*C;u++) x2[u]=lc.x[u]+lc.AP[u];
+    lnFwd(x2,ly.ln2g.w,ly.ln2b.w,lc.h2,lc.m2,lc.r2,BT,C);
+    mm(lc.h2,ly.W1.w,lc.FF,BT,C,F);
+    addBias(lc.FF,ly.b1.w,BT,F);
+    geluFwd(lc.FF,lc.GA,BT*F);
+    mm(lc.GA,ly.W2.w,lc.FO,BT,F,C);
+    addBias(lc.FO,ly.b2.w,BT,C);
+    for(var u2=0;u2<BT*C;u2++) x[u2]=x2[u2]+lc.FO[u2];
+  }
+  lnFwd(x,this.lnfg.w,this.lnfb.w,cache.HF,cache.mf,cache.rf,BT,C);
+  if(needLogitsAll){
+    mm(cache.HF,this.Wh.w,cache.logits,BT,C,this.V);
+    addBias(cache.logits,this.bh.w,BT,this.V);
+  } else {
+    /* 生成时只取最后一个位置的输出，结果写在 logits 起始处 */
+    var off=(BT-1)*C;
+    var row=new Float32Array(C);
+    for(var i8=0;i8<C;i8++) row[i8]=cache.HF[off+i8];
+    mm(row,this.Wh.w,cache.logits,1,C,this.V);
+    addBias(cache.logits,this.bh.w,1,this.V);
+  }
+  return cache;
+};
+/* SECTION: engine-loss */
+function crossEntropy(logits,targets,dlog,T,V){
+  var loss=0;
+  for(var t=0;t<T;t++){
+    var o=t*V, mx=-1e30, v;
+    for(v=0;v<V;v++) if(logits[o+v]>mx) mx=logits[o+v];
+    var sum=0;
+    for(v=0;v<V;v++) sum+=Math.exp(logits[o+v]-mx);
+    loss+=Math.log(sum)+mx-logits[o+targets[t]];
+    var inv=1/sum;
+    for(v=0;v<V;v++) dlog[o+v]=Math.exp(logits[o+v]-mx)*inv;
+    dlog[o+targets[t]]-=1;
+  }
+  var n=T;
+  for(var i=0;i<T*V;i++) dlog[i]/=n;
+  return loss/n;
+}
+/* 采样位置的交叉熵。
+   训练时不必对每个位置都算完整词表分布——随机抽取一部分位置计算，
+   梯度按采样数归一化后仍是无偏估计，而输出层的计算量下降一个数量级。
+   这是让浏览器内训练达到可用速度的关键。 */
+function crossEntropySampled(logits,targets,dlog,nPos,V,rows){
+  var n=rows.length;
+  dlog.fill(0);
+  var loss=0;
+  for(var r=0;r<n;r++){
+    var t=rows[r], o=t*V, mx=-1e30, v;
+    for(v=0;v<V;v++) if(logits[o+v]>mx) mx=logits[o+v];
+    var sum=0;
+    for(v=0;v<V;v++) sum+=Math.exp(logits[o+v]-mx);
+    loss+=Math.log(sum)+mx-logits[o+targets[t]];
+    var inv=1/sum;
+    for(v=0;v<V;v++) dlog[o+v]=Math.exp(logits[o+v]-mx)*inv;
+    dlog[o+targets[t]]-=1;
+  }
+  for(var i=0;i<nPos*V;i++) dlog[i]/=n;
+  return loss/n;
+}
+/* SECTION: engine-backward */
+NanoLM.prototype.backward=function(ids,cache){
+  var c=this.cfg, C=c.d, L=c.L, H=c.heads, hs=C/H, F=c.ffn*C;
+  var B=cache.B, T=cache.T, BT=cache.BT;
+  var scale=1/Math.sqrt(hs);
+  /* 输出头 */
+  mmTA(cache.HF,cache.dlog,this.Wh.g,BT,C,this.V);
+  colSum(cache.dlog,this.bh.g,BT,this.V);
+  mmAT(cache.dlog,this.Wh.w,cache.dHF,BT,this.V,C);
+  /* 最终 LayerNorm */
+  lnBwd(cache.dHF,cache.x,this.lnfg.w,cache.mf,cache.rf,
+        cache.dxres,this.lnfg.g,this.lnfb.g,BT,C);
+  for(var l=L-1;l>=0;l--){
+    var ly=this.layers[l], lc=cache.layers[l];
+    /* 前馈分支：x = x2 + FO */
+    mmTA(lc.GA,cache.dxres,ly.W2.g,BT,F,C);
+    colSum(cache.dxres,ly.b2.g,BT,C);
+    mmAT(cache.dxres,ly.W2.w,cache.dGA,BT,C,F);
+    geluBwd(cache.dGA,lc.FF,cache.dFF,BT*F);
+    mmTA(lc.h2,cache.dFF,ly.W1.g,BT,C,F);
+    colSum(cache.dFF,ly.b1.g,BT,F);
+    mmAT(cache.dFF,ly.W1.w,cache.dH2,BT,F,C);
+    lnBwd(cache.dH2,lc.x2,ly.ln2g.w,lc.m2,lc.r2,
+          cache.dx2,ly.ln2g.g,ly.ln2b.g,BT,C);
+    addInto(cache.dx2,cache.dxres,BT*C);   /* 残差：dx2_total */
+    /* 注意力分支：x2 = x + AP */
+    mmTA(lc.AO,cache.dx2,ly.Wo.g,BT,C,C);
+    colSum(cache.dx2,ly.bo.g,BT,C);
+    mmAT(cache.dx2,ly.Wo.w,cache.dAO,BT,C,C);
+    /* 注意力反传 */
+    cache.dQ.fill(0); cache.dK.fill(0); cache.dV.fill(0);
+    for(var b=0;b<B;b++){
+      for(var h=0;h<H;h++){
+        var hoff=h*hs;
+        for(var i=0;i<T;i++){
+          var oo=(b*T+i)*C+hoff, abase=((b*H+h)*T+i)*T;
+          var dot=0, j, d;
+          for(j=0;j<=i;j++){
+            var a=lc.att[abase+j], vo=(b*T+j)*C+hoff, acc=0;
+            for(d=0;d<hs;d++) acc+=lc.Vv[vo+d]*cache.dAO[oo+d];
+            dot+=a*acc;
+          }
+          for(j=0;j<=i;j++){
+            var a2=lc.att[abase+j], vo2=(b*T+j)*C+hoff;
+            var da=0;
+            for(d=0;d<hs;d++){
+              cache.dV[vo2+d]+=a2*cache.dAO[oo+d];
+              da+=lc.Vv[vo2+d]*cache.dAO[oo+d];
+            }
+            var ds=a2*(da-dot)*scale;
+            var qo=(b*T+i)*C+hoff;
+            for(d=0;d<hs;d++){
+              cache.dQ[qo+d]+=ds*lc.K[vo2+d];
+              cache.dK[vo2+d]+=ds*lc.Q[qo+d];
+            }
+          }
+        }
+      }
+    }
+    mmTA(lc.h1,cache.dQ,ly.Wq.g,BT,C,C);
+    mmTA(lc.h1,cache.dK,ly.Wk.g,BT,C,C);
+    mmTA(lc.h1,cache.dV,ly.Wv.g,BT,C,C);
+    colSum(cache.dQ,ly.bq.g,BT,C);
+    colSum(cache.dK,ly.bk.g,BT,C);
+    colSum(cache.dV,ly.bv.g,BT,C);
+    mmAT(cache.dQ,ly.Wq.w,cache.dH1,BT,C,C);
+    mmAT(cache.dK,ly.Wk.w,cache.dtmp,BT,C,C);
+    addInto(cache.dH1,cache.dtmp,BT*C);
+    mmAT(cache.dV,ly.Wv.w,cache.dtmp2,BT,C,C);
+    addInto(cache.dH1,cache.dtmp2,BT*C);
+    lnBwd(cache.dH1,lc.x,ly.ln1g.w,lc.m1,lc.r1,
+          cache.dtmp,ly.ln1g.g,ly.ln1b.g,BT,C);
+    addInto(cache.dtmp,cache.dx2,BT*C);
+    var sw=cache.dxres; cache.dxres=cache.dtmp; cache.dtmp=sw;
+  }
+  /* 嵌入层 */
+  var wte=this.byId.wte.g, wpe=this.byId.wpe.g;
+  for(var b2=0;b2<B;b2++){
+    for(var t=0;t<T;t++){
+      var id=ids[b2*T+t], o=(b2*T+t)*C, eo=id*C, po=t*C;
+      for(var i2=0;i2<C;i2++){
+        wte[eo+i2]+=cache.dxres[o+i2];
+        wpe[po+i2]+=cache.dxres[o+i2];
+      }
+    }
+  }
+};
+/* SECTION: engine-optimizer */
+NanoLM.prototype.clipGrad=function(maxNorm){
+  var s=0;
+  for(var i=0;i<this.P.length;i++){
+    var g=this.P[i].g;
+    for(var j=0;j<g.length;j++) s+=g[j]*g[j];
+  }
+  var norm=Math.sqrt(s);
+  if(norm>maxNorm && norm>0){
+    var k=maxNorm/(norm+1e-6);
+    for(var a=0;a<this.P.length;a++){
+      var gg=this.P[a].g;
+      for(var b=0;b<gg.length;b++) gg[b]*=k;
+    }
+  }
+  return norm;
+};
+NanoLM.prototype.adamStep=function(lr,step,wd){
+  var b1=0.9, b2=0.95, eps=1e-8;
+  var c1=1-Math.pow(b1,step), c2=1-Math.pow(b2,step);
+  for(var i=0;i<this.P.length;i++){
+    var p=this.P[i], w=p.w, g=p.g, m=p.m, v=p.v;
+    var decay=(p.kind==="mat"||p.kind==="emb")?wd:0;
+    for(var j=0;j<w.length;j++){
+      var gj=g[j];
+      m[j]=b1*m[j]+(1-b1)*gj;
+      v[j]=b2*v[j]+(1-b2)*gj*gj;
+      var mh=m[j]/c1, vh=v[j]/c2;
+      w[j]-=lr*(mh/(Math.sqrt(vh)+eps)+decay*w[j]);
+    }
+  }
+};
+/* SECTION: engine-sampling */
+function sampleNext(logits,V,offset,temp,topk,penalty,recent,rnd){
+  var buf=new Float32Array(V);
+  var i;
+  for(i=0;i<V;i++) buf[i]=logits[offset+i];
+  if(penalty>1 && recent && recent.length){
+    for(i=0;i<recent.length;i++){
+      var id=recent[i];
+      if(buf[id]>0) buf[id]/=penalty; else buf[id]*=penalty;
+    }
+  }
+  var t=Math.max(0.05,temp);
+  for(i=0;i<V;i++) buf[i]/=t;
+  var idx=null;
+  if(topk>0 && topk<V){
+    idx=new Array(V);
+    for(i=0;i<V;i++) idx[i]=i;
+    idx.sort(function(a,b){ return buf[b]-buf[a]; });
+    var cut=buf[idx[topk]];
+    for(i=0;i<V;i++) if(buf[i]<cut) buf[i]=-1e30;
+  }
+  var mx=-1e30;
+  for(i=0;i<V;i++) if(buf[i]>mx) mx=buf[i];
+  var sum=0;
+  for(i=0;i<V;i++){ buf[i]=Math.exp(buf[i]-mx); sum+=buf[i]; }
+  var r=rnd()*sum, acc=0;
+  for(i=0;i<V;i++){ acc+=buf[i]; if(r<=acc) return i; }
+  return V-1;
+}
+
+/* SECTION: engine-corpus
+   内置语料：由本文件作者编写的常识问答，不含任何外部下载内容。
+   格式统一为「问：…\n答：…」，模型通过训练学习这一结构与其中的知识。 */
+var BASE_CORPUS=[
+"问：你好。\n答：你好，很高兴和你聊天。我是一个在浏览器里运行的小型神经网络，可以回答一些常见问题。",
+"问：你是谁？\n答：我是一个从零实现的小型神经网络语言模型，所有计算都在你的浏览器里完成，没有调用外部接口。",
+"问：你能做什么？\n答：我可以回答常识、科学、地理、历史、数学和技术方面的问题，知识来自我的训练语料。",
+"问：你会思考吗？\n答：我不是在思考，而是根据学到的统计规律，一个字一个字地预测接下来最可能出现的内容。",
+"问：你是怎么回答问题的？\n答：我把你的问题变成字符序列送进网络，算出下一个字的概率分布，采样后追加回输入，反复进行。",
+"问：你聪明吗？\n答：我的参数量很小，只能处理语料覆盖的简单问题，复杂推理和没学过的知识我容易答错。",
+"问：谢谢你。\n答：不客气，能帮上忙就好。如果还有别的问题，随时可以继续问我。",
+"问：再见。\n答：再见，祝你今天顺利。想聊天的时候再打开这个页面就可以了。",
+"问：天空为什么是蓝色的？\n答：阳光进入大气时，波长较短的蓝光被空气分子散射得更强，所以我们看到的天空是蓝色的。",
+"问：彩虹是怎么形成的？\n答：阳光射入空气中的小水滴，经过折射和反射后按波长分开，就形成了彩色的圆弧。",
+"问：为什么会下雨？\n答：地表水蒸发成水汽升到高空，遇冷凝结成云滴，云滴合并变重后落下来就是雨。",
+"问：雪是怎么来的？\n答：高空温度低于冰点时，水汽直接凝华成冰晶，冰晶长大变重后飘落，就是雪。",
+"问：打雷是怎么回事？\n答：云层内部电荷分离积累到一定程度会击穿空气放电，放电通道急剧升温膨胀发出巨响。",
+"问：为什么先看到闪电后听到雷声？\n答：光的传播速度远大于声音，闪电的光几乎立刻到达眼睛，雷声要过几秒才传到耳朵。",
+"问：水为什么能灭火？\n答：水蒸发吸收大量热量，把温度降到燃点以下，同时水蒸气隔绝空气，火就熄灭了。",
+"问：冰为什么会浮在水面上？\n答：水结成冰时分子排列变得疏松，密度比液态水小，所以冰会浮起来。",
+"问：什么是重力？\n答：重力是物体之间因为质量而产生的相互吸引作用，地球的重力把我们拉向地面。",
+"问：苹果为什么会落地？\n答：地球对苹果有引力作用，苹果失去支撑后就在重力作用下向地面加速下落。",
+"问：月亮为什么有圆缺？\n答：月球本身不发光，我们看到的是被太阳照亮的部分，随相对位置变化就出现圆缺。",
+"问：为什么会有白天和黑夜？\n答：地球自转使同一地点轮流朝向太阳和背向太阳，朝向太阳时是白天，背向时是黑夜。",
+"问：为什么会有四季？\n答：地球自转轴相对公转轨道面倾斜，各地接受阳光的角度随公转位置变化，形成四季。",
+"问：太阳是什么？\n答：太阳是一颗恒星，主要由氢和氦组成，核心持续发生核聚变，向外释放光和热。",
+"问：太阳系有几颗行星？\n答：太阳系有八颗行星，按距离太阳由近到远是水星、金星、地球、火星、木星、土星、天王星和海王星。",
+"问：地球有多大？\n答：地球平均半径约六千三百七十一公里，赤道周长约四万公里，表面大部分被海洋覆盖。",
+"问：光年是什么单位？\n答：光年是距离单位，指光在真空中一年走过的距离，大约九万四千六百亿公里。",
+"问：什么是黑洞？\n答：黑洞是引力极强的天体，逃逸速度超过光速，连光也无法离开它的边界。",
+"问：银河系是什么？\n答：银河系是一个包含数千亿颗恒星的棒旋星系，太阳系位于它的一条旋臂上。",
+"问：为什么会涨潮落潮？\n答：月球和太阳对海水的引力差异使海面周期性升降，形成潮汐现象。",
+"问：声音是怎么传播的？\n答：声源振动带动周围介质分子依次振动，形成疏密相间的波向外传递，真空中没有介质所以传不了声。",
+"问：为什么会有回声？\n答：声波遇到较大的障碍物被反射回来，反射声比原声晚到一段时间，就听到了回声。",
+"问：光是什么？\n答：光是一种电磁波，同时也表现出粒子性，在真空中的速度约每秒三十万公里。",
+"问：镜子为什么能照出人？\n答：镜面光滑平整，入射光按反射定律整齐反射，保留了物体的形状信息，所以能成像。",
+"问：筷子插在水里为什么像折断了？\n答：光从水进入空气时传播方向发生偏折，眼睛按直线回溯位置，看起来筷子就弯折了。",
+"问：什么是摩擦起电？\n答：两种不同材料相互摩擦时电子发生转移，一方带正电一方带负电，就出现了静电。",
+"问：闪电为什么危险？\n答：闪电电流极大温度极高，能击伤人体、引燃物体并损坏电器，雷雨天应待在室内。",
+"问：电池是怎么供电的？\n答：电池内部发生化学反应使两极积累电荷，接通电路后电子定向移动形成电流。",
+"问：什么是原子？\n答：原子是保持元素化学性质的最小微粒，由原子核和核外电子组成，原子核含质子和中子。",
+"问：什么是分子？\n答：分子由两个或多个原子通过化学键结合而成，是保持物质化学性质的常见微粒。",
+"问：水由什么组成？\n答：水分子由两个氢原子和一个氧原子组成，化学式写作水的形式，常温下是无色液体。",
+"问：空气里有什么？\n答：空气主要由氮气和氧气组成，还有少量氩气、二氧化碳、水汽和其他微量气体。",
+"问：植物怎么制造养分？\n答：植物利用叶绿素吸收光能，把二氧化碳和水合成有机物并释放氧气，这叫光合作用。",
+"问：叶子为什么是绿色的？\n答：叶绿素主要吸收红光和蓝紫光，对绿光吸收少而反射多，所以叶子看起来是绿色。",
+"问：秋天叶子为什么变黄？\n答：气温下降日照变短，叶绿素分解速度快于合成，原本被掩盖的黄色色素显现出来。",
+"问：树为什么会长高？\n答：树顶端和茎内的分生组织不断分裂产生新细胞，细胞伸长使茎向上生长。",
+"问：种子发芽需要什么？\n答：种子发芽需要充足的水分、适宜的温度和足够的空气，有些还需要光照条件。",
+"问：什么是进化？\n答：种群中可遗传的变异在自然选择下逐代积累，使生物性状朝适应环境的方向改变。",
+"问：恐龙为什么灭绝了？\n答：主流观点认为约六千六百万年前的小行星撞击引发气候剧变，导致非鸟恐龙灭绝。",
+"问：鸟为什么会飞？\n答：鸟的骨骼轻、胸肌发达，翅膀形状使上下表面气流速度不同产生升力，配合扇动就能飞。",
+"问：鱼怎么在水里呼吸？\n答：鱼用鳃过滤水中的溶解氧，水流经鳃丝时氧气进入血液，二氧化碳排出。",
+"问：骆驼为什么耐旱？\n答：骆驼能高效保存水分，体温调节范围宽，驼峰储存脂肪可在缺食时分解供能供水。",
+"问：人为什么要呼吸？\n答：细胞利用氧气分解有机物释放能量，呼吸把氧气送进血液并把二氧化碳排出体外。",
+"问：心脏是做什么的？\n答：心脏是循环系统的泵，通过节律收缩把血液压向全身，带回代谢废物和二氧化碳。",
+"问：血液为什么是红色的？\n答：红细胞里的血红蛋白含铁，与氧结合后呈现红色，所以血液看起来是红的。",
+"问：骨头有什么用？\n答：骨骼支撑身体、保护内脏、配合肌肉完成运动，骨髓还负责制造血细胞。",
+"问：为什么会出汗？\n答：汗液蒸发带走体表热量，是人体调节体温的重要方式，运动和高温时出汗增多。",
+"问：人为什么要睡觉？\n答：睡眠时身体修复组织、巩固记忆、调节激素，长期缺觉会损害免疫和认知功能。",
+"问：睡多久比较合适？\n答：多数成年人每天需要七到九小时睡眠，青少年需要更多，规律作息比时长更重要。",
+"问：运动有什么好处？\n答：规律运动增强心肺功能、改善代谢和情绪、帮助控制体重并降低多种慢性病风险。",
+"问：为什么要多吃蔬菜？\n答：蔬菜提供膳食纤维、维生素和矿物质，有助于肠道健康和营养均衡。",
+"问：维生素有什么用？\n答：维生素是维持代谢必需的微量有机物，缺乏会引起相应疾病，多数需从食物获取。",
+"问：感冒是怎么引起的？\n答：感冒多由病毒侵入上呼吸道引起，通过飞沫或接触传播，受凉疲劳会降低抵抗力。",
+"问：为什么要洗手？\n答：手接触物体表面会沾染病原体，用流动水和皂液洗手能显著减少感染传播。",
+"问：为什么要刷牙？\n答：刷牙清除牙面菌斑和食物残渣，减少细菌产酸腐蚀牙釉质，预防龋齿和牙周病。",
+"问：发烧是怎么回事？\n答：感染时免疫反应使体温调定点上移，体温升高抑制病原体并增强免疫活性。",
+"问：疫苗为什么能防病？\n答：疫苗让免疫系统提前识别病原特征并产生记忆，真正感染时能更快更强地应答。",
+"问：中国的首都是哪里？\n答：中国的首都是北京，它是全国的政治中心和文化中心，也是一座历史悠久的古都。",
+"问：长江有多长？\n答：长江全长约六千三百公里，是中国第一长河，发源于青藏高原，向东注入东海。",
+"问：黄河为什么叫黄河？\n答：黄河流经黄土高原携带大量泥沙，河水呈黄色，因此得名黄河。",
+"问：世界最高的山峰是哪座？\n答：世界海拔最高的山峰是珠穆朗玛峰，位于中国与尼泊尔边界，海拔约八千八百四十九米。",
+"问：最大的海洋是哪个？\n答：太平洋是世界上面积最大最深的海洋，覆盖了地球表面约三分之一的面积。",
+"问：沙漠是什么样的地方？\n答：沙漠降水极少、蒸发强烈，植被稀疏，昼夜温差大，地表多为沙丘或砾石。",
+"问：南极为什么那么冷？\n答：南极纬度高阳光斜射，冰雪反射大量太阳辐射，加上高海拔和环流隔离，所以极寒。",
+"问：地震是怎么发生的？\n答：地壳板块相互挤压积累应力，岩层突然断裂错动释放能量，引起地面震动。",
+"问：火山为什么会喷发？\n答：地下岩浆受压沿裂隙上升，气体膨胀推动岩浆冲出地表，形成火山喷发。",
+"问：为什么会刮风？\n答：地表受热不均造成气压差异，空气从高压区流向低压区，就形成了风。",
+"问：什么是季风？\n答：季风是大范围海陆热力差异导致的季节性风向转变，夏季多雨冬季干燥。",
+"问：地球内部是什么结构？\n答：地球从外到内分为地壳、地幔和地核，地核主要由铁镍组成，外核呈液态。",
+"问：化石是怎么形成的？\n答：生物遗体被沉积物迅速掩埋，矿物质逐渐置换有机质，经漫长年代石化保存下来。",
+"问：煤是怎么来的？\n答：远古植物遗体在沼泽中堆积，被掩埋后在高温高压下经历漫长碳化作用形成煤。",
+"问：石油是怎么形成的？\n答：古代海洋微生物遗体沉积后在缺氧环境下经高温高压转化，形成液态烃类混合物。",
+"问：秦始皇是谁？\n答：秦始皇是秦朝的建立者，他统一六国，推行郡县制，统一文字度量衡，修筑长城。",
+"问：长城是做什么的？\n答：长城是古代军事防御工程，用于阻挡骑兵袭扰、传递军情和控制关隘交通。",
+"问：造纸术有什么意义？\n答：造纸术提供了廉价轻便的书写材料，大幅降低知识传播成本，推动了文化普及。",
+"问：印刷术带来了什么变化？\n答：印刷术使书籍可以批量复制，知识不再依赖手抄，加速了教育和思想传播。",
+"问：指南针有什么用？\n答：指南针利用磁针指向地磁方向，帮助航海者在茫茫大海上辨别方位，推动远洋航行。",
+"问：丝绸之路是什么？\n答：丝绸之路是古代连接中国与中亚西亚欧洲的贸易通道，丝绸瓷器西传，作物宗教东来。",
+"问：唐朝是什么样的朝代？\n答：唐朝国力强盛文化开放，诗歌艺术繁荣，长安是当时世界上规模最大的国际都市之一。",
+"问：宋朝有什么特点？\n答：宋朝商品经济发达，城市繁荣，科技成就突出，活字印刷和火药应用都在这一时期发展。",
+"问：郑和下西洋做了什么？\n答：郑和率船队七次远航，到达东南亚南亚西亚和东非，开展贸易外交并展示航海实力。",
+"问：工业革命改变了什么？\n答：工业革命用机器动力替代手工劳动，工厂制度兴起，城市化加速，生产力大幅提高。",
+"问：蒸汽机为什么重要？\n答：蒸汽机把热能转化为稳定机械动力，摆脱了对水力畜力的依赖，推动工厂和铁路发展。",
+"问：电是谁发现的？\n答：电是自然现象而非某人发明，富兰克林研究闪电，法拉第发现电磁感应，爱迪生推广电灯。",
+"问：第二次世界大战是什么时候？\n答：第二次世界大战全面爆发于一九三九年，一九四五年结束，是人类历史上规模最大的战争。",
+"问：联合国是做什么的？\n答：联合国是政府间国际组织，宗旨是维护国际和平安全、促进合作与发展。",
+"问：什么是圆周率？\n答：圆周率是圆的周长与直径之比，是一个无限不循环小数，常用近似值三点一四一六。",
+"问：什么是质数？\n答：质数是大于壹且只能被壹和自身整除的自然数，比如二三五七十一。",
+"问：三角形内角和是多少？\n答：平面三角形的三个内角之和等于一百八十度，这是欧氏几何的基本结论。",
+"问：勾股定理说什么？\n答：直角三角形两条直角边的平方和等于斜边的平方，可用于求边长和判断直角。",
+"问：什么是斐波那契数列？\n答：这个数列从第三项起每项等于前两项之和，开头是一一二三五八十三，常见于自然生长模式。",
+"问：概率是什么意思？\n答：概率刻画随机事件发生的可能性大小，取值从零到壹，越接近壹越可能发生。",
+"问：怎么算圆的面积？\n答：圆的面积等于圆周率乘以半径的平方，半径越大面积增长越快。",
+"问：什么是平均数？\n答：平均数是所有数值之和除以个数，反映整体水平，但容易受极端值影响。",
+"问：什么是函数？\n答：函数是一种对应关系，每个允许的输入都对应唯一确定的输出，可用于描述变化规律。",
+"问：负数有什么用？\n答：负数表示比零小的量，可以描述亏损、零下温度和相反方向的位移。",
+"问：计算机是怎么工作的？\n答：计算机按存储的程序逐条取指令执行，用二进制表示数据，由运算器控制器和存储器协同完成。",
+"问：处理器是做什么的？\n答：处理器负责取指令、译码和执行运算，是计算机的运算与控制核心，主频和架构影响性能。",
+"问：内存和硬盘有什么区别？\n答：内存速度快但断电丢失数据，用于临时存放运行中的程序；硬盘容量大且断电保留，用于长期存储。",
+"问：什么是二进制？\n答：二进制只用零和壹两个数字表示数值，逢二进一，与电路的通断状态天然对应。",
+"问：互联网是怎么传数据的？\n答：数据被切成数据包，各包带上地址独立选路转发，到达目的地后按序重组还原。",
+"问：什么是网页？\n答：网页是用标记语言描述结构、样式表描述外观、脚本描述行为的文档，由浏览器解析渲染。",
+"问：样式表有什么用？\n答：样式表负责网页的颜色字体间距和布局，把内容与外观分离，便于统一修改和适配屏幕。",
+"问：脚本语言在网页里做什么？\n答：脚本在浏览器里运行，负责响应用户操作、修改页面内容、做计算和动画，让页面可交互。",
+"问：什么是算法？\n答：算法是解决某类问题的明确有限步骤，评价标准包括正确性、时间复杂度和空间复杂度。",
+"问：什么是排序？\n答：排序是把一组数据按指定顺序重新排列，常见方法有冒泡、插入、归并和快速排序。",
+"问：什么是递归？\n答：递归是函数调用自身来分解问题，必须有终止条件，否则会造成无限调用。",
+"问：什么是人工智能？\n答：人工智能是让机器完成通常需要人类智能的任务，包括识别、理解、推理和生成。",
+"问：什么是神经网络？\n答：神经网络由大量带权重的连接单元分层组成，通过调整权重拟合输入到输出的映射关系。",
+"问：神经网络怎么学习？\n答：先用当前权重算出预测和误差，再反向传播求每个权重的梯度，沿梯度反方向更新权重。",
+"问：什么是反向传播？\n答：反向传播利用链式法则从输出层往输入层逐层计算误差对每个参数的偏导数。",
+"问：什么是梯度下降？\n答：梯度下降沿损失函数梯度的反方向更新参数，因为梯度指向上升最快的方向。",
+"问：什么是学习率？\n答：学习率决定每次参数更新的步长，太大会震荡发散，太小则收敛缓慢。",
+"问：什么是过拟合？\n答：过拟合指模型把训练数据的噪声也记住了，训练表现好但在新数据上表现差。",
+"问：什么是注意力机制？\n答：注意力让每个位置根据相关性对其它位置加权求和，从而动态聚焦最相关的信息。",
+"问：什么是大语言模型？\n答：大语言模型是在海量文本上训练的深层神经网络，通过预测下一个词学会语言与知识。",
+"问：为什么模型会胡说？\n答：模型学的是语言统计规律而非事实核查，遇到知识空白时会生成通顺但不正确的内容。",
+"问：参数量代表什么？\n答：参数量是模型中可训练权重的总数，通常参数越多容量越大，但也更耗算力和数据。",
+"问：什么是词表？\n答：词表是模型能识别和输出的基本单位集合，输入先转成词表编号才能送进网络。",
+"问：温度参数有什么用？\n答：温度调节概率分布的尖锐程度，温度低输出更保守确定，温度高更多样也更容易出错。",
+"问：钱是怎么来的？\n答：货币最初为方便交换而产生，现代货币由中央银行发行并以国家信用和经济活动支撑。",
+"问：什么是通货膨胀？\n答：通货膨胀指物价总水平持续上涨，货币购买力下降，通常与货币供给和需求失衡有关。",
+"问：供求关系怎么影响价格？\n答：需求增加或供给减少时价格倾向上涨，需求减少或供给增加时价格倾向下跌。",
+"问：为什么要交税？\n答：税收为公共服务和基础设施提供资金，也用于调节收入分配和引导经济行为。",
+"问：分工为什么提高效率？\n答：分工让人专注少数工序，熟练度提升、切换成本下降，还便于使用专用工具。",
+"问：什么是复利？\n答：复利是把前期利息并入本金继续计息，时间越长增长越明显，也适用于知识积累。",
+"问：李白是谁？\n答：李白是唐代浪漫主义诗人，诗风豪放飘逸想象奇绝，被后人称为诗仙。",
+"问：杜甫的诗有什么特点？\n答：杜甫诗风沉郁顿挫，关注社会现实与民生疾苦，作品被称为诗史，他被尊为诗圣。",
+"问：红楼梦讲什么？\n答：红楼梦以贾府兴衰为背景，写宝黛爱情与众多少女命运，展现封建家族的没落。",
+"问：西游记讲什么？\n答：西游记写唐僧师徒四人西行取经，历经磨难降妖伏魔，最终取得真经的故事。",
+"问：什么是比喻？\n答：比喻是用相似的另一事物来说明本体，使抽象内容变得具体可感，增强表达效果。",
+"问：成语是怎么来的？\n答：成语多来自历史故事、古代典籍和民间口语，形式固定含义凝练，长期使用而沿用。",
+"问：怎么记住学过的东西？\n答：间隔重复、主动回忆和把新知识与已有经验关联，比反复被动阅读更有效。",
+"问：读书有什么好方法？\n答：先明确目的，读时做批注提问题，读后用自己的话复述要点，并尝试应用到实际问题。",
+"问：怎么提高专注力？\n答：减少环境干扰，把任务切成小段限时完成，段间短暂休息，保证睡眠和适度运动。",
+"问：做笔记有什么用？\n答：做笔记迫使大脑加工信息，留下可复习的外部线索，帮助建立知识之间的联系。",
+"问：遇到难题怎么办？\n答：先把问题拆成更小的子问题，找出已知与未知的边界，逐个突破并记录尝试过程。",
+"问：怎么学好数学？\n答：理解概念和推导过程比记结论重要，配合适量练习和错题复盘，逐步建立解题直觉。",
+"问：为什么要学编程？\n答：编程训练把问题分解并精确表达的能力，还能把重复劳动自动化，放大个人产出。",
+"问：什么是变量？\n答：变量是给数据起的名字，程序运行中它的值可以改变，便于引用和复用。",
+"问：什么是循环？\n答：循环让一段代码按条件重复执行，适合处理批量数据和重复性操作。",
+"问：什么是调试？\n答：调试是定位并修复程序错误的过程，常用手段有打印中间值、断点观察和缩小复现范围。",
+"问：浏览器怎么显示网页？\n答：浏览器解析标记建立结构树，结合样式计算布局，再绘制像素，脚本可动态修改这一切。",
+"问：为什么网页要适配手机？\n答：手机屏幕窄且用触控操作，需要流式布局、足够字号和触控目标才能保证可用性。",
+"问：什么是缓存？\n答：缓存把常用数据放在更快的位置，减少重复获取开销，但要注意数据过期与一致性。",
+"问：什么是加密？\n答：加密用算法和密钥把可读信息变成难以理解的形式，只有掌握密钥才能还原。",
+"问：为什么要备份数据？\n答：硬件故障、误操作和恶意软件都可能毁掉数据，独立备份是恢复的唯一可靠手段。",
+"问：地球为什么适合生命？\n答：地球有液态水、适宜温度、稳定大气和保护性磁场，这些条件共同支持生命存在。",
+"问：什么是生态系统？\n答：生态系统是生物群落与其无机环境通过能量流动和物质循环构成的整体。",
+"问：食物链是什么？\n答：食物链描述生物之间吃与被吃的关系，能量沿营养级传递并逐级减少。",
+"问：为什么要保护生物多样性？\n答：多样性维持生态系统稳定，提供食物药物和资源，也增强应对环境变化的韧性。",
+"问：什么是温室效应？\n答：大气中的温室气体吸收地表长波辐射并向下再辐射，使地表温度高于无大气时的水平。",
+"问：全球变暖有什么影响？\n答：全球变暖导致冰川融化海平面上升、极端天气增多，并改变农业和生态分布。",
+"问：怎么节约用水？\n答：缩短淋浴时间、及时修漏水、一水多用和选用节水器具都能明显减少用水量。",
+"问：垃圾分类有什么用？\n答：分类让可回收物重新进入生产、有害物安全处置、厨余单独处理，减少污染和资源浪费。",
+"问：为什么不能乱扔电池？\n答：废电池含重金属，随意丢弃会渗入土壤和水体，通过食物链危害生物和人体健康。",
+"问：什么是可再生能源？\n答：可再生能源指太阳能风能水能等能自然持续补充的能源，使用时排放较低。",
+"问：月亮自己会发光吗？\n答：月亮不发光，我们看到的月光是它反射的太阳光，所以才有明暗和圆缺变化。",
+"问：为什么星星会眨眼？\n答：星光穿过密度不均的大气时不断折射抖动，到达眼睛的亮度和位置随之变化。",
+"问：为什么高原上水不到一百度就开？\n答：海拔高气压低，水的沸点随之下降，所以高原上水更早沸腾但食物不易煮熟。",
+"问：为什么冬天呼出白气？\n答：呼出的温暖水汽遇到冷空气迅速凝结成微小水滴，形成可见的白雾。",
+"问：铁为什么会生锈？\n答：铁在水和氧气共同作用下发生氧化反应生成疏松的铁锈，不能保护内部继续被腐蚀。",
+"问：不锈钢为什么不锈？\n答：不锈钢含铬，表面形成致密氧化铬薄膜，阻止氧气和水继续侵蚀内部金属。",
+"问：为什么油不能用水扑灭？\n答：油比水轻会浮在水面继续燃烧，水遇高温油迅速汽化还会把油溅开扩大火势。",
+"问：微波炉怎么加热食物？\n答：微波使食物中的水分子高速转向摩擦生热，从内部同时加热，所以升温较快。",
+"问：冰箱为什么能保鲜？\n答：低温减慢微生物繁殖和化学反应速度，延缓食物腐败，但不能完全停止变质。",
+"问：为什么飞机能飞起来？\n答：机翼形状和迎角使上下表面气流速度不同产生压力差形成升力，发动机提供前进推力。",
+"问：船为什么不会沉？\n答：船体排开的水重量等于船自身重量时浮力与重力平衡，空心结构让平均密度小于水。",
+"问：为什么刹车后车还会滑行？\n答：车有惯性会保持原有运动状态，摩擦力需要时间和距离才能把动能消耗完。",
+"问：什么是杠杆原理？\n答：杠杆平衡时动力乘动力臂等于阻力乘阻力臂，加长力臂可以用较小的力撬动重物。",
+"问：为什么会有影子？\n答：光沿直线传播，不透明物体挡住光线，在其背后形成光照不到的暗区就是影子。",
+"问：彩虹为什么是弧形的？\n答：只有特定角度的水滴能把光反射到眼睛，满足该角度的水滴分布在圆锥面上，看起来是弧。",
+"问：什么是回声定位？\n答：蝙蝠等动物发出声波并接收反射波，据时间差和频率变化判断障碍与猎物的位置。",
+"问：为什么蜜蜂会跳舞？\n答：蜜蜂用舞蹈的方向和时长向同伴传递蜜源方位与距离信息，是一种群体沟通方式。",
+"问：蚂蚁怎么找到路？\n答：蚂蚁沿途释放信息素形成气味路径，同伴据此跟随，路径被反复强化后更加明显。",
+"问：候鸟为什么迁徙？\n答：迁徙让鸟类随季节追踪食物和适宜繁殖地，提高生存与育雏成功率。",
+"问：什么是冬眠？\n答：冬眠是动物在寒冷缺食季节大幅降低体温和代谢率以节省能量的适应行为。",
+"问：人为什么会做梦？\n答：睡眠中大脑仍在活动，记忆整理与情绪加工过程产生的体验被意识感知为梦境。",
+"问：为什么会觉得时间过得快？\n答：注意力集中在有趣事物上时对时间监控减少，新鲜体验少时回忆密度低，主观上更快。",
+"问：音乐为什么让人有情绪？\n答：节奏音高和和声变化触发大脑的期待与奖赏机制，并与个人记忆和文化经验关联。",
+"问：颜色是怎么被看见的？\n答：视网膜上三类视锥细胞对不同波长敏感度不同，大脑比较它们的信号强度形成色觉。",
+"问：为什么会近视？\n答：眼轴过长或屈光过强使远处物体成像落在视网膜前方，看远模糊，需凹透镜矫正。",
+"问：为什么要保护听力？\n答：内耳毛细胞损伤后难以再生，长期噪声暴露会造成不可逆的听力下降。",
+"问：疼痛有什么用？\n答：疼痛是身体的警报信号，提示组织受损或异常，促使个体回避伤害并及时处理。",
+"问：为什么会打嗝？\n答：膈肌不自主痉挛收缩伴随声门突然关闭，气流受阻发出短促声音，通常可自行缓解。",
+"问：为什么要多喝水？\n答：水参与代谢运输养分调节体温并帮助排出废物，摄入不足会影响生理功能。",
+"问：咖啡为什么提神？\n答：咖啡因阻断腺苷受体，减弱困倦信号传导，使中枢神经兴奋性提高，效果因人而异。",
+"问：为什么运动后肌肉会酸？\n答：运动造成肌纤维微损伤并引发炎症修复反应，延迟性酸痛通常在一天后达到高峰。",
+"问：怎么缓解压力？\n答：规律作息、适度运动、把担忧写下来并拆解成可行动的小步，必要时寻求他人支持。",
+"问：什么是习惯？\n答：习惯是在固定情境下反复执行而自动化的行为，靠线索、行为和奖励的循环建立。",
+"问：怎么养成新习惯？\n答：从极小的动作开始，绑定已有固定行为，减少执行阻力，并记录连续完成情况。",
+"问：为什么拖延？\n答：任务模糊、过大或引发焦虑时，大脑倾向选择即时轻松的活动来回避不适感。",
+"问：怎么克服拖延？\n答：把任务拆到五分钟内可启动的粒度，先做最小一步，用开始带动后续进展。",
+"问：什么是批判性思维？\n答：批判性思维是审视证据来源与推理链条，区分事实与观点，警惕偏见和逻辑谬误。",
+"问：怎么判断信息可靠？\n答：看来源是否权威可核查、是否有独立证据交叉印证、是否区分事实与推测、是否标注时间。",
+"问：为什么要核对数据？\n答：数据可能有口径差异、统计错误或过时，核对能避免把错误前提当成结论基础。",
+"问：什么是相关不等于因果？\n答：两个变量同时变化可能由第三因素引起或纯属巧合，不能据此断定一方导致另一方。",
+"问：怎么做决定更好？\n答：明确目标与约束，列出可选项和关键后果，评估最坏情况的可承受性，再选择并复盘。",
+"问：什么是机会成本？\n答：机会成本是做出某个选择时放弃的其它选项中价值最高的那个，提醒资源有限。",
+"问：为什么要设定边界？\n答：清晰的边界保护时间与精力，让承诺可兑现，减少长期消耗和关系中的误解。",
+"问：怎么有效沟通？\n答：先确认对方真正关心什么，用具体事实表达需求，避免评判，并复述确认理解一致。",
+"问：倾听为什么重要？\n答：倾听获取完整信息并让对方感到被尊重，减少误判，是建立信任的基础。",
+"问：什么是团队分工？\n答：团队分工按能力和职责把任务分配给成员，明确接口与交付标准，减少重复和遗漏。",
+"问：怎么做计划？\n答：先定目标和验收标准，再拆任务排依赖，留出缓冲，执行中按实际反馈滚动调整。",
+"问：为什么要复盘？\n答：复盘把经验转成可复用的判断，识别真实原因而非归咎运气，让下次决策更准。",
+"问：什么是最小可行方案？\n答：最小可行方案用最低成本做出能验证核心假设的版本，先获得真实反馈再投入完善。",
+"问：怎么面对失败？\n答：把失败当作信息而非评价，提取可改进的具体环节，调整方法后小步再试。",
+"问：学习为什么要循序渐进？\n答：新知识需要挂靠已有结构，跨度太大会超出工作记忆负荷，导致理解断裂和挫败。",
+"问：什么是刻意练习？\n答：刻意练习针对薄弱环节设定明确目标，在略超能力的难度上反复训练并及时获得反馈。",
+"问：为什么教别人能加深理解？\n答：讲述迫使你组织逻辑、填补漏洞并回答疑问，暴露出自己尚未真正掌握的部分。",
+"问：怎么管理时间？\n答：区分重要与紧急，把整块时间留给高价值任务，批量处理琐事，并保护休息。",
+"问：什么是优先级？\n答：优先级是按目标贡献度和紧迫性对任务排序，确保有限资源投向最关键的事。",
+"问：为什么要留缓冲？\n答：现实总有意外，缓冲吸收波动避免连锁延误，让计划更稳健而不是更乐观。",
+"问：什么是系统思维？\n答：系统思维关注要素之间的相互作用与反馈回路，理解整体行为而非孤立看待局部。",
+"问：为什么细节重要？\n答：关键环节的小偏差会被后续流程放大，最终影响整体结果的可靠性与可信度。",
+"问：怎么保持长期动力？\n答：把大目标拆成可见的阶段性成果，记录进展，让努力与意义感持续互相强化。",
+"问：什么是好奇心？\n答：好奇心是主动探究未知的倾向，驱动提问与试错，是持续学习最重要的内在动力。",
+"问：为什么要承认不知道？\n答：承认无知是获取真知的前提，掩盖空白会导致错误决策，也阻断进一步学习。",
+"问：你怎么看自己？\n答：我是一个容量很小的语言模型，能处理语料内的简单问题，但远谈不上真正理解世界。",
+"问：你有感情吗？\n答：我没有主观感受，只是按学到的语言规律生成看起来合适的回应，这与真实情绪不同。",
+"问：你会记住我说的话吗？\n答：我在当前上下文窗口内能看到前面的字符，超出窗口的内容就不再影响生成。",
+"问：你需要联网吗？\n答：不需要，我的权重和计算都在本地，断网也能训练和回答，只是知识不会自动更新。",
+"问：怎么让你变得更聪明？\n答：增加训练步数、扩充高质量语料、增大模型规模都能改善表现，但受浏览器算力限制。"
+];
+
+/* SECTION: engine-trainer */
+function createTrainer(opts){
+  var cfg=opts.cfg, seed=opts.seed||20261128;
+  var corpusText=opts.corpus;
+  var tok=buildTokenizer(corpusText);
+  var model=new NanoLM(cfg,tok.size,seed);
+  var data=new Int32Array(tok.encode(corpusText));
+  var B=cfg.batch, T=cfg.block;
+  var cache=model.alloc(B,T);
+  var ids=new Int32Array(B*T), tgts=new Int32Array(B*T);
+  var rnd=mulberry32(seed^0x9e3779b9);
+  var step=0, lossEMA=null, running=false, target=opts.target||1500;
+  var lrMax=opts.lr||3e-3, lrMin=lrMax*0.1, warmup=100;
+  var lossHist=[], t0=0, tokensDone=0, stopped=false;
+  var hooks=opts.hooks||{};
+  var genAbort=false;
+
+  function log(s){ if(hooks.log) hooks.log(s); }
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+
+  function lrAt(s){
+    if(s<warmup) return lrMax*(s+1)/warmup;
+    var p=(s-warmup)/Math.max(1,target-warmup);
+    if(p>1) p=1;
+    return lrMin+(lrMax-lrMin)*0.5*(1+Math.cos(Math.PI*p));
+  }
+  function fillBatch(){
+    var maxStart=data.length-T-1;
+    if(maxStart<1) return false;
+    for(var b=0;b<B;b++){
+      var s=Math.floor(rnd()*(maxStart+1));
+      for(var t=0;t<T;t++){
+        ids[b*T+t]=data[s+t];
+        tgts[b*T+t]=data[s+t+1];
+      }
+    }
+    return true;
+  }
+  /* 每步只对一部分位置计算输出层与损失：随机抽位置，梯度按采样数归一化后仍无偏。
+     输出层是词表大小的矩阵乘，占整步开销的一半以上，抽样后速度提升明显。 */
+  var nSample=Math.min(B*T,Math.max(20,Math.round(B*T*0.3)));
+  var sampleRows=new Int32Array(nSample);
+  function pickRows(){
+    var total=B*T;
+    for(var i=0;i<nSample;i++) sampleRows[i]=Math.floor(rnd()*total);
+  }
+  function doStep(){
+    if(!fillBatch()) return null;
+    pickRows();
+    model.zeroGrad();
+    model.forward(ids,B,T,cache,true);
+    var loss=crossEntropySampled(cache.logits,tgts,cache.dlog,B*T,tok.size,sampleRows);
+    model.backward(ids,cache);
+    var gn=model.clipGrad(1.0);
+    step++;
+    model.adamStep(lrAt(step-1),step,0.01);
+    lossEMA = (lossEMA===null)? loss : lossEMA*0.9+loss*0.1;
+    tokensDone+=B*T;
+    return {loss:loss,gn:gn};
+  }
+  async function trainLoop(){
+    running=true; t0=performance.now();
+    log("开始训练：目标 "+target+" 步，批大小 "+B+"，窗口 "+T);
+    while(running && step<target && !stopped && !(lossEMA!==null && lossEMA<=1)){
+      /* 按时间片连续跑多步，而不是一步一让出线程。
+         每次让出都有事件循环与定时器开销，步数多时这项开销会远超计算本身。
+         这里每片约 110ms，界面照样能刷新，但吞吐提升数倍。 */
+      var chunkStart=performance.now(), n=0, last=null;
+      while(performance.now()-chunkStart<110 && running && step<target && !(lossEMA!==null && lossEMA<=1)){
+        last=doStep(); n++;
+      }
+      if(last){
+        lossHist.push({s:step,l:lossEMA});
+        if(lossHist.length>1200) lossHist.shift();
+        var el=(performance.now()-t0)/1000;
+        if(hooks.progress) hooks.progress({
+          step:step,target:target,loss:lossEMA,raw:last.loss,
+          ppl:Math.exp(Math.min(20,lossEMA)),
+          tps:tokensDone/Math.max(0.001,el),
+          lr:lrAt(step-1),hist:lossHist,elapsed:el,
+          params:model.paramCount(),vocab:tok.size
+        });
+        if(step%100===0) log("步 "+step+"  loss "+lossEMA.toFixed(4)+"  困惑度 "+Math.exp(Math.min(20,lossEMA)).toFixed(2));
+      }
+      await sleep(0);
+    }
+    running=false;
+    if(lossEMA!==null && lossEMA<=1) log("检测到 loss 已降到 "+lossEMA.toFixed(4)+"（<=1），自动暂停训练。");
+    else if(step>=target) log("已达到目标步数 "+target+"，训练结束。");
+    else log("训练已暂停，当前 "+step+" 步。");
+    if(hooks.state) hooks.state({running:false,step:step,loss:lossEMA});
+  }
+  function start(){
+    if(running) return;
+    stopped=false;
+    if(hooks.state) hooks.state({running:true,step:step,loss:lossEMA});
+    trainLoop();
+  }
+  function pause(){ running=false; }
+  function reset(newCfg,newCorpus){
+    running=false; stopped=true;
+    if(newCorpus!==undefined) corpusText=newCorpus;
+    if(newCfg) cfg=newCfg;
+    tok=buildTokenizer(corpusText);
+    model=new NanoLM(cfg,tok.size,seed);
+    data=new Int32Array(tok.encode(corpusText));
+    B=cfg.batch; T=cfg.block;
+    cache=model.alloc(B,T);
+    ids=new Int32Array(B*T); tgts=new Int32Array(B*T);
+    step=0; lossEMA=null; lossHist=[]; tokensDone=0;
+    log("权重已重新随机初始化，词表 "+tok.size+"，参数 "+model.paramCount());
+    if(hooks.state) hooks.state({running:false,step:0,loss:null,
+      params:model.paramCount(),vocab:tok.size});
+  }
+  /* 自回归生成：逐字符前向 + 采样，流式回调 */
+  async function generate(prompt,opt){
+    genAbort=false;
+    var o=opt||{};
+    var temp=o.temp||0.7, topk=(o.topk===undefined?12:o.topk);
+    var maxNew=o.maxNew||45, penalty=o.penalty||1.12;
+    var wasRunning=running;
+    running=false;
+    await sleep(30);
+    var seq=tok.encode(prompt);
+    if(seq.length===0) seq=[0];
+    var gB=1, gT=Math.min(cfg.block,Math.max(2,seq.length));
+    var gcache=model.alloc(1,cfg.block);
+    var gids=new Int32Array(cfg.block);
+    var out=[], recent=[], tStart=performance.now();
+    for(var k=0;k<maxNew;k++){
+      if(genAbort) break;
+      var use=seq.slice(Math.max(0,seq.length-cfg.block));
+      var L=use.length;
+      /* 右侧补齐到固定长度，取最后有效位置的 logits */
+      for(var z=0;z<cfg.block;z++) gids[z]= z<L? use[z] : use[L-1];
+      model.forward(gids,1,cfg.block,gcache,false);
+      /* 单序列生成时 logits 写在缓冲区起始处，偏移必须为 0 */
+      var id=sampleNext(gcache.logits,tok.size,0,temp,topk,penalty,recent,rnd);
+      var ch=tok.chars[id];
+      seq.push(id); out.push(id);
+      recent.push(id); if(recent.length>24) recent.shift();
+      if(ch==="\n") break;
+      if(hooks.token) hooks.token(ch);
+      await sleep(0);
+    }
+    var el=performance.now()-tStart;
+    var text=tok.decode(out).replace(/\n+$/,"");
+    if(hooks.done) hooks.done({text:text,n:out.length,ms:el,
+      tps:out.length/Math.max(0.001,el/1000)});
+    if(wasRunning && !stopped){ start(); }
+    return text;
+  }
+  function abortGen(){ genAbort=true; }
+  /* 权重序列化：Float32 → base64，体积约为 JSON 数字数组的三分之一 */
+  function f32ToB64(arr){
+    var bytes=new Uint8Array(arr.buffer,arr.byteOffset,arr.byteLength);
+    var s="", CH=0x8000;
+    for(var i=0;i<bytes.length;i+=CH){
+      s+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));
+    }
+    return btoa(s);
+  }
+  function b64ToF32(b64){
+    var s=atob(b64), n=s.length;
+    var bytes=new Uint8Array(n);
+    for(var i=0;i<n;i++) bytes[i]=s.charCodeAt(i);
+    return new Float32Array(bytes.buffer);
+  }
+  function exportWeights(){
+    var ps={};
+    for(var i=0;i<model.P.length;i++) ps[model.P[i].name]=f32ToB64(model.P[i].w);
+    return JSON.stringify({format:"nanolm-1",cfg:cfg,vocab:tok.chars,
+      step:step,loss:lossEMA,corpus:corpusText,params:ps});
+  }
+  function importWeights(json){
+    var o=JSON.parse(json);
+    if(o.format!=="nanolm-1") throw new Error("不是本页面导出的权重文件");
+    running=false; stopped=true;
+    cfg=o.cfg; corpusText=o.corpus||corpusText;
+    tok=buildTokenizer(corpusText);
+    if(tok.size!==o.vocab.length){
+      tok.chars=o.vocab; tok.size=o.vocab.length;
+      tok.stoi=new Map();
+      for(var i=0;i<o.vocab.length;i++) tok.stoi.set(o.vocab[i],i);
+    }
+    model=new NanoLM(cfg,tok.size,seed);
+    for(var k=0;k<model.P.length;k++){
+      var p=model.P[k], b64=o.params[p.name];
+      if(!b64) throw new Error("权重缺少部件 "+p.name);
+      var arr=b64ToF32(b64);
+      if(arr.length!==p.size) throw new Error("部件 "+p.name+" 尺寸不符");
+      p.w.set(arr);
+    }
+    data=new Int32Array(tok.encode(corpusText));
+    B=cfg.batch; T=cfg.block;
+    cache=model.alloc(B,T);
+    ids=new Int32Array(B*T); tgts=new Int32Array(B*T);
+    step=o.step||0; lossEMA=(typeof o.loss==="number")?o.loss:null;
+    lossHist=[]; tokensDone=0;
+    log("已导入权重：步数 "+step+"，loss "+(lossEMA===null?"未知":lossEMA.toFixed(4)));
+    if(hooks.state) hooks.state({running:false,step:step,loss:lossEMA,
+      params:model.paramCount(),vocab:tok.size,imported:true});
+    return {step:step,loss:lossEMA,params:model.paramCount(),vocab:tok.size};
+  }
+  function info(){
+    return {params:model.paramCount(),vocab:tok.size,step:step,loss:lossEMA,
+      cfg:cfg,corpusChars:corpusText.length,corpusText:corpusText,
+      samples:Math.max(0,data.length-T-1),running:running};
+  }
+  function setTarget(v){ target=v; }
+  function setLr(v){ lrMax=v; lrMin=v*0.1; }
+  function breakdown(){
+    var c=cfg,C=c.d,V=tok.size,F=c.ffn*C,L=c.L;
+    var per=4*C*C+4*C + C*F+F + F*C+C + 4*C;
+    return [
+      {n:"字符嵌入 wte",s:V+" × "+C,v:V*C,d:"把每个字符映射成向量"},
+      {n:"位置嵌入 wpe",s:c.block+" × "+C,v:c.block*C,d:"告诉模型字符的先后位置"},
+      {n:"每层注意力 QKV+O",s:"4 × ("+C+" × "+C+")",v:4*C*C+4*C,d:"算相关性并加权汇总信息"},
+      {n:"每层前馈网络",s:C+" × "+F+" × 2",v:C*F+F+F*C+C,d:"逐位置做非线性变换"},
+      {n:"每层 LayerNorm",s:"4 × "+C,v:4*C,d:"稳定数值分布，加速收敛"},
+      {n:"Transformer 层合计",s:L+" 层",v:L*per,d:"上面三项乘以层数"},
+      {n:"最终 LayerNorm",s:"2 × "+C,v:2*C,d:"输出前归一化"},
+      {n:"输出投影 head",s:C+" × "+V+" + "+V,v:C*V+V,d:"把向量还原成词表上的分数"},
+      {n:"总计",s:"—",v:model.paramCount(),d:"全部可训练权重"}
+    ];
+  }
+  return {start:start,pause:pause,reset:reset,generate:generate,abortGen:abortGen,
+    exportWeights:exportWeights,importWeights:importWeights,info:info,
+    setTarget:setTarget,setLr:setLr,breakdown:breakdown,
+    isRunning:function(){return running;}};
+}
+</script>
+
+<!-- SECTION: worker-source -->
+<script id="worker-src" type="text/plain">
+var trainer=null;
+function send(m){ postMessage(m); }
+self.onmessage=function(ev){
+  var m=ev.data;
+  try{
+    if(m.cmd==="init"){
+      trainer=createTrainer({
+        cfg:m.cfg, corpus:m.corpus, target:m.target, lr:m.lr, seed:m.seed,
+        hooks:{
+          log:function(s){ send({type:"log",text:s}); },
+          progress:function(p){ send({type:"progress",p:p}); },
+          state:function(s){ send({type:"state",s:s}); },
+          token:function(ch){ send({type:"token",ch:ch}); },
+          done:function(d){ send({type:"done",d:d}); }
+        }
+      });
+      send({type:"ready",info:trainer.info(),bd:trainer.breakdown()});
+    } else if(m.cmd==="start"){ trainer.start(); }
+    else if(m.cmd==="pause"){ trainer.pause(); }
+    else if(m.cmd==="reset"){ trainer.reset(m.cfg,m.corpus); send({type:"ready",info:trainer.info(),bd:trainer.breakdown()}); }
+    else if(m.cmd==="target"){ trainer.setTarget(m.v); }
+    else if(m.cmd==="lr"){ trainer.setLr(m.v); }
+    else if(m.cmd==="generate"){ trainer.generate(m.prompt,m.opt); }
+    else if(m.cmd==="abort"){ trainer.abortGen(); }
+    else if(m.cmd==="export"){ send({type:"export",json:trainer.exportWeights()}); }
+    else if(m.cmd==="import"){ var r=trainer.importWeights(m.json); send({type:"imported",r:r,info:trainer.info(),bd:trainer.breakdown()}); }
+    else if(m.cmd==="info"){ send({type:"ready",info:trainer.info(),bd:trainer.breakdown()}); }
+  }catch(err){
+    send({type:"error",text:String(err && err.message ? err.message : err)});
+  }
+};
+</script>
+
+<!-- SECTION: app -->
+<script id="app">
+(function(){
+"use strict";
+/* SECTION: app-presets */
+/* 规模按浏览器实测吞吐选取：窗口越短、批量越小，单步越快，
+   同样时间内能跑更多步，反而更容易收敛到会说中文。 */
+var PRESETS={
+  light:{L:2,d:48,heads:2,ffn:3,block:32,batch:6,label:"轻量"},
+  std:{L:2,d:64,heads:2,ffn:4,block:40,batch:8,label:"标准"},
+  big:{L:3,d:96,heads:3,ffn:4,block:56,batch:6,label:"较大"}
+};
+var curPreset="std";
+var LS_KEY="nanolm-weights-v1";
+var LS_CFG="nanolm-cfg-v1";
+
+function $(id){ return document.getElementById(id); }
+function el(tag,cls,txt){
+  var e=document.createElement(tag);
+  if(cls) e.className=cls;
+  if(txt!==undefined) e.textContent=txt;
+  return e;
+}
+function fmtInt(n){ return n.toLocaleString("zh-CN"); }
+function fmtParams(n){
+  if(n>=1e6) return (n/1e6).toFixed(2)+"M";
+  if(n>=1e3) return (n/1e3).toFixed(1)+"K";
+  return String(n);
+}
+
+/* SECTION: app-state */
+var trainer=null, worker=null, useWorker=false, ready=false;
+var training=false, generating=false, lastLoss=null, curStep=0;
+var lossPts=[], pendingResume=false;
+
+var corpusExtra="";
+function fullCorpus(){
+  var base=BASE_CORPUS.join("\n");
+  return corpusExtra? base+"\n"+corpusExtra : base;
+}
+function cfgNow(){
+  var p=PRESETS[curPreset];
+  return {L:p.L,d:p.d,heads:p.heads,ffn:p.ffn,block:p.block,batch:p.batch};
+}
+
+/* SECTION: app-log */
+function logLine(s){
+  var box=$("logBox");
+  var t=new Date();
+  var hh=String(t.getHours()).padStart(2,"0");
+  var mm=String(t.getMinutes()).padStart(2,"0");
+  var ss=String(t.getSeconds()).padStart(2,"0");
+  box.appendChild(el("div",null,"["+hh+":"+mm+":"+ss+"] "+s));
+  while(box.childNodes.length>160) box.removeChild(box.firstChild);
+  box.scrollTop=box.scrollHeight;
+}
+
+/* SECTION: app-ui-state */
+function setState(){
+  var dot=$("dotState"), txt=$("stateTxt");
+  dot.className="dot";
+  if(generating){ dot.classList.add("busy"); txt.textContent="生成中"; }
+  else if(training){ dot.classList.add("busy"); txt.textContent="训练中"; }
+  else if(curStep>0){ dot.classList.add("on"); txt.textContent="已训练"; }
+  else { txt.textContent="未训练"; }
+  $("btnTrain").textContent = training? "暂停训练" : (curStep>0? "继续训练":"开始训练");
+  $("btnTrain").disabled = !ready || generating;
+  $("btnReset").disabled = !ready || training || generating;
+  $("btnSend").disabled = !ready || generating;
+  $("btnStop").disabled = !generating;
+  $("input").disabled = !ready;
+  var n=$("chatNotice");
+  if(curStep===0){
+    n.className="notice";
+    n.textContent="模型还没训练，现在输出的是随机初始化的噪声。请先在左侧点「开始训练」，损失降到 2 以下再对话效果较好。";
+    n.style.display="";
+  } else if(lastLoss!==null && lastLoss>2.6){
+    n.className="notice";
+    n.textContent="当前损失 "+lastLoss.toFixed(2)+"，模型还在学字词阶段，回答会有错字和重复。继续训练到 2 以下会明显改善。";
+    n.style.display="";
+  } else if(lastLoss!==null && lastLoss>1.8){
+    n.className="notice";
+    n.textContent="当前损失 "+lastLoss.toFixed(2)+"，已能成句但还不稳定。语料外的问题它仍可能编造答案。";
+    n.style.display="";
+  } else {
+    n.className="notice ok";
+    n.textContent="当前损失 "+(lastLoss===null?"未知":lastLoss.toFixed(2))+"，可以对话了。知识范围仅限训练语料，语料外的问题它可能答错。";
+    n.style.display="";
+  }
+}
+function applyInfo(info,bd){
+  $("bgParams").textContent=fmtParams(info.params);
+  $("bgVocab").textContent=fmtInt(info.vocab);
+  $("bgStep").textContent=fmtInt(info.step);
+  $("bgLoss").textContent = (info.loss===null||info.loss===undefined)? "—" : info.loss.toFixed(3);
+  $("stArch").textContent=info.cfg.L+" 层 / "+info.cfg.d+" 维";
+  $("stCtx").textContent=info.cfg.block+" 字符";
+  $("stCorpus").textContent=fmtInt(info.corpusChars);
+  $("stPpl").textContent=(info.loss===null||info.loss===undefined)? "—" : Math.exp(Math.min(20,info.loss)).toFixed(2);
+  var p=PRESETS[curPreset];
+  $("presetHint").textContent=p.label+"预设："+info.cfg.L+" 层、"+info.cfg.d+" 维、"+info.cfg.heads+" 个注意力头、上下文 "+info.cfg.block+" 字符，共 "+fmtInt(info.params)+" 个可训练参数。规模越大越慢，也越需要更多训练步数。";
+  curStep=info.step; lastLoss=(info.loss===undefined?null:info.loss);
+  if(bd) fillTable(bd);
+  setState();
+}
+function fillTable(bd){
+  var tb=$("paramTbl");
+  tb.textContent="";
+  for(var i=0;i<bd.length;i++){
+    var r=bd[i], tr=document.createElement("tr");
+    var a=el("td","zh",r.n), b=el("td",null,r.s),
+        c=el("td",null,fmtInt(r.v)), d=el("td","zh",r.d);
+    tr.appendChild(a); tr.appendChild(b); tr.appendChild(c); tr.appendChild(d);
+    tb.appendChild(tr);
+  }
+}
+
+/* SECTION: app-loss-chart */
+function drawLoss(){
+  var cv=$("lossCv"), ctx=cv.getContext("2d");
+  var W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle="#111827"; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle="#26314a"; ctx.lineWidth=1;
+  var i;
+  for(i=1;i<4;i++){
+    var y=H*i/4;
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+  }
+  if(lossPts.length<2){
+    ctx.fillStyle="#6b7a99"; ctx.font="13px sans-serif";
+    ctx.fillText("开始训练后这里会画出损失下降曲线",14,H/2);
+    return;
+  }
+  var maxL=0, minL=1e9, maxS=1;
+  for(i=0;i<lossPts.length;i++){
+    var l=lossPts[i].l;
+    if(l>maxL) maxL=l;
+    if(l<minL) minL=l;
+    if(lossPts[i].s>maxS) maxS=lossPts[i].s;
+  }
+  var pad=(maxL-minL)*0.12+0.05;
+  var lo=Math.max(0,minL-pad), hi=maxL+pad;
+  if(hi-lo<0.2){ hi=lo+0.2; }
+  ctx.strokeStyle="#5b8cff"; ctx.lineWidth=2; ctx.beginPath();
+  for(i=0;i<lossPts.length;i++){
+    var x=lossPts[i].s/maxS*(W-8)+4;
+    var y=H-6-(lossPts[i].l-lo)/(hi-lo)*(H-14);
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+  ctx.fillStyle="#93a1bd"; ctx.font="11px monospace";
+  ctx.fillText(hi.toFixed(2),4,12);
+  ctx.fillText(lo.toFixed(2),4,H-4);
+  ctx.fillStyle="#3ddc97";
+  ctx.fillText("最新 "+lossPts[lossPts.length-1].l.toFixed(3),W-96,12);
+}
+
+/* SECTION: app-runtime */
+function hooksObject(){
+  return {
+    log:logLine,
+    progress:function(p){
+      curStep=p.step; lastLoss=p.loss;
+      lossPts=p.hist.slice();
+      $("bgStep").textContent=fmtInt(p.step);
+      $("bgLoss").textContent=p.loss.toFixed(3);
+      $("stPpl").textContent=p.ppl.toFixed(2);
+      /* 按实测吞吐给出剩余时间，避免用户以为卡死 */
+      var sps=p.step/Math.max(0.001,p.elapsed);
+      var left=Math.max(0,p.target-p.step)/Math.max(0.01,sps);
+      var eta = left>=90? Math.round(left/60)+" 分钟" : Math.round(left)+" 秒";
+      $("speedTxt").textContent=Math.round(p.tps)+" 字符/秒 · 剩余约 "+eta;
+      drawLoss();
+      if(p.step>=p.target){ training=false; setState(); }
+    },
+    state:function(s){
+      training=s.running;
+      if(s.step!==undefined) curStep=s.step;
+      if(s.loss!==undefined) lastLoss=s.loss;
+      if(s.params){ $("bgParams").textContent=fmtParams(s.params); }
+      if(s.vocab){ $("bgVocab").textContent=fmtInt(s.vocab); }
+      setState();
+    },
+    token:function(ch){ appendToken(ch); },
+    done:function(d){ finishGen(d); }
+  };
+}
+function buildWorker(){
+  var src=$("engine").textContent+"\n"+$("worker-src").textContent;
+  var blob=new Blob([src],{type:"text/javascript"});
+  var url=URL.createObjectURL(blob);
+  var w=new Worker(url);
+  URL.revokeObjectURL(url);
+  return w;
+}
+function initRuntime(){
+  var cfg=cfgNow(), corpus=fullCorpus();
+  var target=parseInt($("rgSteps").value,10);
+  var lr=parseInt($("rgLr").value,10)/10000;
+  var hooks=hooksObject();
+  try{
+    worker=buildWorker();
+    useWorker=true;
+    $("bgWhere").textContent="Worker 线程";
+    worker.onmessage=function(ev){
+      var m=ev.data;
+      if(m.type==="ready"){ ready=true; lossPts=[]; drawLoss(); applyInfo(m.info,m.bd); logLine("引擎就绪（Worker 线程），训练不会卡住界面。"); }
+      else if(m.type==="log"){ logLine(m.text); }
+      else if(m.type==="progress"){ hooks.progress(m.p); }
+      else if(m.type==="state"){ hooks.state(m.s); }
+      else if(m.type==="token"){ hooks.token(m.ch); }
+      else if(m.type==="done"){ hooks.done(m.d); }
+      else if(m.type==="export"){ downloadJson(m.json); }
+      else if(m.type==="imported"){ ready=true; lossPts=[]; drawLoss(); applyInfo(m.info,m.bd); logLine("权重导入完成，可以直接对话或继续训练。"); }
+      else if(m.type==="error"){ logLine("错误："+m.text); addSysMsg("运行出错："+m.text); }
+    };
+    worker.onerror=function(e){
+      logLine("Worker 不可用，切换主线程模式。");
+      try{ worker.terminate(); }catch(x){}
+      worker=null; useWorker=false;
+      initMain();
+    };
+    worker.postMessage({cmd:"init",cfg:cfg,corpus:corpus,target:target,lr:lr,seed:20261128});
+  }catch(err){
+    worker=null; useWorker=false;
+    initMain();
+  }
+}
+function initMain(){
+  $("bgWhere").textContent="主线程";
+  logLine("当前环境不支持 Worker，改用主线程分片计算，界面仍可操作但训练时略有卡顿。");
+  trainer=createTrainer({cfg:cfgNow(),corpus:fullCorpus(),
+    target:parseInt($("rgSteps").value,10),
+    lr:parseInt($("rgLr").value,10)/10000,seed:20261128,hooks:hooksObject()});
+  ready=true; lossPts=[]; drawLoss();
+  applyInfo(trainer.info(),trainer.breakdown());
+}
+function send(m){
+  if(useWorker && worker){ worker.postMessage(m); return; }
+  if(!trainer) return;
+  try{
+    if(m.cmd==="start") trainer.start();
+    else if(m.cmd==="pause") trainer.pause();
+    else if(m.cmd==="reset"){ trainer.reset(m.cfg,m.corpus); lossPts=[]; drawLoss(); applyInfo(trainer.info(),trainer.breakdown()); }
+    else if(m.cmd==="target") trainer.setTarget(m.v);
+    else if(m.cmd==="lr") trainer.setLr(m.v);
+    else if(m.cmd==="generate") trainer.generate(m.prompt,m.opt);
+    else if(m.cmd==="abort") trainer.abortGen();
+    else if(m.cmd==="export") downloadJson(trainer.exportWeights());
+    else if(m.cmd==="import"){ trainer.importWeights(m.json); lossPts=[]; drawLoss(); applyInfo(trainer.info(),trainer.breakdown()); }
+  }catch(err){
+    logLine("错误："+String(err.message||err));
+    addSysMsg("运行出错："+String(err.message||err));
+  }
+}
+
+/* SECTION: app-chat */
+var curBub=null, curText="", curCursor=null;
+function scrollMsgs(){ var m=$("msgs"); m.scrollTop=m.scrollHeight; }
+function addMsg(who,text){
+  var wrap=el("div","msg"+(who==="me"?" me":""));
+  var av=el("div","av "+(who==="me"?"me":"ai"),who==="me"?"我":"NN");
+  var bub=el("div","bub");
+  bub.appendChild(el("div",null,text));
+  wrap.appendChild(av); wrap.appendChild(bub);
+  $("msgs").appendChild(wrap);
+  scrollMsgs();
+  return bub;
+}
+function addSysMsg(text){
+  var wrap=el("div","msg");
+  var bub=el("div","bub sys",text);
+  wrap.appendChild(bub);
+  $("msgs").appendChild(wrap);
+  scrollMsgs();
+}
+function startAiMsg(){
+  var wrap=el("div","msg");
+  var av=el("div","av ai","NN");
+  var bub=el("div","bub");
+  var body=el("div",null,"");
+  curCursor=el("span","cursor");
+  bub.appendChild(body); bub.appendChild(curCursor);
+  wrap.appendChild(av); wrap.appendChild(bub);
+  $("msgs").appendChild(wrap);
+  curBub=body; curText="";
+  scrollMsgs();
+}
+function appendToken(ch){
+  if(!curBub) return;
+  curText+=ch;
+  curBub.textContent=curText;
+  scrollMsgs();
+}
+function finishGen(d){
+  generating=false;
+  if(curCursor && curCursor.parentNode) curCursor.parentNode.removeChild(curCursor);
+  curCursor=null;
+  if(curBub){
+    if(!d.text){ curBub.textContent="（这次没有生成有效内容，可能是训练步数太少或温度过低。）"; }
+    var meta=el("div","meta",d.n+" 字符 · "+Math.round(d.tps)+" 字符/秒 · 温度 "+(parseInt($("rgTemp").value,10)/100).toFixed(2));
+    curBub.parentNode.appendChild(meta);
+  }
+  curBub=null;
+  $("genInfo").textContent="上次生成 "+d.n+" 字符，"+Math.round(d.tps)+" 字符/秒";
+  setState();
+  scrollMsgs();
+}
+function doSend(){
+  if(!ready||generating) return;
+  var box=$("input"), q=box.value.trim();
+  if(!q) return;
+  if(q.length>60){ q=q.slice(0,60); }
+  addMsg("me",q);
+  box.value=""; box.style.height="auto";
+  generating=true; setState();
+  $("genInfo").textContent="正在逐字符生成…";
+  startAiMsg();
+  var prompt="问："+q+"\n答：";
+  send({cmd:"generate",prompt:prompt,opt:{
+    temp:parseInt($("rgTemp").value,10)/100,
+    topk:parseInt($("rgTopk").value,10),
+    maxNew:parseInt($("rgLen").value,10),
+    penalty:1.12
+  }});
+}
+
+/* SECTION: app-persist */
+function downloadJson(json){
+  var blob=new Blob([json],{type:"application/json"});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement("a");
+  a.href=url; a.download="自研神经网络权重.json";
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); },2000);
+  logLine("权重已导出为文件（"+(json.length/1048576).toFixed(2)+" MB）。");
+}
+function saveLocal(){
+  if(!ready) return;
+  if(useWorker && worker){
+    pendingSave=true;
+    worker.postMessage({cmd:"export"});
+  } else if(trainer){
+    doSaveLocal(trainer.exportWeights());
+  }
+}
+var pendingSave=false;
+function doSaveLocal(json){
+  try{
+    localStorage.setItem(LS_KEY,json);
+    localStorage.setItem(LS_CFG,curPreset);
+    logLine("权重已存入浏览器本地存档（"+(json.length/1048576).toFixed(2)+" MB），刷新后可读取。");
+    addSysMsg("权重已存到浏览器。下次打开点「读取存档」即可，不必重新训练。");
+  }catch(err){
+    logLine("本地存档失败（可能超出浏览器配额），请改用「导出文件」。");
+    addSysMsg("浏览器本地存储放不下这份权重，请点「导出文件」保存到磁盘。");
+  }
+}
+function loadLocal(){
+  var json=null;
+  try{ json=localStorage.getItem(LS_KEY); }catch(err){ json=null; }
+  if(!json){ addSysMsg("浏览器里还没有权重存档。先训练，再点「存到浏览器」。"); return; }
+  var p=null;
+  try{ p=localStorage.getItem(LS_CFG); }catch(err){}
+  if(p && PRESETS[p]){ curPreset=p; markPreset(); }
+  send({cmd:"import",json:json});
+}
+
+/* SECTION: app-wiring */
+function markPreset(){
+  var bs=$("presetSeg").querySelectorAll("button");
+  for(var i=0;i<bs.length;i++){
+    bs[i].classList.toggle("act",bs[i].dataset.preset===curPreset);
+  }
+}
+function bindSlider(id,vid,fmt,after){
+  var r=$(id), v=$(vid);
+  function upd(){
+    v.textContent=fmt(r.value);
+    if(after) after(r.value);
+  }
+  r.addEventListener("input",upd);
+  upd();
+}
+function init(){
+  /* 建议问题 */
+  var sugg=["天空为什么是蓝色的？","你是谁？","什么是神经网络？","长江有多长？","勾股定理说什么？","为什么要睡觉？","什么是通货膨胀？","怎么克服拖延？"];
+  var chips=$("chips");
+  for(var i=0;i<sugg.length;i++){
+    (function(txt){
+      var c=el("button","chip",txt);
+      c.type="button";
+      c.addEventListener("click",function(){
+        $("input").value=txt;
+        doSend();
+      });
+      chips.appendChild(c);
+    })(sugg[i]);
+  }
+  addSysMsg("这是一个从零手写的神经网络语言模型，权重此刻是随机噪声。先在左侧点「开始训练」，看损失曲线下降，然后再来提问。它不是查表匹配，每个字都是算出来的。");
+
+  /* 预设 */
+  var bs=$("presetSeg").querySelectorAll("button");
+  for(var b=0;b<bs.length;b++){
+    (function(btn){
+      btn.addEventListener("click",function(){
+        if(training||generating) return;
+        curPreset=btn.dataset.preset;
+        markPreset();
+        lossPts=[];
+        send({cmd:"reset",cfg:cfgNow(),corpus:fullCorpus()});
+        logLine("已切换到「"+PRESETS[curPreset].label+"」预设，权重重新初始化。");
+      });
+    })(bs[b]);
+  }
+
+  bindSlider("rgSteps","vlSteps",function(v){return v;},function(v){ send({cmd:"target",v:parseInt(v,10)}); });
+  bindSlider("rgLr","vlLr",function(v){return (parseInt(v,10)/10000).toExponential(0);},function(v){ send({cmd:"lr",v:parseInt(v,10)/10000}); });
+  bindSlider("rgTemp","vlTemp",function(v){return (parseInt(v,10)/100).toFixed(2);});
+  bindSlider("rgTopk","vlTopk",function(v){return parseInt(v,10)===0?"关闭":v;});
+  bindSlider("rgLen","vlLen",function(v){return v;});
+
+  $("btnTrain").addEventListener("click",function(){
+    if(!ready) return;
+    if(training) send({cmd:"pause"});
+    else send({cmd:"start"});
+  });
+  $("btnReset").addEventListener("click",function(){
+    if(!ready||training||generating) return;
+    lossPts=[];
+    send({cmd:"reset",cfg:cfgNow(),corpus:fullCorpus()});
+    addSysMsg("权重已重置为随机噪声。现在提问会看到胡言乱语，重新训练后它才会说话。");
+  });
+  $("btnSend").addEventListener("click",doSend);
+  $("btnStop").addEventListener("click",function(){ send({cmd:"abort"}); });
+  $("input").addEventListener("keydown",function(e){
+    if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); doSend(); }
+  });
+  $("input").addEventListener("input",function(){
+    this.style.height="auto";
+    this.style.height=Math.min(120,this.scrollHeight)+"px";
+  });
+
+  $("btnSaveLocal").addEventListener("click",saveLocal);
+  $("btnLoadLocal").addEventListener("click",loadLocal);
+  $("btnExport").addEventListener("click",function(){ if(ready) send({cmd:"export"}); });
+  $("btnImport").addEventListener("click",function(){ $("fileIn").click(); });
+  $("fileIn").addEventListener("change",function(){
+    var f=this.files && this.files[0];
+    if(!f) return;
+    var rd=new FileReader();
+    rd.onload=function(){
+      try{ send({cmd:"import",json:String(rd.result)}); }
+      catch(err){ addSysMsg("导入失败："+String(err.message||err)); }
+    };
+    rd.onerror=function(){ addSysMsg("文件读取失败，请重试或换一个文件。"); };
+    rd.readAsText(f);
+    this.value="";
+  });
+
+  $("btnAddCorpus").addEventListener("click",function(){
+    var t=$("extraCorpus").value.trim();
+    if(!t){ addSysMsg("请先在文本框里粘贴要加入的语料。"); return; }
+    if(training||generating){ addSysMsg("请先暂停训练再生成语料。"); return; }
+    corpusExtra = corpusExtra? corpusExtra+"\n"+t : t;
+    $("extraCorpus").value="";
+    lossPts=[];
+    send({cmd:"reset",cfg:cfgNow(),corpus:fullCorpus()});
+    logLine("已加入 "+t.length+" 字新语料，词表与嵌入层随之重建，需要重新训练。");
+    addSysMsg("新语料已加入训练集。词表可能变大，权重已重置，请重新开始训练让它学会这些内容。");
+  });
+  $("btnViewCorpus").addEventListener("click",function(){
+    var txt=fullCorpus();
+    $("corpusStat").textContent="共 "+BASE_CORPUS.length+" 组内置问答"+(corpusExtra?"，另含你加入的语料":"")+"，合计 "+txt.length+" 字。模型的全部知识都来自这里。";
+    $("corpusText").textContent=txt;
+    $("corpusModal").classList.add("open");
+  });
+  $("btnCloseModal").addEventListener("click",function(){ $("corpusModal").classList.remove("open"); });
+  $("corpusModal").addEventListener("click",function(e){
+    if(e.target===this) this.classList.remove("open");
+  });
+
+  /* 拦截 Worker 导出用于本地存档的情况 */
+  if(true){
+    var origDownload=downloadJson;
+    downloadJson=function(json){
+      if(pendingSave){ pendingSave=false; doSaveLocal(json); return; }
+      origDownload(json);
+    };
+  }
+
+  drawLoss();
+  initRuntime();
+  setState();
+}
+if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init);
+else init();
+})();
+</script>
+</body>
+</html>

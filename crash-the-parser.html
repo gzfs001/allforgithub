@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Crash The Parser</title>
+    <!-- 陷阱 1：递归实体引用 (XML Bomb 变种) -->
+    <!DOCTYPE html [
+        <!ENTITY % a "<!ENTITY % b '&a;'><!ENTITY % a '&b;'>">
+        %a;
+    ]>
+    
+    <!-- 陷阱 2：标签无限自嵌套 (浏览器容错地狱) -->
+    <noscript>
+        <noscript>
+            <noscript>
+                <noscript>
+                    <noscript>
+                        <!-- 重复 100 层，直到解析栈爆炸 -->
+                        <div><div><div><div><div>
+                            <p><p><p><p><p>
+                                <span><span><span><span><span>
+                                    TEXT
+                                </span></span></span></span></span>
+                            </p></p></p></p></p>
+                        </div></div></div></div></div>
+                    </noscript>
+                </noscript>
+            </noscript>
+        </noscript>
+    </noscript>
+    
+    <!-- 陷阱 3：CDATA 嵌套 (规范禁止，解析器崩溃) -->
+    <script>
+        <![CDATA[
+            var a = "<![CDATA[";
+            var b = a + a + a + a + a;
+            // 强制解析器在 Script 上下文中处理 CDATA
+        ]]>
+    </script>
+    
+    <!-- 陷阱 4：属性值无限循环引用 -->
+    <div class="class1 class2 class3 class4 class5" 
+         id="id1" 
+         name="name1"
+         title="title1"
+         style="color: red; color: blue; color: green; color: red; color: blue;"
+         onclick="alert(1); alert(2); alert(3); alert(4); alert(5);"
+         onerror="this.onerror=null; this.onload();"
+         onload="this.onload=null; this.onerror();">
+    </div>
+    
+    <!-- 陷阱 5：伪协议与注释的死循环 -->
+    <a href="javascript:/*<!--*/while(1){alert('crash')}//-->">Click</a>
+    
+    <!-- 陷阱 6：Unicode 双向文本覆盖 (导致渲染/解析异常) -->
+    <p dir="ltr">Hello ‮‮‮‮‮‮‮‮‮‮World</p>
+    
+    <!-- 陷阱 7：超大属性值 (内存溢出) -->
+    <input type="hidden" value="
+        <!-- 重复 10000 次，撑爆属性缓冲区 -->
+        ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789
+        ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789
+        ... (此处省略 9998 行)
+    ">
+    
+    <!-- 陷阱 8：无效 MIME 类型的脚本加载 -->
+    <script type="text/html; charset=utf-8; boundary=something">
+        // 解析器试图解析非 JS 内容
+        <html><body><script>alert(1)</script></body></html>
+    </script>
+    
+    <!-- 陷阱 9：嵌套表单 (HTML5 禁止，解析器容错崩溃) -->
+    <form>
+        <form>
+            <form>
+                <input type="submit">
+            </form>
+        </form>
+    </form>
+    
+    <!-- 陷阱 10：空命名空间与非法标签名 -->
+    <xml: xmlns="">
+        <:::invalid:::tag:::>
+            <![CDATA[ ]]>
+        </:::invalid:::tag:::>
+    </xml:>
+    
+</head>
+<body>
+    <!-- 陷阱 11：SVG 内部无限递归 -->
+    <svg>
+        <defs>
+            <g id="recurse">
+                <use href="#recurse"/>
+            </g>
+        </defs>
+        <use href="#recurse"/>
+    </svg>
+    
+    <!-- 陷阱 12：MathML 非法嵌套 -->
+    <math>
+        <mfrac>
+            <mfrac>
+                <mfrac>
+                    <mn>1</mn>
+                    <mn>2</mn>
+                </mfrac>
+                <mn>3</mn>
+            </mfrac>
+            <mn>4</mn>
+        </mfrac>
+    </math>
+    
+    <!-- 陷阱 13：样式表注入导致解析器重算 -->
+    <style>
+        * { all: unset; }
+        * * { all: unset; }
+        * * * { all: unset; }
+        /* 重复 100 层，强制样式重算溢出 */
+    </style>
+    
+    <!-- 陷阱 14：事件处理器死循环 -->
+    <img src="x" 
+         onerror="this.onerror=null; this.src='x';"
+         onload="this.onload=null; this.src='x';">
+    
+    <!-- 陷阱 15：Base 标签劫持所有相对路径 -->
+    <base href="data:text/html,<script>alert(1)</script>">
+    
+    <!-- 陷阱 16：Meta Refresh 与 History API 冲突 -->
+    <meta http-equiv="refresh" content="0;url=#">
+    <script>
+        history.pushState(null, null, '#');
+        history.replaceState(null, null, '#');
+        // 无限历史记录导致解析器状态混乱
+    </script>
+    
+    <!-- 陷阱 17：Web Components 非法注册 -->
+    <script>
+        customElements.define(':::invalid:::', class extends HTMLElement {
+            constructor() {
+                super();
+                new MutationObserver(() => this.remove()).observe(this, {childList: true});
+            }
+        });
+    </script>
+    
+    <!-- 陷阱 18：Shadow DOM 深度嵌套 -->
+    <div id="host"></div>
+    <script>
+        let host = document.getElementById('host');
+        for (let i = 0; i < 100; i++) {
+            let shadow = host.attachShadow({mode: 'open'});
+            let div = document.createElement('div');
+            div.id = 'host' + i;
+            shadow.appendChild(div);
+            host = div;
+        }
+    </script>
+    
+    <!-- 陷阱 19：Service Worker 无限安装 -->
+    <script>
+        navigator.serviceWorker.register('data:text/javascript,');
+        navigator.serviceWorker.register('data:text/javascript,');
+        // 重复注册导致 SW 线程崩溃
+    </script>
+    
+    <!-- 陷阱 20：最终陷阱 - 自引用脚本 -->
+    <script src=""></script>
+    <script>
+        // 强制解析器处理空 src，导致请求当前页面，递归解析
+        document.write('<script src=""></script>');
+    </script>
+</body>
+</html>

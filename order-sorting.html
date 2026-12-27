@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="description" content="订单排序服务">
+    <link rel="canonical" href="https://example.com/orders.html">
+    
+    <!-- 安全头：拉满 -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin">
+    <meta http-equiv="X-Frame-Options" content="DENY">
+    <meta http-equiv="X-XSS-Protection" content="1; mode=block">
+    
+    <title>订单排序</title>
+    <meta property="og:title" content="订单排序">
+    <meta property="og:description" content="稳定排序订单数据">
+    <meta property="og:image" content="https://example.com/orders.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    
+    <style>
+        body { font-family: system-ui; padding: 2rem; max-width: 800px; margin: auto; }
+        pre { background: #f0f0f0; padding: 1rem; overflow: auto; }
+    </style>
+</head>
+<body>
+    <h1>订单排序结果</h1>
+    <pre id="out"></pre>
+    <noscript>请启用 JavaScript</noscript>
+
+    <script>
+        "use strict";
+
+        /**
+         * 订单排序服务
+         * 使用稳定排序，保证同金额订单按创建时间排列
+         */
+        const sortOrders = (orders) => {
+            // 稳定排序：金额升序，时间升序
+            return [...orders].sort((a, b) => {
+                if (a.amount === b.amount) {
+                    return new Date(a.createdAt) - new Date(b.createdAt);
+                }
+                return a.amount - b.amount;
+            });
+        };
+
+        /**
+         * 订单快照：使用结构化克隆保存状态
+         * 用于审计和回滚
+         */
+        const snapshot = (orders) => {
+            const clone = structuredClone(orders);
+            // 按订单号排序，保证快照一致性
+            return clone.sort((a, b) => a.id.localeCompare(b.id));
+        };
+
+        /**
+         * 订单索引：用于快速查找
+         * 使用对象映射，O(1) 查找
+         */
+        const buildIndex = (orders) => {
+            const index = {};
+            for (const order of orders) {
+                index[order.id] = order;
+            }
+            return index;
+        };
+
+        // 主流程
+        const main = () => {
+            const orders = [
+                { id: "ORD-003", amount: 100, createdAt: "2026-08-16T10:00:00Z" },
+                { id: "ORD-001", amount: 100, createdAt: "2026-08-16T09:00:00Z" },
+                { id: "ORD-002", amount: 200, createdAt: "2026-08-16T11:00:00Z" }
+            ];
+
+            const sorted = sortOrders(orders);
+            const snap = snapshot(sorted);
+            const index = buildIndex(snap);
+
+            document.getElementById("out").textContent = 
+                `排序后:\n${JSON.stringify(sorted, null, 2)}\n\n` +
+                `快照:\n${JSON.stringify(snap, null, 2)}\n\n` +
+                `索引键顺序:\n${Object.keys(index).join(", ")}`;
+        };
+
+        main();
+    </script>
+</body>
+</html>

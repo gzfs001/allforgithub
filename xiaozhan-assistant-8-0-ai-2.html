@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>小展助手8.0 AI版</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+<style>
+/* 基础样式保持不变，沿用你原来的 */
+*{scrollbar-width:thin;scrollbar-color:#4B5563 #1F2937;box-sizing:border-box}
+*{outline:none}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-thumb{background-color:#4B5563;border-radius:3px}
+.message-animation{animation:fadeIn .25s ease-out}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* AI思考动画 */
+.thinking-dots span{display:inline-block;width:6px;height:6px;border-radius:50%;background:#60a5fa;margin:0 2px;animation:thinkingBounce 1.4s infinite both}
+.thinking-dots span:nth-child(2){animation-delay:.2s}
+.thinking-dots span:nth-child(3){animation-delay:.4s}
+@keyframes thinkingBounce{0%,80%,100%{transform:scale(0)}40%{transform:scale(1)}}
+
+/* 流式输出光标 */
+.streaming-cursor{display:inline-block;width:6px;height:14px;background:#60a5fa;margin-left:2px;animation:blink 1s step-end infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* 模型加载全屏遮罩 */
+.model-loading-mask{position:fixed;inset:0;z-index:99999;background:linear-gradient(135deg,#0F172A 0%,#1F2937 100%);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.model-loading-mask.hidden{display:none!important}
+.loading-pulse{font-size:60px;color:#60a5fa;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.7;transform:scale(1.05)}}
+.loading-title{color:#f3f4f6;font-size:18px;font-weight:600;margin-top:20px;text-align:center}
+.loading-subtitle{color:#9ca3af;font-size:13px;margin-top:8px;text-align:center;max-width:300px;line-height:1.6}
+.progress-wrap{width:80%;max-width:320px;margin-top:24px}
+.progress-track{height:8px;border-radius:4px;background:#374151;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#60a5fa);border-radius:4px;transition:width .3s ease;width:0%}
+.progress-text{color:#9ca3af;font-size:12px;margin-top:8px;text-align:center}
+.speed-text{color:#6b7280;font-size:11px;margin-top:4px;text-align:center}
+
+/* AI就绪徽章 */
+.ai-ready-badge{display:inline-flex;align-items:center;gap:4px;background:#065f46;color:#34d399;font-size:11px;padding:2px 8px;border-radius:10px;margin-left:8px}
+.ai-ready-badge::before{content:'';width:6px;height:6px;border-radius:50%;background:#34d399;animation:pulse 2s infinite}
+
+/* 错误提示 */
+.ai-error-box{background:#7f1d1d;border:1px solid #dc2626;border-radius:8px;padding:12px;margin:8px 0;color:#fca5a5;font-size:13px;text-align:center}
+.ai-error-box button{margin-top:8px;background:#dc2626;color:#fff;border:none;padding:6px 16px;border-radius:6px;cursor:pointer;font-size:13px}
+</style>
+</head>
+<body class="bg-darkbg text-gray-100 h-screen flex flex-col overflow-hidden" id="mainBody">
+
+<!-- 模型加载全屏遮罩 -->
+<div class="model-loading-mask" id="modelLoadingMask">
+  <div class="loading-pulse"><i class="fa fa-brain"></i></div>
+  <div class="loading-title" id="loadingTitle">🧠 AI 引擎初始化中</div>
+  <div class="loading-subtitle" id="loadingSubtitle">首次加载需下载约 650MB 模型文件<br>下载完成后将缓存在本地，后续无需重复下载</div>
+  <div class="progress-wrap">
+    <div class="progress-track">
+      <div class="progress-fill" id="modelProgressFill"></div>
+    </div>
+    <div class="progress-text" id="modelProgressText">准备中...</div>
+    <div class="speed-text" id="modelSpeedText"></div>
+  </div>
+</div>
+
+<!-- 聊天区域 -->
+<div class="flex-1 overflow-y-auto p-3 md:p-4 space-y-4" id="chatBox">
+  <div class="bg-sidebg rounded-lg p-3 md:p-4 max-w-3xl message-animation">
+    <p class="font-medium text-primary">系统提示</p>
+    <p class="text-sm text-gray-300 mt-1">
+      ✅ 已接入本地 AI 智能体（TinyLlama-1.1B）<br>
+      ✅ 支持自然语言对话、知识问答、数学运算<br>
+      ✅ 模型在浏览器端运行，数据不上传
+    </p>
+  </div>
+</div>
+
+<!-- 输入区 -->
+<div class="p-2 md:p-4 border-t border-gray-700 bg-sidebg shrink-0">
+  <div class="flex gap-2 items-center">
+    <textarea id="userInput" rows="1" placeholder="输入问题..."
+              class="flex-1 bg-gray-800 rounded px-3 py-2 outline-none focus:ring-1 ring-primary resize-none text-sm"
+              onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}"></textarea>
+    <button onclick="sendMessage()" class="bg-primary hover:bg-blue-600 px-3 md:px-4 rounded transition">
+      <i class="fa fa-paper-plane"></i>
+    </button>
+  </div>
+</div>
+
+<script>
+// ===================== AI 引擎核心 =====================
+let pipelineFunc = null;
+let generator = null;
+let modelLoaded = false;
+let isGenerating = false;
+
+// 对话历史（最近6轮）
+let conversationHistory = [];
+const MAX_HISTORY = 6;
+
+// Transformers.js 动态加载
+async function loadTransformers() {
+  const loadingTitle = document.getElementById('loadingTitle');
+  const loadingSubtitle = document.getElementById('loadingSubtitle');
+  const progressFill = document.getElementById('modelProgressFill');
+  const progressText = document.getElementById('modelProgressText');
+  const speedText = document.getElementById('modelSpeedText');
+
+  try {
+    loadingTitle.innerText = '📦 加载 AI 引擎库...';
+    
+    // 动态导入 Transformers.js
+    const module = await import('https://fastly.jsdelivr.net/npm/@xenova/transformers@2.17.0/dist/transformers.min.js');
+    const { pipeline, env } = module;
+
+    // 兼容性配置（适配小米浏览器）
+    env.allowLocalModels = false;
+    env.useBrowserCache = true;
+    env.backends.onnx.wasm.numThreads = 2;
+    env.backends.onnx.wasm.simd = false; // 禁用SIMD提高兼容性
+
+    loadingTitle.innerText = '⬇️ 下载模型中...';
+    loadingSubtitle.innerText = '首次下载约 650MB，请保持网络畅通';
+
+    let lastLoaded = 0;
+    let lastTime = Date.now();
+
+    // 创建 pipeline（带进度回调）
+    generator = await pipeline('text-generation', 'Xenova/TinyLlama-1.1B-Chat-v1.0', {
+      dtype: 'q4',
+      progress_callback: (info) => {
+        if (info.status === 'downloading' || info.status === 'loading') {
+          const loadedMB = (info.loaded / 1024 / 1024).toFixed(1);
+          const totalMB = (info.total / 1024 / 1024).toFixed(1);
+          const percent = ((info.loaded / info.total) * 100).toFixed(1);
+          
+          progressFill.style.width = percent + '%';
+          progressText.innerText = `${loadedMB} MB / ${totalMB} MB (${percent}%)`;
+
+          // 计算速度
+          const now = Date.now();
+          const elapsed = (now - lastTime) / 1000;
+          if (elapsed > 1) {
+            const speed = ((info.loaded - lastLoaded) / elapsed / 1024 / 1024).toFixed(1);
+            speedText.innerText = `下载速度: ${speed} MB/s`;
+            lastLoaded = info.loaded;
+            lastTime = now;
+          }
+        } else if (info.status === 'ready') {
+          progressFill.style.width = '100%';
+          progressText.innerText = '✅ 模型加载完成！';
+          speedText.innerText = '';
+        }
+      }
+    });
+
+    loadingTitle.innerText = '✅ AI 引擎就绪！';
+    loadingSubtitle.innerText = '正在进入聊天界面...';
+    
+    setTimeout(() => {
+      document.getElementById('modelLoadingMask').classList.add('hidden');
+      modelLoaded = true;
+      showAIReadyBadge();
+    }, 800);
+
+    return true;
+  } catch (err) {
+    console.error('❌ AI 引擎加载失败:', err);
+    loadingTitle.innerText = '❌ AI 引擎加载失败';
+    loadingSubtitle.innerHTML = `错误信息: ${err.message}<br><br>可能原因：<br>• 网络不稳定<br>• 浏览器版本过低<br>• 设备内存不足<br><br>请刷新页面重试`;
+    
+    // 显示重试按钮
+    const retryBtn = document.createElement('button');
+    retryBtn.innerText = '🔄 重新加载';
+    retryBtn.style.cssText = 'margin-top:16px;padding:8px 24px;background:#3b82f6;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:14px';
+    retryBtn.onclick = () => location.reload();
+    document.getElementById('modelLoadingMask').appendChild(retryBtn);
+    
+    return false;
+  }
+}
+
+// 显示AI就绪徽章
+function showAIReadyBadge() {
+  const header = document.querySelector('header h1');
+  if (header && !document.getElementById('aiReadyBadge')) {
+    const badge = document.createElement('span');
+    badge.id = 'aiReadyBadge';
+    badge.className = 'ai-ready-badge';
+    badge.innerHTML = '<i class="fa fa-check-circle"></i> AI就绪';
+    header.appendChild(badge);
+  }
+}
+
+// ===================== 聊天逻辑 =====================
+const chatBox = document.getElementById('chatBox');
+const userInput = document.getElementById('userInput');
+
+function appendMsg(type, content, isStreaming = false) {
+  const div = document.createElement('div');
+  div.className = `message-animation flex ${type === 'user' ? 'justify-end' : 'justify-start'}`;
+  
+  const bubble = document.createElement('div');
+  bubble.className = `${type === 'user' ? 'bg-primary' : 'bg-sidebg'} rounded-lg p-3 max-w-[85%] text-sm whitespace-pre-wrap`;
+  
+  if (isStreaming) {
+    bubble.innerHTML = content + '<span class="streaming-cursor"></span>';
+  } else {
+    bubble.textContent = content;
+  }
+  
+  div.appendChild(bubble);
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+  
+  return bubble;
+}
+
+// 显示"思考中"动画
+function showThinking() {
+  const div = document.createElement('div');
+  div.id = 'thinkingIndicator';
+  div.className = 'flex justify-start message-animation';
+  div.innerHTML = `
+    <div class="bg-sidebg rounded-lg p-3 max-w-[85%] text-sm">
+      <span class="thinking-dots"><span></span><span></span><span></span></span>
+      <span class="text-gray-400 ml-2">AI 思考中...</span>
+    </div>
+  `;
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+function hideThinking() {
+  const indicator = document.getElementById('thinkingIndicator');
+  if (indicator) indicator.remove();
+}
+
+// 数学运算检测
+function parseMathExpression(str) {
+  str = str.replace(/加/g,'+').replace(/减/g,'-').replace(/乘/g,'*').replace(/乘以/g,'*').replace(/除/g,'/').replace(/除以/g,'/');
+  const reg = /[0-9+\-*/().]/g;
+  const calc = str.match(reg)?.join('') || '';
+  if (!calc) return null;
+  try {
+    // 安全检查：只允许数学运算
+    if (/[^0-9+\-*/().\s]/.test(calc)) return null;
+    return { formula: calc, res: Function('"use strict"; return (' + calc + ')')() };
+  } catch(e) { return null; }
+}
+
+// 构建对话 prompt（TinyLlama Chat 格式）
+function buildPrompt(userMessage) {
+  let prompt = '';
+  
+  // 系统提示
+  prompt += '<|system|>\n你是一个有用的AI助手，擅长回答问题、解题和聊天。</s>\n';
+  
+  // 历史对话
+  for (const turn of conversationHistory) {
+    prompt += `<|user|>\n${turn.user}</s>\n<|assistant|>\n${turn.ai}</s>\n`;
+  }
+  
+  // 当前问题
+  prompt += `<|user|>\n${userMessage}</s>\n<|assistant|>\n`;
+  
+  return prompt;
+}
+
+// 流式生成回复
+async function generateAIReply(userMessage) {
+  if (!generator) {
+    return '❌ AI 引擎未就绪，请等待模型加载完成';
+  }
+  
+  if (isGenerating) {
+    return '⏳ 正在生成回复中，请稍候...';
+  }
+  
+  isGenerating = true;
+  
+  try {
+    const prompt = buildPrompt(userMessage);
+    
+    // 创建流式输出气泡
+    const bubble = appendMsg('ai', '', true);
+    let fullResponse = '';
+    
+    // 调用模型（流式）
+    const output = await generator(prompt, {
+      max_new_tokens: 200,
+      temperature: 0.7,
+      do_sample: true,
+      top_p: 0.9,
+      stream: true // 启用流式输出
+    });
+    
+    // 处理流式输出
+    for await (const chunk of output) {
+      // 提取新生成的文本
+      const newText = chunk.generated_text || chunk.token?.text || '';
+      
+      if (newText) {
+        fullResponse += newText;
+        
+        // 更新气泡内容（去掉 prompt 部分，只显示生成的）
+        let displayText = fullResponse;
+        // 移除特殊token
+        displayText = displayText.replace(/<\|.*?\|>/g, '').trim();
+        
+        bubble.innerHTML = escapeHtml(displayText) + '<span class="streaming-cursor"></span>';
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+    }
+    
+    // 最终处理
+    let finalText = fullResponse.replace(/<\|.*?\|>/g, '').trim();
+    if (!finalText) finalText = '抱歉，我暂时无法回答这个问题。';
+    
+    // 移除光标，显示最终文本
+    bubble.innerHTML = escapeHtml(finalText);
+    
+    // 保存到历史
+    conversationHistory.push({ user: userMessage, ai: finalText });
+    if (conversationHistory.length > MAX_HISTORY) {
+      conversationHistory.shift();
+    }
+    
+    return finalText;
+  } catch (err) {
+    console.error('生成失败:', err);
+    return `❌ 生成回复时出错: ${err.message}`;
+  } finally {
+    isGenerating = false;
+  }
+}
+
+// HTML转义
+function escapeHtml(text) {
+  const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+  return text.replace(/[&<>"']/g, m => map[m]);
+}
+
+// 发送消息
+async function sendMessage() {
+  const text = userInput.value.trim();
+  if (!text) return;
+  
+  // 清空输入框
+  userInput.value = '';
+  
+  // 显示用户消息
+  appendMsg('user', text);
+  
+  // 数学运算优先
+  const math = parseMathExpression(text);
+  if (math) {
+    setTimeout(() => {
+      appendMsg('ai', `计算结果：${math.formula} = ${math.res}`);
+    }, 200);
+    return;
+  }
+  
+  // 检查模型是否加载
+  if (!modelLoaded) {
+    appendMsg('ai', '⏳ AI 引擎还在加载中，请稍候再试...');
+    return;
+  }
+  
+  // 显示思考动画
+  showThinking();
+  
+  // 生成AI回复
+  try {
+    await generateAIReply(text);
+  } finally {
+    hideThinking();
+  }
+}
+
+// ===================== 页面初始化 =====================
+window.onload = async function() {
+  // 自动开始加载 AI 引擎
+  await loadTransformers();
+};
+
+// 页面卸载时清理
+window.addEventListener('beforeunload', () => {
+  if (generator) {
+    // Transformers.js 会自动清理
+  }
+});
+</script>
+</body>
+</html>

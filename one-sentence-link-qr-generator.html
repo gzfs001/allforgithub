@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0e0c">
+<title>一句话 · 写一行字，生成链接和二维码</title>
+<style>
+/* ============================================================
+   一句话 · 写一行字 → 链接 / 二维码（纯前端单文件）
+   ============================================================ */
+:root{
+  --bg:#0b0e0c; --paper:#f4eee1; --ink:#1d221f; --paper-dim:#77746a;
+  --text:#efe9dc; --muted:#9a9587; --accent:#d94a2d; --accent2:#ff7a4d;
+  --ok:#43d19a; --warn:#ffb020; --bad:#ff6b7f;
+  --hue:16;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text); min-height:100vh; position:relative; overflow-x:hidden;
+  font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
+}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+  radial-gradient(820px 520px at 6% -6%, rgba(217,74,45,.16), transparent 62%),
+  radial-gradient(760px 520px at 98% 4%, rgba(212,164,90,.09), transparent 60%),
+  radial-gradient(760px 520px at 50% 112%, rgba(120,160,110,.08), transparent 62%);}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+input,textarea{font:inherit;color:inherit}
+::selection{background:rgba(217,74,45,.4)}
+.ic{width:18px;height:18px;flex:none;display:inline-block;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.serif{font-family:"Noto Serif SC","Songti SC","STSong","SimSun",Georgia,"Times New Roman",serif}
+
+/* ---------- 顶栏 ---------- */
+.top{position:sticky;top:0;z-index:20;background:rgba(11,14,12,.66);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.055)}
+.top-in{max-width:1040px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:700;letter-spacing:.12em;font-size:17px;cursor:pointer;user-select:none}
+.seal{width:34px;height:34px;border-radius:9px;background:linear-gradient(145deg,#e55533,#c93c20);color:#fff6ee;display:grid;place-items:center;font:700 18px/1 "Noto Serif SC","Songti SC","STSong","SimSun",serif;box-shadow:0 6px 18px -6px rgba(217,74,45,.7), inset 0 0 0 1.5px rgba(255,255,255,.28);transform:rotate(-4deg);flex:none}
+.top-tag{font-size:12px;letter-spacing:.18em;color:#8d887b}
+
+/* ---------- 主体 ---------- */
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px 56px}
+.hero{padding:46px 0 30px;max-width:780px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.22em;color:#cdb690;border:1px solid rgba(205,182,144,.32);padding:6px 14px;border-radius:999px}
+.hero h1{font-family:"Noto Serif SC","Songti SC","STSong","SimSun",Georgia,serif;font-size:clamp(30px,5.2vw,54px);line-height:1.28;margin:20px 0 14px;font-weight:700;letter-spacing:.02em}
+.hero h1 em{font-style:normal;color:var(--accent2)}
+.hero p{color:var(--muted);font-size:15.5px;line-height:1.9;margin:0;max-width:620px}
+
+/* ---------- 信纸输入区 ---------- */
+.paper{position:relative;border-radius:22px;padding:26px 28px 16px 30px;color:var(--ink);
+  background:linear-gradient(180deg,#f9f4e9,#efe6d4);
+  box-shadow:0 34px 80px -26px rgba(0,0,0,.8), 0 2px 0 rgba(255,255,255,.55) inset, 0 -1px 0 rgba(0,0,0,.07) inset, 0 0 0 1px rgba(255,255,255,.09);}
+.paper::before{content:"";position:absolute;left:15px;top:20px;bottom:20px;width:2px;border-radius:2px;background:linear-gradient(180deg,transparent,rgba(217,74,45,.5) 12%,rgba(217,74,45,.5) 88%,transparent)}
+#txt{display:block;width:100%;min-height:116px;max-height:300px;resize:none;border:0;outline:none;background:transparent;color:var(--ink);padding:0 0 0 24px;caret-color:var(--accent);
+  font-family:"Noto Serif SC","Songti SC","STSong","SimSun",Georgia,serif;font-size:clamp(21px,2.6vw,27px);line-height:1.75;letter-spacing:.03em;font-weight:600}
+#txt::placeholder{color:#aba698;font-weight:400}
+.paper-bar{display:flex;align-items:center;gap:14px;margin-top:12px;padding-left:24px}
+.count{font:12.5px ui-monospace,Menlo,Consolas,monospace;color:var(--paper-dim);white-space:nowrap;margin-right:auto}
+.count b{color:var(--ink);font-weight:700}
+.count.full b{color:var(--accent)}
+.tip{font-size:12px;color:#9d988c;white-space:nowrap}
+#gen{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 22px;border-radius:13px;color:#fff8f0;font-size:15px;font-weight:700;letter-spacing:.05em;white-space:nowrap;
+  background:linear-gradient(135deg,#e04c2d,#c5361a);box-shadow:0 12px 26px -10px rgba(217,74,45,.75), inset 0 1px 0 rgba(255,255,255,.28);transition:transform .15s, filter .2s}
+#gen:hover{filter:brightness(1.08)}
+#gen:active{transform:scale(.97)}
+#gen .ic{width:18px;height:18px;vertical-align:0}
+
+/* ---------- 结果卡片 ---------- */
+.result{margin-top:26px;border-radius:22px;padding:24px;display:grid;grid-template-columns:248px 1fr;gap:28px;align-items:start;
+  background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.025));border:1px solid rgba(255,255,255,.1);
+  opacity:0;transform:translateY(12px);transition:opacity .4s, transform .4s cubic-bezier(.2,.8,.3,1)}
+.result.show{opacity:1;transform:none}
+.qr-col{display:flex;flex-direction:column;align-items:center}
+.qr-card{width:100%;aspect-ratio:1;background:#fff;border-radius:18px;padding:12px;display:grid;place-items:center;box-shadow:0 18px 44px -14px rgba(0,0,0,.7)}
+#qr{width:100%;height:100%;display:block;border-radius:6px}
+.qr-big{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;color:#555;padding:10px}
+.qr-big .ic{width:44px;height:44px;color:#c98a1a;stroke-width:1.6;vertical-align:0}
+.qr-big b{font-size:14px;color:#1a1a1a}
+.qr-big span{font-size:12px;line-height:1.6;color:#6b6b6b}
+.qr-cap{margin-top:10px;font-size:12.5px;color:var(--muted);text-align:center;line-height:1.5}
+.qr-cap.bad{color:var(--warn)}
+.res-col{min-width:0;display:flex;flex-direction:column}
+.res-h{display:flex;align-items:center;gap:9px;font-size:15.5px;font-weight:700;margin-bottom:14px;letter-spacing:.03em}
+.ok-dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 12px var(--ok);flex:none}
+.link-row{display:flex;gap:8px}
+#link{flex:1;min-width:0;height:46px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.13);background:rgba(0,0,0,.32);color:#e9e4d6;font:12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;outline:none;text-overflow:ellipsis}
+#link:focus{border-color:rgba(217,74,45,.65)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:46px;padding:0 18px;border-radius:12px;font-size:14px;font-weight:650;white-space:nowrap;border:1px solid transparent;transition:all .18s;cursor:pointer;user-select:none;text-decoration:none}
+.btn .ic{width:16px;height:16px;vertical-align:0}
+.btn.primary{background:linear-gradient(135deg,#e04c2d,#c5361a);color:#fff;box-shadow:0 8px 20px -8px rgba(217,74,45,.7)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.13);color:var(--text)}
+.btn.ghost:hover{background:rgba(255,255,255,.12)}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.res-btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.res-meta{margin-top:14px;font-size:12.5px;color:var(--muted);line-height:1.85}
+.res-meta b{color:#dcd6c6;font-weight:600}
+.host-box{margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(255,176,32,.07);border:1px solid rgba(255,176,32,.26);font-size:12.5px;line-height:1.7;color:#e8cd92}
+.host-box p{margin:0 0 8px}
+.host-row{display:flex;gap:8px}
+.host-row input{flex:1;min-width:0;height:36px;padding:0 10px;border-radius:9px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.32);color:#fff;font-size:12.5px;outline:none}
+.host-row input:focus{border-color:rgba(255,176,32,.6)}
+.host-row .btn{height:36px;padding:0 12px;font-size:12.5px;border-radius:9px}
+.host-line{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.host-line code{font-family:ui-monospace,Menlo,monospace;color:#d5cfbf;background:rgba(255,255,255,.06);padding:3px 9px;border-radius:6px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.host-line button{font-size:12.5px;color:#f0a58f;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+
+/* ---------- 最近写过 ---------- */
+.hist{margin-top:30px}
+.hist-title{font-size:12px;letter-spacing:.2em;color:var(--muted);margin-bottom:10px}
+.hist-list{display:flex;flex-wrap:wrap;gap:8px}
+.chip{max-width:100%;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);font-size:13px;color:#d8d2c4;cursor:pointer;transition:all .18s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip:hover{border-color:rgba(224,90,60,.55);color:#fff}
+
+.foot{margin-top:46px;text-align:center;font-size:12px;color:#6c6b63;line-height:1.9}
+
+/* ---------- Toast ---------- */
+.toasts{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:300;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.toast{display:flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;background:rgba(24,24,20,.95);border:1px solid rgba(255,255,255,.15);box-shadow:0 14px 40px -10px rgba(0,0,0,.8);font-size:13.5px;font-weight:550;animation:tin .26s cubic-bezier(.2,.9,.3,1.2);backdrop-filter:blur(10px);max-width:90vw}
+.toast .ic{width:16px;height:16px;color:var(--ok);vertical-align:0}
+.toast.warn .ic{color:var(--warn)}
+.toast.out{animation:tout .24s forwards}
+@keyframes tin{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes tout{to{opacity:0;transform:translateY(8px) scale(.96)}}
+
+/* ---------- 查看页 ---------- */
+body.viewing .top,body.viewing .wrap{display:none}
+#view{position:fixed;inset:0;z-index:60;display:flex;overflow:auto;background:#0a0d0b;-webkit-overflow-scrolling:touch}
+.v-glow{position:fixed;inset:0;pointer-events:none;background:
+  radial-gradient(62vw 62vw at 12% 8%, hsla(var(--hue),88%,56%,.22), transparent 62%),
+  radial-gradient(58vw 58vw at 90% 94%, hsla(calc(var(--hue) + 45),72%,52%,.15), transparent 64%),
+  radial-gradient(70vw 52vw at 50% 50%, rgba(255,240,215,.05), transparent 70%);}
+.v-stage{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:54px 22px 28px;min-height:100%;width:100%}
+.v-card{position:relative;max-width:920px;width:100%;text-align:center;padding:6px 6px 0}
+.v-quote{font-family:Georgia,"Times New Roman",serif;font-size:clamp(60px,9vw,108px);line-height:.62;color:var(--accent2);opacity:.9;height:.52em;user-select:none}
+.v-text{font-family:"Noto Serif SC","Songti SC","STSong","SimSun",Georgia,serif;font-weight:700;font-size:min(var(--fs,46px),11vw);line-height:1.58;letter-spacing:.04em;color:#f7f1e3;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;margin:14px 0 26px;max-height:66vh;overflow:auto;text-wrap:balance;text-shadow:0 2px 34px rgba(0,0,0,.55)}
+.v-foot{display:flex;align-items:center;justify-content:center;gap:12px;color:#8f8a7d;font-size:13px;letter-spacing:.22em}
+.v-foot i{display:block;width:44px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.38))}
+.v-foot i:last-child{transform:scaleX(-1)}
+.v-actions{margin-top:42px;display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.vbtn{height:42px;padding:0 20px;border-radius:999px;font-size:13.5px;font-weight:600;letter-spacing:.05em;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);color:#f0ebde;cursor:pointer;transition:all .18s;display:inline-flex;align-items:center;gap:7px}
+.vbtn:hover{background:rgba(255,255,255,.14)}
+.vbtn .ic{width:15px;height:15px;vertical-align:0}
+.vbtn.accent{background:linear-gradient(135deg,#e04c2d,#c5361a);border-color:transparent;color:#fff8f0;box-shadow:0 10px 26px -10px rgba(217,74,45,.75)}
+.vbtn.accent:hover{filter:brightness(1.08)}
+.v-fail{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:#0a0d0b}
+.v-fail .box{max-width:420px}
+.v-fail .ic{width:44px;height:44px;color:var(--warn);stroke-width:1.6;vertical-align:0}
+.v-fail h2{margin:12px 0 8px;font-size:20px}
+.v-fail p{margin:0 0 22px;color:var(--muted);font-size:13.5px;line-height:1.8}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:760px){
+  .top-in{padding:12px 16px}
+  .top-tag{display:none}
+  .wrap{padding:0 16px 44px}
+  .hero{padding:28px 0 22px}
+  .hero p{font-size:14.5px}
+  .paper{padding:20px 16px 14px 20px;border-radius:18px}
+  .paper::before{left:10px;top:16px;bottom:16px}
+  #txt{padding-left:16px;min-height:108px;font-size:22px}
+  .paper-bar{padding-left:16px;gap:10px}
+  .tip{display:none}
+  #gen{height:44px;padding:0 16px;font-size:14px}
+  .result{grid-template-columns:1fr;gap:20px;padding:18px}
+  .qr-col{width:100%;max-width:250px;margin:0 auto}
+  .btn{height:42px;padding:0 14px;font-size:13.5px}
+  #link{height:42px}
+  .v-stage{padding:44px 18px 24px}
+}
+</style>
+</head>
+<body>
+
+<!-- 图标 -->
+<svg style="display:none" aria-hidden="true" focusable="false">
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.4 10.8 7.2-4.2M8.4 13.2l7.2 4.2"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m0 0 5-5m-5 5-5-5"/><path d="M4 19h16"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19L12 3.5z"/><path d="M12 10v4.5M12 17.5v.01"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M20 20v.01M20 17h.01M17 20h.01"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="m14.5 6.5 3 3"/></symbol>
+</svg>
+
+<!-- 顶栏 -->
+<header class="top">
+  <div class="top-in">
+    <div class="brand" id="brand" title="一句话"><span class="seal">句</span><span>一句话</span></div>
+    <span class="top-tag">写一行字 · 生成链接和二维码</span>
+  </div>
+</header>
+
+<!-- 创建页 -->
+<main class="wrap">
+  <section class="hero">
+    <span class="eyebrow">纯前端 · 不用登录 · 不用服务器</span>
+    <h1>写下一行字，<br><em>递给对方一条链接。</em></h1>
+    <p>这行字会被压缩进链接里 —— 对方扫码或点开，就能原样看到它。不用注册、不用上传，文字不会保存在任何服务器上。</p>
+  </section>
+
+  <section>
+    <div class="paper">
+      <textarea id="txt" maxlength="300" placeholder="在这里写下想说的话……" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <div class="paper-bar">
+        <span class="count" id="cntWrap"><b id="cnt">0</b> / 300</span>
+        <span class="tip">Ctrl / ⌘ + Enter 直接生成</span>
+        <button id="gen"><span>生成链接 &amp; 二维码</span><svg class="ic"><use href="#i-arrow"/></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 结果 -->
+  <section id="result" class="result" hidden>
+    <div class="qr-col">
+      <div class="qr-card">
+        <canvas id="qr" width="880" height="880"></canvas>
+        <div class="qr-big" id="qrBig" hidden>
+          <svg class="ic"><use href="#i-warn"/></svg>
+          <b>字太多，二维码装不下</b>
+          <span>这行字压缩后超过了二维码约 2.9 KB 的容量<br>链接仍然可用，直接复制发给对方即可。</span>
+        </div>
+      </div>
+      <div class="qr-cap" id="qrCap">微信 / 相机扫码 · 直接看到这行字</div>
+    </div>
+    <div class="res-col">
+      <div class="res-h"><span class="ok-dot"></span><span>链接已生成 —— 对方点开就能看到这行字</span></div>
+      <div class="link-row">
+        <input id="link" readonly spellcheck="false" placeholder="生成中…">
+        <button class="btn primary" id="copy" title="复制链接"><svg class="ic"><use href="#i-copy"/></svg><span>复制</span></button>
+      </div>
+      <div class="res-btns">
+        <button class="btn primary" id="share"><svg class="ic"><use href="#i-share"/></svg><span>一键转发</span></button>
+        <button class="btn ghost" id="open"><svg class="ic"><use href="#i-external"/></svg><span>新窗口打开</span></button>
+        <button class="btn ghost" id="dl"><svg class="ic"><use href="#i-download"/></svg><span>下载二维码</span></button>
+      </div>
+      <div class="res-meta" id="meta"></div>
+      <div class="host-line" id="hostLine" hidden>
+        <span>托管地址</span><code id="hostCode"></code>
+        <button id="hostEdit">修改</button><button id="hostClear">恢复默认</button>
+      </div>
+      <div class="host-box" id="hostBox" hidden>
+        <p id="hostText">当前是本地文件打开：链接只能在这台电脑上用。把这个 HTML 文件上传到任意静态托管（GitHub Pages、Cloudflare Pages、自己的服务器……）后即可发给任何人；也可以直接填入它的公网地址：</p>
+        <div class="host-row">
+          <input id="baseIn" placeholder="https://你的域名/一句话分享.html" autocomplete="off" spellcheck="false">
+          <button class="btn primary" id="baseSave">使用该地址</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 最近写过 -->
+  <section class="hist" id="histWrap" hidden>
+    <div class="hist-title">最近写过</div>
+    <div class="hist-list" id="histList"></div>
+  </section>
+
+  <div class="foot">一句话 · 纯前端单文件工具 · 文字被压缩进链接 # 后面，不会上传到任何地方</div>
+</main>
+
+<!-- 查看页 -->
+<div id="view" hidden>
+  <div class="v-glow"></div>
+  <div class="v-stage" id="vStage">
+    <div class="v-card" id="vCard">
+      <div class="v-quote">“</div>
+      <div class="v-text" id="vText"></div>
+      <div class="v-foot"><i></i><span>来自「一句话」</span><i></i></div>
+    </div>
+    <div class="v-actions" id="vActions">
+      <button class="vbtn" id="vCopy"><svg class="ic"><use href="#i-copy"/></svg><span>复制这段话</span></button>
+      <button class="vbtn accent" id="vNew"><svg class="ic"><use href="#i-pen"/></svg><span>我也写一句</span></button>
+    </div>
+  </div>
+  <div class="v-fail" id="vFail" hidden>
+    <div class="box">
+      <svg class="ic"><use href="#i-warn"/></svg>
+      <h2>这个链接看不完整</h2>
+      <p id="vFailMsg">链接可能在转发时被截断了。请让对方重新发一次完整的链接，或直接发二维码图片。</p>
+      <button class="btn primary" onclick="location.href=location.href.split('#')[0]">我也写一句</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+/**
+ * Minified by jsDelivr using Terser v5.37.0.
+ * Original file: /npm/qrcode-generator@1.4.4/qrcode.js
+ *
+ * Do NOT use SRI with dynamically generated files! More information: https://www.jsdelivr.com/using-sri-with-dynamic-files
+ */
+var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,(function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1}))},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(n*r,o*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(){var t=n("友");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}((function(){return qrcode}));
+</script>
+<script>
+/* ============================================================
+   一句话 · 写一行字 → 链接 / 二维码（纯前端单文件）
+   原理：文字 → deflate 压缩 → base64url → 放进链接 #t= 后面；
+   二维码用内联的 qrcode-generator（MIT）在本机绘制。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var $ = function (s) { return document.querySelector(s); };
+  var TE = new TextEncoder(), TD = new TextDecoder();
+  var MAX = 300, BASE_KEY = 'oneline_base', HIST_KEY = 'oneline_hist';
+  var state = { url: '', qrOK: false, text: '', local: false, editingHost: false };
+  var qrVer = 0;
+
+  /* ---------- 小工具 ---------- */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function hue(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % 360; }
+
+  /* ---------- base64url + deflate ---------- */
+  function b64u(u8) {
+    var s = '', CH = 0x8000, i;
+    for (i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function unb64u(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var bin = atob(s), u8 = new Uint8Array(bin.length), i;
+    for (i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return u8;
+  }
+  function pipeBytes(bytes, stream) {
+    var rs = new Blob([bytes]).stream().pipeThrough(stream);
+    return new Response(rs).arrayBuffer().then(function (ab) { return new Uint8Array(ab); });
+  }
+  function encodeText(text) {
+    var raw = TE.encode(text);
+    if (typeof CompressionStream === 'function') {
+      try {
+        return pipeBytes(raw, new CompressionStream('deflate-raw')).then(function (z) {
+          return 'z' + b64u(z);
+        }).catch(function () { return 'u' + b64u(raw); });
+      } catch (e) { /* 降级 */ }
+    }
+    return Promise.resolve('u' + b64u(raw));
+  }
+  function decodeText(p) {
+    try {
+      var mode = p.charAt(0), data = unb64u(p.slice(1));
+      if (mode === 'u') return Promise.resolve(TD.decode(data));
+      if (mode !== 'z') return Promise.reject(new Error('链接格式不正确'));
+      if (typeof DecompressionStream !== 'function') return Promise.reject(new Error('此浏览器不支持解压'));
+      return pipeBytes(data, new DecompressionStream('deflate-raw')).then(function (b) { return TD.decode(b); }, function () { throw new Error('内容已损坏'); });
+    } catch (e) {
+      return Promise.reject(new Error('链接格式不正确'));
+    }
+  }
+
+  /* ---------- Toast / 复制 ---------- */
+  function toast(msg, type) {
+    type = type || 'ok';
+    var box = $('#toasts'), el = document.createElement('div');
+    el.className = 'toast ' + type;
+    el.innerHTML = '<svg class="ic"><use href="#' + (type === 'ok' ? 'i-check' : 'i-warn') + '"/></svg><span>' + esc(msg) + '</span>';
+    box.appendChild(el);
+    setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 250); }, 2600);
+  }
+  function legacyCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta); ta.select();
+      try { ta.setSelectionRange(0, text.length); } catch (e) {}
+      var ok = document.execCommand('copy'); ta.remove();
+      return ok;
+    } catch (e) { return false; }
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+
+  /* ---------- 二维码绘制 ---------- */
+  try {
+    if (window.qrcode && qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs['UTF-8']) {
+      qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+    }
+  } catch (e) {}
+
+  function drawQR(qr) {
+    var cv = $('#qr'), N = 880, ctx = cv.getContext('2d');
+    var n = qr.getModuleCount(), margin = 4, total = n + margin * 2;
+    var cell = Math.floor(N / total), size = cell * total, off = Math.floor((N - size) / 2);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, N, N);
+    ctx.fillStyle = '#111512';
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        if (qr.isDark(r, c)) ctx.fillRect(off + (c + margin) * cell, off + (r + margin) * cell, cell, cell);
+      }
+    }
+  }
+
+  /* ---------- 地址 ---------- */
+  function getBase() {
+    var custom = lsGet(BASE_KEY).trim();
+    if (custom) return custom.replace(/#.*$/, '');
+    return location.href.split('#')[0];
+  }
+  function isLocalBase(b) { return !/^https?:\/\//i.test(b); }
+
+  /* ---------- 输入区 ---------- */
+  function autoGrow() {
+    var ta = $('#txt');
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(ta.scrollHeight, 300) + 'px';
+  }
+  function updateCount() {
+    var v = $('#txt').value;
+    $('#cnt').textContent = String(v.length);
+    $('#cntWrap').classList.toggle('full', v.length >= MAX);
+    autoGrow();
+  }
+
+  /* ---------- 生成 ---------- */
+  function generate() {
+    var text = $('#txt').value.replace(/^\s+|\s+$/g, '');
+    if (!text) { toast('先写下一行字吧', 'warn'); $('#txt').focus(); return; }
+    state.text = text;
+    buildAndShow(text);
+  }
+
+  function renderHostUI() {
+    var custom = lsGet(BASE_KEY).trim(), local = state.local;
+    var showBox = local || state.editingHost;
+    $('#hostBox').hidden = !showBox;
+    $('#hostLine').hidden = !(custom && !local && !state.editingHost);
+    if (custom && !local) $('#hostCode').textContent = custom;
+    if (showBox) {
+      $('#hostText').textContent = local
+        ? '当前是本地文件打开：链接只能在这台电脑上用。把这个 HTML 文件上传到任意静态托管（GitHub Pages、Cloudflare Pages、自己的服务器……）后即可发给任何人；也可以直接填入它的公网地址：'
+        : '填入「一句话分享.html」实际部署后的公网地址，生成的链接会以它为前缀：';
+      if (document.activeElement !== $('#baseIn')) $('#baseIn').value = custom || '';
+    }
+  }
+
+  function buildAndShow(text) {
+    return encodeText(text).then(function (payload) {
+      var base = getBase(), local = isLocalBase(base);
+      var url = base + '#t=' + payload;
+      state.url = url; state.local = local;
+      $('#link').value = url;
+
+      /* ---- 二维码 ---- */
+      var info = null;
+      try {
+        var qr = qrcode(0, 'L');
+        qr.addData(url, 'Byte');
+        qr.make();
+        info = { n: qr.getModuleCount() };
+        drawQR(qr);
+      } catch (e) { info = null; }
+      state.qrOK = !!info;
+      qrVer = info ? (info.n - 17) / 4 : 0;
+      if (info) {
+        $('#qr').hidden = false; $('#qrBig').hidden = true;
+        $('#qrCap').className = 'qr-cap';
+        $('#qrCap').textContent = qrVer >= 20 ? '微信 / 相机扫码（二维码较密，可下载 PNG 放大扫）' : '微信 / 相机扫码 · 直接看到这行字';
+        $('#dl').disabled = false;
+      } else {
+        $('#qr').hidden = true; $('#qrBig').hidden = false;
+        $('#qrCap').className = 'qr-cap bad';
+        $('#qrCap').textContent = '字太多啦 —— 二维码装不下，请直接发链接';
+        $('#dl').disabled = true;
+      }
+
+      /* ---- 统计 ---- */
+      var meta = '<b>' + text.length + '</b> 字 · 链接 <b>' + url.length.toLocaleString('en-US') + '</b> 字符 · 二维码 ' +
+        (info ? '<b>v' + qrVer + '</b> · 可扫' : '<b>装不下</b>');
+      if (url.length > 8000) meta += '<br>链接较长，部分聊天软件可能截断；发不出去时可以把二维码图片发给对方。';
+      $('#meta').innerHTML = meta;
+
+      renderHostUI();
+
+      var r = $('#result'), wasHidden = r.hidden;
+      r.hidden = false;
+      requestAnimationFrame(function () { r.classList.add('show'); });
+      if (wasHidden) setTimeout(function () { try { r.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} }, 90);
+
+      addHist(text);
+    }).catch(function (e) {
+      toast('生成失败：' + (e && e.message ? e.message : e), 'warn');
+    });
+  }
+
+  function saveBase() {
+    var v = $('#baseIn').value.trim();
+    state.editingHost = false;
+    if (!v) {
+      lsSet(BASE_KEY, '');
+      toast('已恢复为当前页面地址');
+      if (state.text) buildAndShow(state.text);
+      return;
+    }
+    if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+    if (!/^https?:\/\/[^\/\s]+/i.test(v)) { toast('请输入正确的网址，例如 https://你的名字.github.io/oneline/', 'warn'); return; }
+    if (!lsSet(BASE_KEY, v)) { toast('当前环境无法保存设置', 'warn'); return; }
+    toast('已保存托管地址');
+    if (state.text) buildAndShow(state.text);
+  }
+
+  /* ---------- 最近写过 ---------- */
+  function getHist() {
+    try {
+      var a = JSON.parse(lsGet(HIST_KEY) || '[]');
+      return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string' && x; }) : [];
+    } catch (e) { return []; }
+  }
+  function addHist(text) {
+    var a = getHist().filter(function (x) { return x !== text; });
+    a.unshift(text); a = a.slice(0, 8);
+    lsSet(HIST_KEY, JSON.stringify(a));
+    renderHist();
+  }
+  function renderHist() {
+    var a = getHist();
+    $('#histWrap').hidden = !a.length;
+    $('#histList').innerHTML = a.map(function (t, i) {
+      var short = t.replace(/\s+/g, ' ');
+      if (short.length > 18) short = short.slice(0, 18) + '…';
+      return '<button class="chip" data-i="' + i + '" title="' + esc(t) + '">' + esc(short) + '</button>';
+    }).join('');
+  }
+
+  /* ---------- 查看页 ---------- */
+  function enterView(payload) {
+    document.body.classList.add('viewing');
+    $('#view').hidden = false;
+    decodeText(payload).then(function (text) {
+      if (typeof text !== 'string' || !text) throw new Error('内容为空');
+      state.text = text;
+      $('#vCard').hidden = false; $('#vActions').hidden = false; $('#vFail').hidden = true;
+      $('#vText').textContent = text;
+      var flat = text.replace(/\s+/g, ' ').trim();
+      document.title = flat.slice(0, 24) + (flat.length > 24 ? '…' : '') + ' · 一句话';
+      var n = text.length, fs;
+      if (n <= 8) fs = 72; else if (n <= 16) fs = 60; else if (n <= 28) fs = 50;
+      else if (n <= 48) fs = 40; else if (n <= 90) fs = 32; else if (n <= 160) fs = 25; else fs = 20;
+      document.documentElement.style.setProperty('--fs', fs + 'px');
+      document.documentElement.style.setProperty('--hue', String(hue(text)));
+    }).catch(function (e) {
+      $('#vCard').hidden = true; $('#vActions').hidden = true; $('#vFail').hidden = false;
+      $('#vFailMsg').textContent = '链接可能在转发时被截断了（' + (e && e.message ? e.message : '无法解析') + '）。请让对方重新发一次完整的链接，或直接发二维码图片。';
+    });
+  }
+
+  /* ---------- 事件 ---------- */
+  function bindEvents() {
+    $('#txt').addEventListener('input', updateCount);
+    $('#txt').addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); generate(); }
+    });
+    $('#gen').addEventListener('click', generate);
+
+    $('#link').addEventListener('focus', function (e) { e.target.select(); });
+    $('#copy').addEventListener('click', function () {
+      if (!state.url) return;
+      copyText(state.url).then(function (ok) { toast(ok ? '链接已复制，去粘贴发给对方吧' : '复制失败，请点进输入框手动全选复制', ok ? 'ok' : 'warn'); });
+    });
+    $('#share').addEventListener('click', function () {
+      if (!state.url) return;
+      var url = state.url;
+      var snippet = state.text.replace(/\s+/g, ' ').slice(0, 30);
+      if (navigator.share) {
+        navigator.share({ title: '一句话', text: '「' + snippet + (state.text.length > 30 ? '…' : '') + '」 点开看原话：', url: url }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          copyText(url).then(function (ok) { toast(ok ? '系统分享不可用，链接已复制，去粘贴转发吧' : '请手动复制链接转发', ok ? 'ok' : 'warn'); });
+        });
+        return;
+      }
+      copyText(url).then(function (ok) {
+        toast(ok ? '此浏览器不支持系统分享，链接已复制，去粘贴转发吧' : '请手动复制链接转发', ok ? 'ok' : 'warn');
+      });
+    });
+    $('#open').addEventListener('click', function () {
+      if (!state.url) return;
+      var w = window.open(state.url, '_blank');
+      if (!w) toast('新窗口被浏览器拦截了，请允许弹出窗口', 'warn');
+    });
+    $('#dl').addEventListener('click', function () {
+      if (!state.qrOK) return;
+      var a = document.createElement('a');
+      a.href = $('#qr').toDataURL('image/png');
+      a.download = '一句话_二维码.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('二维码图片已保存');
+    });
+
+    $('#baseSave').addEventListener('click', saveBase);
+    $('#baseIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveBase(); } });
+    $('#hostEdit').addEventListener('click', function () {
+      state.editingHost = true; renderHostUI();
+      setTimeout(function () { $('#baseIn').focus(); }, 50);
+    });
+    $('#hostClear').addEventListener('click', function () {
+      lsSet(BASE_KEY, ''); state.editingHost = false;
+      toast('已恢复为当前页面地址');
+      if (state.text) buildAndShow(state.text);
+    });
+
+    $('#histList').addEventListener('click', function (e) {
+      var el = e.target.closest ? e.target.closest('.chip') : null;
+      if (!el) return;
+      var i = parseInt(el.getAttribute('data-i'), 10);
+      var a = getHist();
+      if (a[i]) { $('#txt').value = a[i]; updateCount(); generate(); }
+    });
+
+    $('#brand').addEventListener('click', function () {
+      if (document.body.classList.contains('viewing')) location.href = location.href.split('#')[0];
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    /* 查看页按钮 */
+    $('#vCopy').addEventListener('click', function () {
+      copyText(state.text).then(function (ok) { toast(ok ? '已复制这段话' : '复制失败，请长按文字手动复制', ok ? 'ok' : 'warn'); });
+    });
+    $('#vNew').addEventListener('click', function () { location.href = location.href.split('#')[0]; });
+
+    window.addEventListener('hashchange', function () {
+      var h = location.hash || '';
+      if (h.indexOf('#t=') === 0 || document.body.classList.contains('viewing')) location.reload();
+    });
+  }
+
+  function init() {
+    bindEvents();
+    updateCount();
+    renderHist();
+    var h = location.hash || '';
+    if (h.indexOf('#t=') === 0) {
+      var payload;
+      try { payload = decodeURIComponent(h.slice(3)); } catch (e) { payload = h.slice(3); }
+      enterView(payload);
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>

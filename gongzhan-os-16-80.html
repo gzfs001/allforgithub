@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Gongzhan OS 16</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-user-select: none; user-select: none; }
+html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+
+/* ========== WALLPAPER ========== */
+.wallpaper { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; transition: background 0.5s; }
+.wallpaper-default { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); }
+.wallpaper-dark { background: #1c1c1e; }
+.wallpaper-blue { background: linear-gradient(135deg, #0d47a1, #1565c0, #1976d2); }
+.wallpaper-green { background: linear-gradient(135deg, #1b5e20, #2e7d32, #388e3c); }
+.wallpaper-purple { background: linear-gradient(135deg, #4a148c, #6a1b9a, #7b1fa2); }
+.wallpaper-red { background: linear-gradient(135deg, #b71c1c, #c62828, #d32f2f); }
+.wallpaper-orange { background: linear-gradient(135deg, #e65100, #ef6c00, #f57c00); }
+.wallpaper-teal { background: linear-gradient(135deg, #004d40, #00695c, #00897b); }
+.wallpaper-pink { background: linear-gradient(135deg, #880e4f, #ad1457, #c2185b); }
+
+/* ========== LOCK SCREEN ========== */
+#lockScreen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: transform 0.6s ease; }
+#lockScreen.locked { transform: translateY(0); }
+#lockScreen.unlocking { transform: translateY(-100%); }
+.lock-time { font-size: 72px; font-weight: 300; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+.lock-date { font-size: 18px; color: rgba(255,255,255,0.8); margin-top: 8px; }
+.lock-hint { font-size: 14px; color: rgba(255,255,255,0.5); margin-top: 40px; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100% { opacity: 0.5; } 50% { opacity: 1; } }
+.lock-pin-panel { position: absolute; bottom: 0; left: 0; width: 100%; background: rgba(30,30,30,0.95); backdrop-filter: blur(20px); padding: 30px 20px; transform: translateY(100%); transition: transform 0.4s ease; border-radius: 20px 20px 0 0; }
+.lock-pin-panel.active { transform: translateY(0); }
+.pin-display { text-align: center; color: #fff; font-size: 28px; letter-spacing: 12px; margin-bottom: 20px; height: 36px; }
+.pin-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 300px; margin: 0 auto; }
+.pin-key { aspect-ratio: 1.4; border: none; border-radius: 50%; background: rgba(255,255,255,0.1); color: #fff; font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.15s; }
+.pin-key:active { background: rgba(255,255,255,0.3); }
+.pin-key.fn { color: rgba(255,255,255,0.5); font-size: 14px; }
+.pin-error { color: #ff3b30; text-align: center; font-size: 14px; margin-top: 10px; min-height: 20px; }
+
+/* ========== STATUS BAR (top) ========== */
+#statusBar { position: fixed; top: 0; left: 0; width: 100%; height: 28px; z-index: 1000; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 12px; color: #fff; pointer-events: none; }
+#statusBar .brand { font-weight: 600; font-size: 13px; letter-spacing: 0.5px; }
+#statusBar .status-right { display: flex; align-items: center; gap: 8px; }
+#statusBar .status-right svg { width: 16px; height: 16px; fill: #fff; }
+.signal-bars { display: flex; gap: 1px; align-items: flex-end; height: 14px; }
+.signal-bars span { width: 3px; background: #fff; border-radius: 1px; }
+.signal-bars span:nth-child(1) { height: 4px; }
+.signal-bars span:nth-child(2) { height: 7px; }
+.signal-bars span:nth-child(3) { height: 10px; }
+.signal-bars span:nth-child(4) { height: 14px; }
+.battery-icon { width: 24px; height: 12px; border: 1.5px solid #fff; border-radius: 2px; position: relative; display: flex; align-items: center; padding: 1px; }
+.battery-icon::after { content: ''; position: absolute; right: -4px; top: 3px; width: 2px; height: 5px; background: #fff; border-radius: 0 1px 1px 0; }
+.battery-fill { height: 100%; width: 85%; background: #4cd964; border-radius: 1px; }
+
+/* ========== NOTIFICATION DRAWER ========== */
+#notifDrawer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 9998; pointer-events: none; }
+#notifDrawer.active { pointer-events: all; }
+#notifDrawer .notif-backdrop { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.3); opacity: 0; transition: opacity 0.3s; }
+#notifDrawer.active .notif-backdrop { opacity: 1; }
+#notifDrawer .notif-panel { position: absolute; top: 0; left: 0; width: 100%; max-height: 70vh; background: rgba(30,30,30,0.95); backdrop-filter: blur(30px); border-radius: 0 0 20px 20px; transform: translateY(-100%); transition: transform 0.35s ease; padding: 40px 16px 20px; overflow-y: auto; }
+#notifDrawer.active .notif-panel { transform: translateY(0); }
+.notif-section-title { color: rgba(255,255,255,0.5); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin: 12px 0 8px; }
+.notif-shortcut-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
+.notif-shortcut { display: flex; flex-direction: column; align-items: center; gap: 4px; color: #fff; font-size: 11px; cursor: pointer; }
+.notif-shortcut .icon-circle { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.notif-shortcut .icon-circle.active { box-shadow: 0 0 0 2px #fff; }
+.recent-apps-row { display: flex; gap: 12px; overflow-x: auto; padding: 8px 0; }
+.recent-app-item { display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; min-width: 56px; }
+.recent-app-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+.recent-app-name { color: #fff; font-size: 10px; max-width: 56px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notif-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.08); color: #fff; }
+.notif-item .notif-icon { width: 36px; height: 36px; border-radius: 8px; background: rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.notif-item .notif-text { flex: 1; }
+.notif-item .notif-text .notif-title { font-size: 13px; font-weight: 500; }
+.notif-item .notif-text .notif-desc { font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 2px; }
+.notif-item .notif-time { font-size: 10px; color: rgba(255,255,255,0.4); }
+
+/* ========== DESKTOP ========== */
+#desktop { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; display: none; flex-direction: column; align-items: center; }
+.desktop-time-area { margin-top: 12vh; text-align: center; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,0.4); pointer-events: none; }
+.desktop-time-main { font-size: 64px; font-weight: 300; line-height: 1; }
+.desktop-date-main { font-size: 16px; opacity: 0.85; margin-top: 6px; }
+
+/* ========== APP GRID ========== */
+.app-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 8px; padding: 20px 16px; width: 100%; max-width: 420px; margin-top: 20px; }
+.app-grid-item { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
+.app-grid-icon { width: 56px; height: 56px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 26px; transition: transform 0.15s; }
+.app-grid-icon:active { transform: scale(0.9); }
+.app-grid-label { color: #fff; font-size: 11px; text-shadow: 0 1px 3px rgba(0,0,0,0.5); text-align: center; }
+
+/* ========== DOCK ========== */
+#dock { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 100; display: none; background: rgba(30,30,30,0.6); backdrop-filter: blur(20px); border-radius: 20px; padding: 8px 12px; gap: 6px; }
+#dock .dock-item { width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; cursor: pointer; transition: transform 0.15s; position: relative; }
+#dock .dock-item:active { transform: scale(0.9); }
+#dock .dock-item .dock-label { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-size: 9px; color: #fff; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+
+/* ========== APP WINDOW ========== */
+.app-window { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 500; display: none; flex-direction: column; background: #f5f5f5; }
+.app-window.active { display: flex; }
+.app-titlebar { height: 52px; display: flex; align-items: center; padding: 0 12px; background: #fff; border-bottom: 1px solid #e0e0e0; flex-shrink: 0; }
+.app-titlebar .back-btn { width: 36px; height: 36px; border: none; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 20px; color: #333; border-radius: 50%; }
+.app-titlebar .back-btn:active { background: #f0f0f0; }
+.app-titlebar .title { flex: 1; text-align: center; font-size: 16px; font-weight: 500; color: #333; }
+.app-titlebar .placeholder { width: 36px; }
+.app-content { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+/* ========== SETTINGS ========== */
+.settings-list { list-style: none; }
+.settings-item { display: flex; align-items: center; padding: 14px 16px; background: #fff; border-bottom: 1px solid #f0f0f0; cursor: pointer; }
+.settings-item:active { background: #f5f5f5; }
+.settings-item .si-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; margin-right: 12px; flex-shrink: 0; }
+.settings-item .si-text { flex: 1; font-size: 15px; color: #333; }
+.settings-item .si-arrow { color: #ccc; font-size: 14px; }
+.settings-header { padding: 16px; font-size: 13px; color: #666; background: #f5f5f5; }
+
+/* Settings sub-page */
+.setting-row { display: flex; align-items: center; padding: 12px 16px; background: #fff; border-bottom: 1px solid #f0f0f0; }
+.setting-row label { flex: 1; font-size: 14px; color: #333; }
+.setting-row .slider-val { font-size: 13px; color: #666; margin-left: 8px; }
+input[type=range] { width: 120px; accent-color: #6200ee; }
+.wallpaper-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 16px; }
+.wallpaper-option { aspect-ratio: 1; border-radius: 10px; cursor: pointer; border: 3px solid transparent; transition: border-color 0.2s; }
+.wallpaper-option.active { border-color: #6200ee; }
+.about-info { text-align: center; padding: 40px 20px; }
+.about-info .about-icon { font-size: 48px; margin-bottom: 12px; }
+.about-info h2 { font-size: 20px; color: #333; margin-bottom: 6px; }
+.about-info p { font-size: 14px; color: #666; }
+
+/* Usage time */
+.usage-display { text-align: center; padding: 30px 20px; }
+.usage-display .usage-time { font-size: 48px; font-weight: 300; color: #333; font-variant-numeric: tabular-nums; }
+.usage-display .usage-label { font-size: 14px; color: #666; margin-top: 6px; }
+.usage-display .usage-since { font-size: 12px; color: #999; margin-top: 12px; }
+
+/* ========== STORAGE ========== */
+.storage-container { padding: 20px 16px; }
+.storage-header { text-align: center; margin-bottom: 20px; }
+.storage-header .storage-total { font-size: 14px; color: #666; }
+.storage-header .storage-used { font-size: 28px; font-weight: 500; color: #333; }
+.storage-header .storage-free { font-size: 13px; color: #999; margin-top: 4px; }
+.storage-cylinder { width: 120px; height: 200px; margin: 0 auto 20px; position: relative; border-radius: 10px 10px 20px 20px; overflow: hidden; border: 2px solid #ddd; }
+.storage-cylinder .cyl-layer { position: absolute; bottom: 0; left: 0; width: 100%; transition: height 0.5s; }
+.storage-legend { list-style: none; }
+.storage-legend li { display: flex; align-items: center; padding: 8px 0; border-bottom: 1px solid #f0f0f0; }
+.storage-legend .legend-dot { width: 10px; height: 10px; border-radius: 50%; margin-right: 10px; flex-shrink: 0; }
+.storage-legend .legend-name { flex: 1; font-size: 14px; color: #333; }
+.storage-legend .legend-size { font-size: 14px; color: #666; }
+.clean-cache-btn { display: block; width: calc(100% - 32px); margin: 20px auto; padding: 12px; background: #6200ee; color: #fff; border: none; border-radius: 10px; font-size: 15px; cursor: pointer; }
+.clean-cache-btn:active { background: #5000d6; }
+
+/* ========== STOPWATCH ========== */
+.stopwatch-container { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; background: #1a1a2e; color: #fff; }
+.sw-tabs { display: flex; gap: 0; margin-bottom: 30px; background: rgba(255,255,255,0.1); border-radius: 10px; padding: 3px; }
+.sw-tab { padding: 8px 20px; border: none; background: none; color: rgba(255,255,255,0.5); font-size: 14px; cursor: pointer; border-radius: 8px; transition: all 0.2s; }
+.sw-tab.active { background: rgba(255,255,255,0.2); color: #fff; }
+.sw-display { font-size: 56px; font-weight: 200; margin-bottom: 30px; font-variant-numeric: tabular-nums; letter-spacing: 2px; }
+.sw-controls { display: flex; gap: 16px; }
+.sw-btn { width: 80px; height: 80px; border-radius: 50%; border: 2px solid; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: opacity 0.15s; }
+.sw-btn:active { opacity: 0.7; }
+.sw-btn.primary { background: #4cd964; border-color: #4cd964; color: #fff; }
+.sw-btn.secondary { background: transparent; border-color: rgba(255,255,255,0.3); color: #fff; }
+.sw-laps { margin-top: 20px; max-height: 200px; overflow-y: auto; width: 100%; padding: 0 20px; }
+.sw-lap-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 14px; color: rgba(255,255,255,0.7); }
+
+/* Countdown */
+.cd-input { display: flex; gap: 10px; align-items: center; margin-bottom: 30px; }
+.cd-input input { width: 60px; height: 50px; text-align: center; font-size: 28px; border: 2px solid rgba(255,255,255,0.2); border-radius: 10px; background: rgba(255,255,255,0.1); color: #fff; outline: none; }
+.cd-input span { font-size: 28px; color: rgba(255,255,255,0.5); }
+.cd-progress-ring { width: 250px; height: 250px; }
+
+/* World clock */
+.world-clock-list { width: 100%; padding: 0 20px; }
+.wc-item { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+.wc-item .wc-city { font-size: 16px; color: #fff; }
+.wc-item .wc-time { font-size: 22px; font-weight: 300; color: #fff; }
+.wc-item .wc-period { font-size: 12px; color: rgba(255,255,255,0.5); margin-left: 4px; }
+
+/* ========== PAINT ========== */
+.paint-toolbar { display: flex; align-items: center; padding: 8px 12px; background: #fff; border-bottom: 1px solid #e0e0e0; gap: 6px; flex-wrap: wrap; }
+.paint-toolbar .pt-btn { width: 36px; height: 36px; border: none; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; background: #f0f0f0; color: #333; }
+.paint-toolbar .pt-btn.active { background: #6200ee; color: #fff; }
+.paint-toolbar .pt-btn:active { opacity: 0.7; }
+.color-options { display: flex; gap: 4px; }
+.color-dot { width: 24px; height: 24px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: border-color 0.15s; }
+.color-dot.active { border-color: #333; }
+.brush-size-slider { width: 80px; accent-color: #6200ee; }
+#paintCanvas { flex: 1; background: #fff; cursor: crosshair; touch-action: none; }
+
+/* ========== INSTALLER POPUP ========== */
+.installer-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 600; background: rgba(0,0,0,0.6); display: none; align-items: center; justify-content: center; }
+.installer-overlay.active { display: flex; }
+.installer-dialog { width: 300px; background: #fff; border-radius: 16px; overflow: hidden; animation: installPop 0.3s ease; }
+@keyframes installPop { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.installer-top { padding: 24px 20px 16px; text-align: center; border-bottom: 1px solid #f0f0f0; }
+.installer-top .installer-icon { font-size: 48px; margin-bottom: 10px; }
+.installer-top .installer-appname { font-size: 18px; font-weight: 500; color: #333; }
+.installer-top .installer-sub { font-size: 12px; color: #999; margin-top: 4px; }
+.installer-perm { padding: 12px 20px; }
+.installer-perm .perm-item { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px; color: #666; }
+.installer-perm .perm-item .perm-icon { font-size: 14px; }
+.installer-actions { display: flex; border-top: 1px solid #f0f0f0; }
+.installer-actions button { flex: 1; padding: 14px; border: none; font-size: 15px; cursor: pointer; background: none; }
+.installer-actions .btn-cancel { color: #666; border-right: 1px solid #f0f0f0; }
+.installer-actions .btn-install { color: #6200ee; font-weight: 500; }
+.installer-progress { padding: 20px; text-align: center; display: none; }
+.installer-progress .prog-bar-bg { width: 100%; height: 6px; background: #e0e0e0; border-radius: 3px; overflow: hidden; }
+.installer-progress .prog-bar-fill { height: 100%; width: 0; background: #6200ee; border-radius: 3px; transition: width 0.1s; }
+.installer-progress .prog-text { font-size: 13px; color: #666; margin-top: 8px; }
+
+/* ========== APP STORE ========== */
+.store-search { padding: 10px 16px; background: #fff; }
+.store-search input { width: 100%; padding: 10px 14px; border: none; background: #f0f0f0; border-radius: 10px; font-size: 14px; outline: none; }
+.store-apps { padding: 8px 0; }
+.store-app-item { display: flex; align-items: center; padding: 12px 16px; background: #fff; border-bottom: 1px solid #f5f5f5; }
+.store-app-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; margin-right: 12px; flex-shrink: 0; }
+.store-app-info { flex: 1; }
+.store-app-info .store-app-name { font-size: 15px; font-weight: 500; color: #333; }
+.store-app-info .store-app-desc { font-size: 12px; color: #999; margin-top: 2px; }
+.store-app-btn { padding: 6px 16px; border: none; border-radius: 16px; font-size: 13px; cursor: pointer; background: #6200ee; color: #fff; }
+.store-app-btn:active { background: #5000d6; }
+.store-app-btn.installed { background: #e0e0e0; color: #999; }
+
+/* ========== IFRAME APP ========== */
+.iframe-app { width: 100%; height: 100%; border: none; }
+
+/* ========== POWER ========== */
+.power-options { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 16px; padding: 20px; }
+.power-opt-btn { width: 200px; padding: 14px; border: none; border-radius: 12px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.power-opt-btn.lock { background: #f0f0f0; color: #333; }
+.power-opt-btn.restart { background: #6200ee; color: #fff; }
+.power-opt-btn:active { opacity: 0.7; }
+
+/* ========== BOOT ANIMATION ========== */
+#bootScreen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 99999; background: #000; display: none; flex-direction: column; align-items: center; justify-content: center; }
+#bootScreen.active { display: flex; }
+.boot-logo { font-size: 32px; font-weight: 300; color: #fff; letter-spacing: 2px; margin-bottom: 30px; animation: bootFade 1s ease forwards; opacity: 0; }
+@keyframes bootFade { to { opacity: 1; } }
+.boot-progress-bar { width: 200px; height: 4px; background: rgba(255,255,255,0.2); border-radius: 2px; overflow: hidden; }
+.boot-progress-fill { height: 100%; width: 0; background: linear-gradient(90deg, #9c27b0, #e91e63); border-radius: 2px; }
+
+/* ========== TOAST ========== */
+#toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); z-index: 99997; background: rgba(50,50,50,0.9); color: #fff; padding: 10px 20px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+#toast.active { opacity: 1; }
+
+/* ========== MISC ========== */
+.language-options { padding: 10px 0; }
+.lang-option { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: #fff; border-bottom: 1px solid #f0f0f0; cursor: pointer; font-size: 15px; color: #333; }
+.lang-option:active { background: #f5f5f5; }
+.lang-option .check { color: #6200ee; font-weight: bold; }
+
+/* Flash for countdown */
+@keyframes flashRed { 0%,100% { background: inherit; } 50% { background: #ff3b30; } }
+.flash-red { animation: flashRed 0.5s infinite; }
+
+/* Downloaded apps grid */
+.downloaded-apps-section { margin-top: 10px; }
+.downloaded-apps-section .section-title { padding: 8px 16px; font-size: 12px; color: #666; background: #f5f5f5; }
+</style>
+</head>
+<body>
+
+<!-- WALLPAPER -->
+<div class="wallpaper wallpaper-default" id="wallpaper"></div>
+
+<!-- LOCK SCREEN -->
+<div id="lockScreen" class="locked">
+  <div class="lock-time" id="lockTime">00:00</div>
+  <div class="lock-date" id="lockDate">----年--月--日 星期-</div>
+  <div class="lock-hint">上滑解锁</div>
+  <div class="lock-pin-panel" id="pinPanel">
+    <div class="pin-display" id="pinDisplay"></div>
+    <div class="pin-keypad" id="pinKeypad"></div>
+    <div class="pin-error" id="pinError"></div>
+  </div>
+</div>
+
+<!-- STATUS BAR -->
+<div id="statusBar">
+  <span class="brand">Gongzhan</span>
+  <span id="statusTime">00:00</span>
+  <div class="status-right">
+    <div class="signal-bars"><span></span><span></span><span></span><span></span></div>
+    <svg viewBox="0 0 24 24"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3a4.24 4.24 0 00-6 0zm-4-4l2 2a7.07 7.07 0 0110 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg>
+    <div class="battery-icon"><div class="battery-fill"></div></div>
+  </div>
+</div>
+
+<!-- NOTIFICATION DRAWER -->
+<div id="notifDrawer">
+  <div class="notif-backdrop" onclick="closeNotifDrawer()"></div>
+  <div class="notif-panel">
+    <div class="notif-section-title">快捷开关</div>
+    <div class="notif-shortcut-row">
+      <div class="notif-shortcut" onclick="toggleShortcut(this, '手电筒')">
+        <div class="icon-circle" style="background:#333;"><span>🔦</span></div>手电筒
+      </div>
+      <div class="notif-shortcut" onclick="toggleShortcut(this, 'Wi-Fi')">
+        <div class="icon-circle active" style="background:#6200ee;"><span>📶</span></div>Wi-Fi
+      </div>
+      <div class="notif-shortcut" onclick="toggleShortcut(this, '蓝牙')">
+        <div class="icon-circle" style="background:#333;"><span>📡</span></div>蓝牙
+      </div>
+      <div class="notif-shortcut" onclick="openApp('settings')">
+        <div class="icon-circle" style="background:#666;"><span>⚙️</span></div>设置
+      </div>
+    </div>
+    <div class="notif-section-title">最近使用</div>
+    <div class="recent-apps-row" id="recentAppsRow"></div>
+    <div class="notif-section-title">通知</div>
+    <div class="notif-item">
+      <div class="notif-icon">🎵</div>
+      <div class="notif-text">
+        <div class="notif-title">Gongzhan OS 16</div>
+        <div class="notif-desc">欢迎使用共展第16代虚拟操作系统</div>
+      </div>
+      <div class="notif-time">现在</div>
+    </div>
+  </div>
+</div>
+
+<!-- DESKTOP -->
+<div id="desktop">
+  <div class="desktop-time-area">
+    <div class="desktop-time-main" id="desktopTime">00:00</div>
+    <div class="desktop-date-main" id="desktopDate">----年--月--日</div>
+  </div>
+  <div class="app-grid" id="appGrid"></div>
+</div>
+
+<!-- DOCK -->
+<div id="dock"></div>
+
+<!-- APP WINDOWS -->
+<!-- Settings -->
+<div class="app-window" id="app-settings">
+  <div class="app-titlebar">
+    <button class="back-btn" onclick="closeApp('settings')">←</button>
+    <span class="title" id="settingsTitle">设置</span>
+    <span class="placeholder"></span>
+  </div>
+  <div class="app-content" id="settingsContent"></div>
+</div>
+
+<!-- Stopwatch -->
+<div class="app-window" id="app-stopwatch">
+  <div class="app-titlebar">
+    <button class="back-btn" onclick="closeApp('stopwatch')">←</button>
+    <span class="title">秒表</span>
+    <span class="placeholder"></span>
+  </div>
+  <div class="app-content" id="stopwatchContent"></div>
+</div>
+
+<!-- Paint -->
+<div class="app-window" id="app-paint">
+  <div class="app-titlebar">
+    <button class="back-btn" onclick="closeApp('paint')">←</button>
+    <span class="title" id="paintTitle">画板</span>
+    <span class="placeholder"></span>
+  </div>
+  <div class="app-content" style="display:flex;flex-direction:column;height:100%;">
+    <div class="paint-toolbar" id="paintToolbar"></div>
+    <canvas id="paintCanvas"></canvas>
+  </div>
+</div>
+
+<!-- Weather -->
+<div class="app-window" id="app-weather">
+  <div class="app-titlebar">
+    <button class="back-btn" onclick="closeApp('weather')">←</button>
+    <span class="title" id="weatherTitle">天气</span>
+    <span class="placeholder"></span>
+  </div>
+  <iframe class="iframe-app" src="https://www.weather.com.cn" id="weatherFrame"></iframe>
+</div>
+
+<!-- Douyin -->
+<div class="app-window" id="app-douyin">
+  <div class="app-titlebar">
+    <button class="back-btn" onclick="closeApp('douyin')">←</button>
+    <span class="title">抖音</span>
+    <span class="placeholder"></span>
+  </div>
+  <iframe class="iframe-app" src="https://www.douyin.com"></iframe>
+</div>
+
+<!-- App Store -->
+<div class="app-window" id="app-store">
+  <div class="app-titlebar">
+    <button class="back-btn" onclick="closeApp('store')">←</button>
+    <span class="title" id="storeTitle">应用商店</span>
+    <span class="placeholder"></span>
+  </div>
+  <div class="app-content" id="storeContent"></div>
+</div>
+
+<!-- Power -->
+<div class="app-window" id="app-power">
+  <div class="app-titlebar">
+    <button class="back-btn" onclick="closeApp('power')">←</button>
+    <span class="title" id="powerTitle">电源管理</span>
+    <span class="placeholder"></span>
+  </div>
+  <div class="app-content">
+    <div class="power-options">
+      <button class="power-opt-btn lock" onclick="doLockScreen()">🔒 锁屏</button>
+      <button class="power-opt-btn restart" onclick="doRestart()">🔄 重新启动</button>
+    </div>
+  </div>
+</div>
+
+<!-- Iframe apps (dynamically created) -->
+<div id="dynamicApps"></div>
+
+<!-- INSTALLER POPUP -->
+<div class="installer-overlay" id="installerOverlay">
+  <div class="installer-dialog">
+    <div class="installer-top">
+      <div class="installer-icon" id="installerIcon">📦</div>
+      <div class="installer-appname" id="installerAppName">应用名称</div>
+      <div class="installer-sub">要安装此应用吗？</div>
+    </div>
+    <div class="installer-perm">
+      <div class="perm-item"><span class="perm-icon">📷</span> 访问相机</div>
+      <div class="perm-item"><span class="perm-icon">📍</span> 访问位置</div>
+      <div class="perm-item"><span class="perm-icon">💾</span> 存储空间</div>
+    </div>
+    <div class="installer-actions">
+      <button class="btn-cancel" onclick="closeInstaller()">取消</button>
+      <button class="btn-install" onclick="confirmInstall()">安装</button>
+    </div>
+    <div class="installer-progress" id="installerProgress">
+      <div class="prog-bar-bg"><div class="prog-bar-fill" id="installerProgFill"></div></div>
+      <div class="prog-text" id="installerProgText">正在安装...</div>
+    </div>
+  </div>
+</div>
+
+<!-- BOOT SCREEN -->
+<div id="bootScreen">
+  <div class="boot-logo">Gongzhan OS 16</div>
+  <div class="boot-progress-bar"><div class="boot-progress-fill" id="bootProgFill"></div></div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ========== CONFIG ==========
+const PASSWORD = '201312';
+const TOTAL_STORAGE = 16; // GB
+
+// ========== STATE ==========
+let currentLang = localStorage.getItem('lang') || 'zh';
+let currentWallpaper = localStorage.getItem('wallpaper') || 'default';
+let fontSize = parseInt(localStorage.getItem('fontSize')) || 14;
+let brightness = parseInt(localStorage.getItem('brightness')) || 100;
+let contrast = parseInt(localStorage.getItem('contrast')) || 100;
+let usageStart = parseInt(localStorage.getItem('usageStart')) || Date.now();
+let elapsedBefore = parseInt(localStorage.getItem('elapsedBefore')) || 0;
+let usageInterval = null;
+let pinInput = '';
+let isUnlocked = false;
+let touchStartY = 0;
+let touchCurrentY = 0;
+let isDragging = false;
+
+// ========== APP DATA ==========
+const builtInApps = [
+  { id: 'settings', nameZh: '设置', nameEn: 'Settings', icon: '⚙️', color: '#666' },
+  { id: 'stopwatch', nameZh: '秒表', nameEn: 'Stopwatch', icon: '⏱️', color: '#e91e63' },
+  { id: 'paint', nameZh: '画板', nameEn: 'Paint', icon: '🎨', color: '#9c27b0' },
+  { id: 'weather', nameZh: '天气', nameEn: 'Weather', icon: '🌤️', color: '#2196f3' },
+  { id: 'douyin', nameZh: '抖音', nameEn: 'Douyin', icon: '🎵', color: '#ff0050' },
+  { id: 'store', nameZh: '应用商店', nameEn: 'App Store', icon: '🛒', color: '#4caf50' },
+  { id: 'power', nameZh: '电源', nameEn: 'Power', icon: '⏻', color: '#ff9800' },
+];
+
+const storeApps = [
+  { id: 'toutiao', name: '今日头条', url: 'https://www.toutiao.com', icon: '📰', color: '#e53935', descZh: '综合资讯平台', descEn: 'News & Info' },
+  { id: 'baidu', name: '百度', url: 'https://www.baidu.com', icon: '🔍', color: '#2196f3', descZh: '搜索引擎', descEn: 'Search Engine' },
+  { id: 'weibo', name: '微博', url: 'https://www.weibo.com', icon: '📱', color: '#e91e63', descZh: '社交媒体平台', descEn: 'Social Media' },
+  { id: 'zhihu', name: '知乎', url: 'https://www.zhihu.com', icon: '❓', color: '#0084ff', descZh: '问答社区', descEn: 'Q&A Community' },
+  { id: 'bilibili', name: 'B站', url: 'https://www.bilibili.com', icon: '📺', color: '#fb7299', descZh: '视频弹幕网站', descEn: 'Video Platform' },
+  { id: 'taobao', name: '淘宝', url: 'https://www.taobao.com', icon: '🛍️', color: '#ff5000', descZh: '在线购物平台', descEn: 'Online Shopping' },
+  { id: 'netease', name: '网易云音乐', url: 'https://music.163.com', icon: '🎧', color: '#e03a3a', descZh: '在线音乐平台', descEn: 'Music Streaming' },
+  { id: 'tencent', name: '腾讯视频', url: 'https://v.qq.com', icon: '🎬', color: '#1e90ff', descZh: '视频流媒体', descEn: 'Video Streaming' },
+  { id: 'jd', name: '京东', url: 'https://www.jd.com', icon: '📦', color: '#e43d33', descZh: '电商平台', descEn: 'E-Commerce' },
+  { id: 'douban', name: '豆瓣', url: 'https://www.douban.com', icon: '📖', color: '#007722', descZh: '书影音评分', descEn: 'Reviews & Ratings' },
+  { id: 'csdn', name: 'CSDN', url: 'https://www.csdn.net', icon: '💻', color: '#cf000e', descZh: '开发者社区', descEn: 'Developer Community' },
+  { id: 'oldan', name: '旧安网', url: 'https://www.oldan.com', icon: '🛡️', color: '#4caf50', descZh: '安全资讯平台', descEn: 'Security News' },
+];
+
+// Downloaded apps tracking
+let downloadedApps = JSON.parse(localStorage.getItem('downloadedApps') || '[]');
+
+// Storage usage per app (in GB) - realistic sizes
+const appStorageSizes = {
+  'settings': 0.15,
+  'stopwatch': 0.08,
+  'paint': 0.12,
+  'weather': 0.10,
+  'douyin': 0.35,
+  'store': 0.18,
+  'power': 0.05,
+};
+
+// ========== I18N ==========
+const i18n = {
+  zh: {
+    settings: '设置', stopwatch: '秒表', paint: '画板', weather: '天气', douyin: '抖音',
+    store: '应用商店', power: '电源管理', language: '语言', display: '显示',
+    theme: '主题', about: '关于本机', storage: '存储空间', usage: '使用时长',
+    font_size: '字体大小', brightness: '亮度', contrast: '对比度',
+    zh: '中文', en: 'English', select_wallpaper: '选择壁纸',
+    about_text: '共展第16代虚拟操作系统', version: '版本 16.0.0',
+    usage_title: '使用时长', since: '自', total_used: '累计使用',
+    storage_title: '存储空间', used: '已用', free: '可用', total: '共',
+    clean_cache: '清理缓存', cleaning: '正在清理...', cache_cleaned: '缓存已清理',
+    swipe_up: '上滑解锁', enter_pin: '输入密码',
+    wrong_pin: '密码错误，请重试', unlocked: '已解锁',
+    stopwatch_title: '秒表', lap: '计次', reset: '重置', start: '开始', pause: '暂停',
+    countdown: '倒计时', world_clock: '世界时钟',
+    paint_title: '画板', brush: '画笔', eraser: '橡皮擦', clear: '清空',
+    brush_size: '笔刷大小', color: '颜色',
+    store_title: '应用商店', search: '搜索应用', download: '下载', open: '打开', installing: '正在安装...', install_complete: '安装完成',
+    power_title: '电源管理', lock_screen: '锁屏', restart: '重新启动',
+    confirm_install: '您要安装此软件吗？', cancel: '取消', install: '安装',
+    boot_text: 'Gongzhan OS 16', recent_apps: '最近使用',
+    no_recent: '暂无最近使用', shortcuts: '快捷开关',
+    notifications: '通知', today: '今天',
+  },
+  en: {
+    settings: 'Settings', stopwatch: 'Stopwatch', paint: 'Paint', weather: 'Weather', douyin: 'Douyin',
+    store: 'App Store', power: 'Power', language: 'Language', display: 'Display',
+    theme: 'Theme', about: 'About', storage: 'Storage', usage: 'Usage Time',
+    font_size: 'Font Size', brightness: 'Brightness', contrast: 'Contrast',
+    zh: '中文', en: 'English', select_wallpaper: 'Select Wallpaper',
+    about_text: 'Gongzhan 16th Gen Virtual OS', version: 'Version 16.0.0',
+    usage_title: 'Usage Time', since: 'Since', total_used: 'Total Used',
+    storage_title: 'Storage', used: 'Used', free: 'Free', total: 'Total',
+    clean_cache: 'Clean Cache', cleaning: 'Cleaning...', cache_cleaned: 'Cache Cleaned',
+    swipe_up: 'Swipe Up to Unlock', enter_pin: 'Enter PIN',
+    wrong_pin: 'Wrong PIN, try again', unlocked: 'Unlocked',
+    stopwatch_title: 'Stopwatch', lap: 'Lap', reset: 'Reset', start: 'Start', pause: 'Pause',
+    countdown: 'Countdown', world_clock: 'World Clock',
+    paint_title: 'Paint', brush: 'Brush', eraser: 'Eraser', clear: 'Clear',
+    brush_size: 'Brush Size', color: 'Color',
+    store_title: 'App Store', search: 'Search Apps', download: 'Download', open: 'Open', installing: 'Installing...', install_complete: 'Install Complete',
+    power_title: 'Power', lock_screen: 'Lock Screen', restart: 'Restart',
+    confirm_install: 'Do you want to install this app?', cancel: 'Cancel', install: 'Install',
+    boot_text: 'Gongzhan OS 16', recent_apps: 'Recent Apps',
+    no_recent: 'No recent apps', shortcuts: 'Shortcuts',
+    notifications: 'Notifications', today: 'Today',
+  }
+};
+
+function t(key) { return (i18n[currentLang] && i18n[currentLang][key]) || key; }
+
+// ========== TIME ==========
+function updateTime() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2, '0');
+  const m = String(now.getMinutes()).padStart(2, '0');
+  const s = String(now.getSeconds()).padStart(2, '0');
+  const timeStr = `${h}:${m}`;
+  const timeStrFull = `${h}:${m}:${s}`;
+
+  // Lock screen
+  const lockTimeEl = document.getElementById('lockTime');
+  if (lockTimeEl) lockTimeEl.textContent = timeStr;
+
+  const days = ['日','一','二','三','四','五','六'];
+  const months = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+  const lockDateStr = `${now.getFullYear()}年${months[now.getMonth()]}${now.getDate()}日 星期${days[now.getDay()]}`;
+  const lockDateEl = document.getElementById('lockDate');
+  if (lockDateEl) lockDateEl.textContent = lockDateStr;
+
+  // Desktop time
+  const dtEl = document.getElementById('desktopTime');
+  if (dtEl) dtEl.textContent = timeStr;
+  const ddEl = document.getElementById('desktopDate');
+  if (ddEl) ddEl.textContent = lockDateStr;
+
+  // Status bar
+  const stEl = document.getElementById('statusTime');
+  if (stEl) stEl.textContent = timeStr;
+}
+
+// ========== USAGE TIMER ==========
+function startUsageTimer() {
+  if (usageInterval) return;
+  usageInterval = setInterval(() => {
+    const totalMs = elapsedBefore + (Date.now() - usageStart);
+    const totalSec = Math.floor(totalMs / 1000);
+    const hrs = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const display = document.getElementById('usageDisplay');
+    if (display) {
+      display.textContent = `${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+    }
+  }, 1000);
+}
+
+function stopUsageTimer() {
+  if (usageInterval) {
+    elapsedBefore += Date.now() - usageStart;
+    localStorage.setItem('elapsedBefore', elapsedBefore);
+    clearInterval(usageInterval);
+    usageInterval = null;
+  }
+}
+
+function resumeUsageTimer() {
+  usageStart = Date.now();
+  startUsageTimer();
+}
+
+// ========== LOCK SCREEN ==========
+function initLockScreen() {
+  const keypad = document.getElementById('pinKeypad');
+  keypad.innerHTML = '';
+  const keys = ['1','2','3','4','5','6','7','8','9','','0','⌫'];
+  keys.forEach(k => {
+    const btn = document.createElement('button');
+    btn.className = 'pin-key' + (k === '' ? ' fn' : '');
+    btn.textContent = k;
+    if (k === '⌫') {
+      btn.onclick = () => { pinInput = pinInput.slice(0, -1); updatePinDisplay(); };
+    } else if (k !== '') {
+      btn.onclick = () => { if (pinInput.length < 6) { pinInput += k; updatePinDisplay(); if (pinInput.length === 6) checkPin(); } };
+    }
+    keypad.appendChild(btn);
+  });
+
+  // Touch/swipe to open PIN panel
+  const ls = document.getElementById('lockScreen');
+  ls.addEventListener('touchstart', e => { touchStartY = e.touches[0].clientY; isDragging = true; }, {passive: true});
+  ls.addEventListener('touchmove', e => {
+    if (!isDragging) return;
+    touchCurrentY = e.touches[0].clientY;
+    const diff = touchStartY - touchCurrentY;
+    if (diff > 0) {
+      document.getElementById('pinPanel').style.transform = `translateY(${Math.max(0, 100 - diff)}px)`;
+    }
+  }, {passive: true});
+  ls.addEventListener('touchend', () => {
+    isDragging = false;
+    const diff = touchStartY - touchCurrentY;
+    if (diff > 60) {
+      document.getElementById('pinPanel').classList.add('active');
+    } else {
+      document.getElementById('pinPanel').style.transform = '';
+    }
+  });
+
+  // Mouse drag
+  let mouseDown = false, mouseStartY = 0;
+  ls.addEventListener('mousedown', e => { mouseDown = true; mouseStartY = e.clientY; });
+  ls.addEventListener('mousemove', e => {
+    if (!mouseDown) return;
+    const diff = mouseStartY - e.clientY;
+    if (diff > 0) {
+      document.getElementById('pinPanel').style.transform = `translateY(${Math.max(0, 100 - diff)}px)`;
+    }
+  });
+  ls.addEventListener('mouseup', () => {
+    mouseDown = false;
+    const diff = mouseStartY - touchCurrentY;
+    if (touchCurrentY > 0 && mouseStartY - touchCurrentY > 60) {
+      document.getElementById('pinPanel').classList.add('active');
+    } else {
+      document.getElementById('pinPanel').style.transform = '';
+    }
+    touchCurrentY = 0;
+  });
+}
+
+function updatePinDisplay() {
+  const d = document.getElementById('pinDisplay');
+  let dots = '';
+  for (let i = 0; i < 6; i++) dots += i < pinInput.length ? '●' : '○';
+  d.textContent = dots;
+}
+
+function checkPin() {
+  if (pinInput === PASSWORD) {
+    document.getElementById('pinError').textContent = '';
+    document.getElementById('lockScreen').classList.add('unlocking');
+    setTimeout(() => {
+      document.getElementById('lockScreen').style.display = 'none';
+      document.getElementById('desktop').style.display = 'flex';
+      document.getElementById('dock').style.display = 'flex';
+      document.getElementById('statusBar').style.pointerEvents = 'all';
+      isUnlocked = true;
+      resumeUsageTimer();
+      renderDesktop();
+      renderDock();
+    }, 600);
+  } else {
+    document.getElementById('pinError').textContent = t('wrong_pin');
+    pinInput = '';
+    updatePinDisplay();
+    setTimeout(() => { document.getElementById('pinError').textContent = ''; }, 2000);
+  }
+}
+
+function doLockScreen() {
+  stopUsageTimer();
+  document.getElementById('desktop').style.display = 'none';
+  document.getElementById('dock').style.display = 'none';
+  document.getElementById('statusBar').style.pointerEvents = 'none';
+  const ls = document.getElementById('lockScreen');
+  ls.style.display = 'flex';
+  ls.classList.remove('unlocking');
+  ls.classList.add('locked');
+  document.getElementById('pinPanel').classList.remove('active');
+  document.getElementById('pinPanel').style.transform = '';
+  pinInput = '';
+  updatePinDisplay();
+  isUnlocked = false;
+  closeAllApps();
+}
+
+// ========== BOOT ==========
+function doRestart() {
+  closeAllApps();
+  stopUsageTimer();
+  document.getElementById('desktop').style.display = 'none';
+  document.getElementById('dock').style.display = 'none';
+  document.getElementById('statusBar').style.pointerEvents = 'none';
+  const boot = document.getElementById('bootScreen');
+  boot.classList.add('active');
+  const fill = document.getElementById('bootProgFill');
+  let prog = 0;
+  const bootTimer = setInterval(() => {
+    prog += 2;
+    fill.style.width = prog + '%';
+    if (prog >= 100) {
+      clearInterval(bootTimer);
+      setTimeout(() => {
+        boot.classList.remove('active');
+        fill.style.width = '0';
+        doLockScreen();
+      }, 500);
+    }
+  }, 80);
+}
+
+// ========== NOTIFICATION DRAWER ==========
+let notifOpen = false;
+function openNotifDrawer() {
+  if (!isUnlocked) return;
+  document.getElementById('notifDrawer').classList.add('active');
+  notifOpen = true;
+  renderRecentApps();
+}
+function closeNotifDrawer() {
+  document.getElementById('notifDrawer').classList.remove('active');
+  notifOpen = false;
+}
+function toggleShortcut(el, name) {
+  const circle = el.querySelector('.icon-circle');
+  const isActive = circle.classList.contains('active');
+  circle.classList.toggle('active');
+  if (isActive) {
+    circle.style.background = '#333';
+    showToast(`${name} 已关闭`);
+  } else {
+    circle.style.background = '#6200ee';
+    showToast(`${name} 已开启`);
+  }
+}
+
+// ========== STATUS BAR (swipe down) ==========
+function initStatusBar() {
+  const sb = document.getElementById('statusBar');
+  let sy = 0, dragging = false;
+  sb.addEventListener('touchstart', e => { if (e.touches[0].clientY < 40) { dragging = true; sy = e.touches[0].clientY; }}, {passive: true});
+  sb.addEventListener('touchmove', e => { if (dragging) e.preventDefault(); }, {passive: false});
+  sb.addEventListener('touchend', e => { if (dragging && e.changedTouches[0].clientY - sy > 30) openNotifDrawer(); dragging = false; });
+  // Mouse
+  sb.addEventListener('mousedown', e => { if (e.clientY < 40) { dragging = true; sy = e.clientY; }});
+  sb.addEventListener('mousemove', e => { if (dragging) {} });
+  sb.addEventListener('mouseup', e => { if (dragging && e.clientY - sy > 30) openNotifDrawer(); dragging = false; });
+}
+
+// ========== RECENT APPS ==========
+let recentApps = JSON.parse(localStorage.getItem('recentApps') || '[]');
+function addRecentApp(id) {
+  recentApps = recentApps.filter(a => a !== id);
+  recentApps.unshift(id);
+  if (recentApps.length > 8) recentApps = recentApps.slice(0, 8);
+  localStorage.setItem('recentApps', JSON.stringify(recentApps));
+}
+function renderRecentApps() {
+  const container = document.getElementById('recentAppsRow');
+  if (!container) return;
+  if (recentApps.length === 0) {
+    container.innerHTML = `<div style="color:rgba(255,255,255,0.4);font-size:12px;padding:8px;">${t('no_recent')}</div>`;
+    return;
+  }
+  container.innerHTML = recentApps.map(id => {
+    const app = builtInApps.find(a => a.id === id);
+    if (!app) return '';
+    return `<div class="recent-app-item" onclick="jumpToRecent('${id}')">
+      <div class="recent-app-icon" style="background:${app.color}">${app.icon}</div>
+      <div class="recent-app-name">${currentLang === 'zh' ? app.nameZh : app.nameEn}</div>
+    </div>`;
+  }).join('');
+}
+function jumpToRecent(id) {
+  closeNotifDrawer();
+  openApp(id);
+}
+
+// ========== DESKTOP ==========
+function renderDesktop() {
+  const grid = document.getElementById('appGrid');
+  let html = '';
+  builtInApps.forEach(app => {
+    html += `<div class="app-grid-item" onclick="openApp('${app.id}')">
+      <div class="app-grid-icon" style="background:${app.color}">${app.icon}</div>
+      <div class="app-grid-label">${currentLang === 'zh' ? app.nameZh : app.nameEn}</div>
+    </div>`;
+  });
+  // Downloaded apps
+  downloadedApps.forEach(id => {
+    const app = storeApps.find(a => a.id === id);
+    if (!app) return;
+    html += `<div class="app-grid-item" onclick="openIframeApp('${app.id}','${app.name}','${app.url}','${app.icon}','${app.color}')">
+      <div class="app-grid-icon" style="background:${app.color}">${app.icon}</div>
+      <div class="app-grid-label">${app.name}</div>
+    </div>`;
+  });
+  grid.innerHTML = html;
+}
+
+// ========== DOCK ==========
+function renderDock() {
+  const dock = document.getElementById('dock');
+  const dockApps = ['settings', 'stopwatch', 'paint', 'douyin', 'power'];
+  dock.innerHTML = dockApps.map(id => {
+    const app = builtInApps.find(a => a.id === id);
+    return `<div class="dock-item" style="background:${app.color}" onclick="openApp('${id}')">
+      ${app.icon}
+      <span class="dock-label">${currentLang === 'zh' ? app.nameZh : app.nameEn}</span>
+    </div>`;
+  }).join('');
+}
+
+// ========== OPEN / CLOSE APPS ==========
+let activeApp = null;
+function openApp(id) {
+  closeNotifDrawer();
+  addRecentApp(id);
+  document.querySelectorAll('.app-window').forEach(w => w.classList.remove('active'));
+  const win = document.getElementById('app-' + id);
+  if (win) {
+    win.classList.add('active');
+    activeApp = id;
+  }
+  // Init specific apps
+  if (id === 'settings') renderSettings();
+  if (id === 'stopwatch') renderStopwatch();
+  if (id === 'paint') initPaint();
+  if (id === 'store') renderStore();
+}
+function closeApp(id) {
+  const win = document.getElementById('app-' + id);
+  if (win) win.classList.remove('active');
+  if (activeApp === id) activeApp = null;
+}
+function closeAllApps() {
+  document.querySelectorAll('.app-window').forEach(w => w.classList.remove('active'));
+  activeApp = null;
+}
+function openIframeApp(id, name, url, icon, color) {
+  addRecentApp(id);
+  let container = document.getElementById('iframe-' + id);
+  if (!container) {
+    container = document.createElement('div');
+    container.className = 'app-window';
+    container.id = 'iframe-' + id;
+    container.innerHTML = `
+      <div class="app-titlebar">
+        <button class="back-btn" onclick="closeIframeApp('${id}')">←</button>
+        <span class="title">${name}</span>
+        <span class="placeholder"></span>
+      </div>
+      <iframe class="iframe-app" src="${url}"></iframe>
+    `;
+    document.getElementById('dynamicApps').appendChild(container);
+  }
+  closeNotifDrawer();
+  document.querySelectorAll('.app-window').forEach(w => w.classList.remove('active'));
+  container.classList.add('active');
+  activeApp = id;
+}
+function closeIframeApp(id) {
+  const el = document.getElementById('iframe-' + id);
+  if (el) el.classList.remove('active');
+  if (activeApp === id) activeApp = null;
+}
+
+// ========== SETTINGS ==========
+function renderSettings() {
+  const content = document.getElementById('settingsContent');
+  content.innerHTML = `
+    <div class="settings-header">${t('settings')</div>
+    <ul class="settings-list">
+      <li class="settings-item" onclick="renderSettingsDisplay()">
+        <div class="si-icon" style="background:#e91e63">🖥️</div>
+        <span class="si-text">${t('display')}</span><span class="si-arrow">›</span>
+      </li>
+      <li class="settings-item" onclick="renderSettingsLanguage()">
+        <div class="si-icon" style="background:#2196f3">🌐</div>
+        <span class="si-text">${t('language')}</span><span class="si-arrow">›</span>
+      </li>
+      <li class="settings-item" onclick="renderSettingsTheme()">
+        <div class="si-icon" style="background:#9c27b0">🎨</div>
+        <span class="si-text">${t('theme')}</span><span class="si-arrow">›</span>
+      </li>
+      <li class="settings-item" onclick="renderSettingsStorage()">
+        <div class="si-icon" style="background:#4caf50">💾</div>
+        <span class="si-text">${t('storage')}</span><span class="si-arrow">›</span>
+      </li>
+      <li class="settings-item" onclick="renderSettingsUsage()">
+        <div class="si-icon" style="background:#ff9800">⏱️</div>
+        <span class="si-text">${t('usage')}</span><span class="si-arrow">›</span>
+      </li>
+      <li class="settings-item" onclick="renderSettingsAbout()">
+        <div class="si-icon" style="background:#607d8b">ℹ️</div>
+        <span class="si-text">${t('about')}</span><span class="si-arrow">›</span>
+      </li>
+    </ul>`;
+}
+
+function renderSettingsDisplay() {
+  const content = document.getElementById('settingsContent');
+  content.innerHTML = `
+    <div class="settings-header">${t('display')}</div>
+    <div class="setting-row">
+      <label>${t('font_size')}</label>
+      <input type="range" min="10" max="24" value="${fontSize}" oninput="setFontSize(this.value)">
+      <span class="slider-val">${fontSize}px</span>
+    </div>
+    <div class="setting-row">
+      <label>${t('brightness')}</label>
+      <input type="range" min="20" max="100" value="${brightness}" oninput="setBrightness(this.value)">
+      <span class="slider-val">${brightness}%</span>
+    </div>
+    <div class="setting-row">
+      <label>${t('contrast')}</label>
+      <input type="range" min="50" max="150" value="${contrast}" oninput="setContrast(this.value)">
+      <span class="slider-val">${contrast}%</span>
+    </div>`;
+}
+function setFontSize(v) { fontSize = v; localStorage.setItem('fontSize', v); document.body.style.fontSize = v + 'px'; }
+function setBrightness(v) { brightness = v; localStorage.setItem('brightness', v); applyBrightness(); }
+function setContrast(v) { contrast = v; localStorage.setItem('contrast', v); applyBrightness(); }
+function applyBrightness() {
+  const wp = document.getElementById('wallpaper');
+  wp.style.filter = `brightness(${brightness}%) contrast(${contrast}%)`;
+}
+
+function renderSettingsLanguage() {
+  const content = document.getElementById('settingsContent');
+  content.innerHTML = `
+    <div class="settings-header">${t('language')}</div>
+    <div class="language-options">
+      <div class="lang-option" onclick="setLanguage('zh')">
+        <span>中文</span>${currentLang === 'zh' ? '<span class="check">✓</span>' : ''}
+      </div>
+      <div class="lang-option" onclick="setLanguage('en')">
+        <span>English</span>${currentLang === 'en' ? '<span class="check">✓</span>' : ''}
+      </div>
+    </div>`;
+}
+function setLanguage(lang) {
+  currentLang = lang;
+  localStorage.setItem('lang', lang);
+  renderSettingsLanguage();
+  renderDock();
+  renderDesktop();
+  renderStore();
+  document.getElementById('settingsTitle').textContent = t('settings');
+  document.getElementById('paintTitle').textContent = t('paint');
+  document.getElementById('weatherTitle').textContent = t('weather');
+  document.getElementById('storeTitle').textContent = t('store');
+  document.getElementById('powerTitle').textContent = t('power');
+  showToast(lang === 'zh' ? '已切换为中文' : 'Switched to English');
+}
+
+function renderSettingsTheme() {
+  const wallpapers = [
+    { id: 'default', nameZh: '深空灰', nameEn: 'Dark Space', class: 'wallpaper-default' },
+    { id: 'dark', nameZh: '纯黑', nameEn: 'Pure Black', class: 'wallpaper-dark' },
+    { id: 'blue', nameZh: '午夜蓝', nameEn: 'Midnight Blue', class: 'wallpaper-blue' },
+    { id: 'green', nameZh: '森林绿', nameEn: 'Forest Green', class: 'wallpaper-green' },
+    { id: 'purple', nameZh: '梦幻紫', nameEn: 'Dream Purple', class: 'wallpaper-purple' },
+    { id: 'red', nameZh: '烈焰红', nameEn: 'Flame Red', class: 'wallpaper-red' },
+    { id: 'orange', nameZh: '活力橙', nameEn: 'Vitality Orange', class: 'wallpaper-orange' },
+    { id: 'teal', nameZh: '薄荷绿', nameEn: 'Mint Teal', class: 'wallpaper-teal' },
+    { id: 'pink', nameZh: '樱花粉', nameEn: 'Cherry Pink', class: 'wallpaper-pink' },
+  ];
+  const content = document.getElementById('settingsContent');
+  content.innerHTML = `
+    <div class="settings-header">${t('select_wallpaper')}</div>
+    <div class="wallpaper-grid">
+      ${wallpapers.map(w => `<div class="wallpaper-option ${w.class} ${currentWallpaper === w.id ? 'active' : ''}" onclick="setWallpaper('${w.id}')">
+        <div style="width:100%;height:100%;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;font-size:10px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,0.5);">${currentLang === 'zh' ? w.nameZh : w.nameEn}</div>
+      </div>`).join('')}
+    </div>`;
+}
+function setWallpaper(id) {
+  currentWallpaper = id;
+  localStorage.setItem('wallpaper', id);
+  const wp = document.getElementById('wallpaper');
+  wp.className = 'wallpaper wallpaper-' + id;
+  applyBrightness();
+  renderSettingsTheme();
+}
+
+function renderSettingsStorage() {
+  // Calculate real storage based on what's actually installed
+  let totalUsed = 0;
+  // Built-in apps
+  Object.values(appStorageSizes).forEach(s => totalUsed += s);
+  // Downloaded apps
+  downloadedApps.forEach(id => {
+    const app = storeApps.find(a => a.id === id);
+    if (app) totalUsed += 0.2; // each downloaded app ~0.2GB
+  });
+  // System + cache
+  const systemSize = 4.5;
+  const cacheSize = 0.7;
+  totalUsed += systemSize + cacheSize;
+  const freeSpace = Math.max(0, TOTAL_STORAGE - totalUsed);
+
+  const storageItems = [
+    { name: '系统固件', size: systemSize, color: '#9e9e9e' },
+    { name: '应用和数据', size: totalUsed - systemSize - cacheSize, color: '#ffd700' },
+    { name: '缓存', size: cacheSize, color: '#ff9800' },
+  ];
+
+  const content = document.getElementById('settingsContent');
+  content.innerHTML = `
+    <div class="storage-container">
+      <div class="storage-header">
+        <div class="storage-total">${t('storage')} ${t('total')} ${TOTAL_STORAGE}GB</div>
+        <div class="storage-used">${totalUsed.toFixed(1)} GB ${t('used')}</div>
+        <div class="storage-free">${freeSpace.toFixed(1)} GB ${t('free')}</div>
+      </div>
+      <div class="storage-cylinder" id="storageCylinder">
+        ${storageItems.map((item, i) => {
+          const pct = (item.size / TOTAL_STORAGE) * 100;
+          let bottom = 0;
+          for (let j = 0; j < i; j++) bottom += (storageItems[j].size / TOTAL_STORAGE) * 100;
+          return `<div class="cyl-layer" style="height:${pct}%;bottom:${bottom}%;background:${item.color};"></div>`;
+        }).join('')}
+      </div>
+      <ul class="storage-legend">
+        ${storageItems.map(item => {
+          const pct = ((item.size / TOTAL_STORAGE) * 100).toFixed(1);
+          return `<li>
+            <span class="legend-dot" style="background:${item.color}"></span>
+            <span class="legend-name">${item.name}</span>
+            <span class="legend-size">${item.size.toFixed(1)} GB (${pct}%)</span>
+          </li>`;
+        }).join('')}
+        <li>
+          <span class="legend-dot" style="background:#4caf50"></span>
+          <span class="legend-name">${t('free')}</span>
+          <span class="legend-size">${freeSpace.toFixed(1)} GB (${((freeSpace/TOTAL_STORAGE)*100).toFixed(1)}%)</span>
+        </li>
+      </ul>
+      <button class="clean-cache-btn" onclick="cleanCache()">${t('clean_cache')}</button>
+    </div>`;
+}
+function cleanCache() {
+  showToast(t('cleaning'));
+  setTimeout(() => {
+    showToast(t('cache_cleaned'));
+    renderSettingsStorage();
+  }, 1500);
+}
+
+function renderSettingsUsage() {
+  const startDate = new Date(parseInt(localStorage.getItem('usageStart') || Date.now()));
+  const dateStr = `${startDate.getFullYear()}/${startDate.getMonth()+1}/${startDate.getDate()}`;
+  const content = document.getElementById('settingsContent');
+  content.innerHTML = `
+    <div class="usage-display">
+      <div class="usage-label">${t('usage_title')}</div>
+      <div class="usage-time" id="usageDisplay">00:00:00</div>
+      <div class="usage-since">${t('since')} ${dateStr} | ${t('total_used')}</div>
+    </div>`;
+  startUsageTimer();
+}
+
+function renderSettingsAbout() {
+  const content = document.getElementById('settingsContent');
+  content.innerHTML = `
+    <div class="about-info">
+      <div class="about-icon">📱</div>
+      <h2>Gongzhan OS 16</h2>
+      <p>${t('about_text')}</p>
+      <p style="margin-top:8px;color:#999;font-size:13px;">${t('version')}</p>
+    </div>`;
+}
+
+// ========== STOPWATCH ==========
+let swState = { mode: 'stopwatch', running: false, startTime: 0, elapsed: 0, laps: [], cdTotal: 0, cdRemaining: 0, cdInterval: null, interval: null };
+
+function renderStopwatch() {
+  const content = document.getElementById('stopwatchContent');
+  content.innerHTML = `
+    <div class="stopwatch-container">
+      <div class="sw-tabs">
+        <button class="sw-tab ${swState.mode === 'stopwatch' ? 'active' : ''}" onclick="swSwitchMode('stopwatch')">${t('stopwatch_title')}</button>
+        <button class="sw-tab ${swState.mode === 'countdown' ? 'active' : ''}" onclick="swSwitchMode('countdown')">${t('countdown')}</button>
+        <button class="sw-tab ${swState.mode === 'world_clock' ? 'active' : ''}" onclick="swSwitchMode('world_clock')">${t('world_clock')}</button>
+      </div>
+      <div id="swBody"></div>
+    </div>`;
+  swRenderBody();
+}
+
+function swSwitchMode(mode) {
+  swState.mode = mode;
+  swState.running = false;
+  if (swState.interval) { clearInterval(swState.interval); swState.interval = null; }
+  if (swState.cdInterval) { clearInterval(swState.cdInterval); swState.cdInterval = null; }
+  renderStopwatch();
+}
+
+function swRenderBody() {
+  const body = document.getElementById('swBody');
+  if (!body) return;
+  if (swState.mode === 'stopwatch') {
+    const totalMs = swState.elapsed + (swState.running ? Date.now() - swState.startTime : 0);
+    const totalCs = Math.floor(totalMs / 10);
+    const cs = totalCs % 100;
+    const s = Math.floor(totalCs / 100) % 60;
+    const m = Math.floor(totalCs / 6000) % 60;
+    const h = Math.floor(totalCs / 360000);
+    body.innerHTML = `
+      <div class="sw-display">${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(cs).padStart(2,'0')}</div>
+      <div class="sw-controls">
+        ${swState.running
+          ? `<button class="sw-btn primary" onclick="swPause()">${t('pause')}</button>
+             <button class="sw-btn secondary" onclick="swLap()">${t('lap')}</button>`
+          : `<button class="sw-btn primary" onclick="swStart()">${t('start')}</button>
+             <button class="sw-btn secondary" onclick="swReset()">${t('reset')}</button>`}
+      </div>
+      <div class="sw-laps" id="swLaps"></div>`;
+    if (swState.laps.length > 0) {
+      document.getElementById('swLaps').innerHTML = swState.laps.map((l, i) =>
+        `<div class="sw-lap-item"><span>${t('lap')} ${i+1}</span><span>${l}</span></div>`
+      ).join('');
+    }
+    if (swState.running) {
+      swState.interval = setTimeout(() => swRenderBody(), 50);
+    }
+  } else if (swState.mode === 'countdown') {
+    const rem = swState.cdRemaining > 0 ? swState.cdRemaining : (swState.cdTotal || 0);
+    const totalCs = Math.floor(rem / 10);
+    const cs = totalCs % 100;
+    const s = Math.floor(totalCs / 100) % 60;
+    const m = Math.floor(totalCs / 6000);
+    body.innerHTML = `
+      <div class="cd-input">
+        <input type="number" id="cdMin" value="${m}" min="0" max="99" placeholder="00">:
+        <input type="number" id="cdSec" value="${s}" min="0" max="59" placeholder="00">
+      </div>
+      <div class="sw-display">${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(cs).padStart(2,'0')}</div>
+      <div class="sw-controls">
+        ${swState.running
+          ? `<button class="sw-btn primary" onclick="cdPause()">${t('pause')}</button>
+             <button class="sw-btn secondary" onclick="cdReset()">${t('reset')}</button>`
+          : `<button class="sw-btn primary" onclick="cdStart()">${t('start')}</button>`}
+      </div>`;
+    if (swState.running) {
+      swState.cdInterval = setTimeout(() => swRenderBody(), 50);
+    }
+  } else if (swState.mode === 'world_clock') {
+    const cities = [
+      { name: '北京', tz: 8 }, { name: '东京', tz: 9 }, { name: '首尔', tz: 9 },
+      { name: '伦敦', tz: 0 }, { name: '巴黎', tz: 1 }, { name: '纽约', tz: -5 },
+      { name: '洛杉矶', tz: -8 }, { name: '悉尼', tz: 10 },
+    ];
+    const now = new Date();
+    body.innerHTML = `<div class="world-clock-list">${cities.map(c => {
+      const utc = now.getTime() + now.getTimezoneOffset() * 60000;
+      const cityTime = new Date(utc + c.tz * 3600000);
+      const h = cityTime.getHours();
+      const m = String(cityTime.getMinutes()).padStart(2,'0');
+      const period = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 || 12;
+      return `<div class="wc-item">
+        <span class="wc-city">${c.name}</span>
+        <span class="wc-time">${String(h).padStart(2,'0')}:${m}<span class="wc-period"> ${period}</span></span>
+      </div>`;
+    }).join('')}</div>`;
+    swState.interval = setTimeout(() => swRenderBody(), 30000);
+  }
+}
+
+function swStart() { swState.running = true; swState.startTime = Date.now(); swRenderBody(); }
+function swPause() { swState.elapsed += Date.now() - swState.startTime; swState.running = false; swRenderBody(); }
+function swReset() { swState.elapsed = 0; swState.laps = []; swRenderBody(); }
+function swLap() {
+  const totalMs = swState.elapsed + (swState.running ? Date.now() - swState.startTime : 0);
+  const totalCs = Math.floor(totalMs / 10);
+  const cs = totalCs % 100;
+  const s = Math.floor(totalCs / 100) % 60;
+  const m = Math.floor(totalCs / 6000) % 60;
+  const h = Math.floor(totalCs / 360000);
+  swState.laps.unshift(`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(cs).padStart(2,'0')}`);
+  swRenderBody();
+}
+
+function cdStart() {
+  const min = parseInt(document.getElementById('cdMin').value) || 0;
+  const sec = parseInt(document.getElementById('cdSec').value) || 0;
+  swState.cdTotal = (min * 60 + sec) * 1000;
+  swState.cdRemaining = swState.cdTotal;
+  swState.running = true;
+  swState.startTime = Date.now();
+  swRenderBody();
+}
+function cdPause() {
+  swState.cdRemaining -= Date.now() - swState.startTime;
+  swState.running = false;
+  swRenderBody();
+}
+function cdReset() {
+  swState.running = false;
+  swState.cdRemaining = 0;
+  swState.cdTotal = 0;
+  swRenderBody();
+}
+
+// ========== PAINT ==========
+let paintState = { color: '#333', size: 5, mode: 'brush', drawing: false };
+function initPaint() {
+  const toolbar = document.getElementById('paintToolbar');
+  const colors = ['#333','#e53935','#1e88e5','#43a047','#fb8c00','#8e24aa','#00acc1','#fdd835'];
+  toolbar.innerHTML = `
+    <button class="pt-btn ${paintState.mode === 'brush' ? 'active' : ''}" onclick="setPaintMode('brush')">🖌️</button>
+    <button class="pt-btn ${paintState.mode === 'eraser' ? 'active' : ''}" onclick="setPaintMode('eraser')">🧹</button>
+    <div class="color-options">
+      ${colors.map(c => `<div class="color-dot ${paintState.color === c ? 'active' : ''}" style="background:${c}" onclick="setPaintColor('${c}')"></div>`).join('')}
+    </div>
+    <span style="font-size:12px;color:#666;">${t('brush_size')}</span>
+    <input type="range" class="brush-size-slider" min="1" max="30" value="${paintState.size}" oninput="setPaintSize(this.value)">
+    <button class="pt-btn" onclick="clearCanvas()" style="margin-left:auto;">${t('clear')}</button>
+  `;
+  const canvas = document.getElementById('paintCanvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  canvas.onmousedown = e => { paintState.drawing = true; ctx.beginPath(); ctx.moveTo(e.offsetX, e.offsetY); };
+  canvas.onmousemove = e => { if (!paintState.drawing) return; ctx.lineTo(e.offsetX, e.offsetY); ctx.stroke(); };
+  canvas.onmouseup = () => paintState.drawing = false;
+  canvas.ontouchstart = e => { e.preventDefault(); const t = e.touches[0]; paintState.drawing = true; ctx.beginPath(); ctx.moveTo(t.clientX - canvas.getBoundingClientRect().left, t.clientY - canvas.getBoundingClientRect().top); };
+  canvas.ontouchmove = e => { e.preventDefault(); if (!paintState.drawing) return; const t = e.touches[0]; ctx.lineTo(t.clientX - canvas.getBoundingClientRect().left, t.clientY - canvas.getBoundingClientRect().top); ctx.stroke(); };
+  canvas.ontouchend = () => paintState.drawing = false;
+}
+function setPaintMode(m) { paintState.mode = m; const ctx = document.getElementById('paintCanvas').getContext('2d'); ctx.globalCompositeOperation = m === 'eraser' ? 'destination-out' : 'source-over'; ctx.strokeStyle = m === 'eraser' ? '#fff' : paintState.color; ctx.lineWidth = m === 'eraser' ? 20 : paintState.size; initPaint(); }
+function setPaintColor(c) { paintState.color = c; const ctx = document.getElementById('paintCanvas').getContext('2d'); ctx.strokeStyle = c; ctx.globalCompositeOperation = 'source-over'; initPaint(); }
+function setPaintSize(v) { paintState.size = v; const ctx = document.getElementById('paintCanvas').getContext('2d'); ctx.lineWidth = paintState.mode === 'eraser' ? 20 : v; }
+function clearCanvas() { const c = document.getElementById('paintCanvas'); c.getContext('2d').fillStyle = '#fff'; c.getContext('2d').fillRect(0,0,c.width,c.height); }
+
+// ========== APP STORE ==========
+function renderStore() {
+  const content = document.getElementById('storeContent');
+  content.innerHTML = `
+    <div class="store-search"><input type="text" placeholder="${t('search')}" id="storeSearch" oninput="filterStore()"></div>
+    <div class="store-apps" id="storeAppsList"></div>`;
+  filterStore();
+}
+
+function filterStore() {
+  const query = (document.getElementById('storeSearch')?.value || '').toLowerCase();
+  const list = document.getElementById('storeAppsList');
+  if (!list) return;
+  list.innerHTML = storeApps.filter(a => {
+    const name = a.name.toLowerCase();
+    const desc = (currentLang === 'zh' ? a.descZh : a.descEn).toLowerCase();
+    return name.includes(query) || desc.includes(query);
+  }).map(app => {
+    const isDownloaded = downloadedApps.includes(app.id);
+    return `<div class="store-app-item">
+      <div class="store-app-icon" style="background:${app.color}">${app.icon}</div>
+      <div class="store-app-info">
+        <div class="store-app-name">${app.name}</div>
+        <div class="store-app-desc">${currentLang === 'zh' ? app.descZh : app.descEn}</div>
+      </div>
+      ${isDownloaded
+        ? `<button class="store-app-btn installed" onclick="showToast('${t('open')}')">${t('open')}</button>`
+        : `<button class="store-app-btn" onclick="showInstaller('${app.id}','${app.name}','${app.icon}','${app.url}')">${t('download')}</button>`}
+    </div>`;
+  }).join('');
+}
+
+// ========== INSTALLER ==========
+let pendingInstall = null;
+function showInstaller(id, name, icon, url) {
+  pendingInstall = { id, name, icon, url };
+  document.getElementById('installerIcon').textContent = icon;
+  document.getElementById('installerAppName').textContent = name;
+  document.getElementById('installerOverlay').classList.add('active');
+  document.getElementById('installerProgress').style.display = 'none';
+  document.querySelector('.installer-top').style.display = 'block';
+  document.querySelector('.installer-perm').style.display = 'block';
+  document.querySelector('.installer-actions').style.display = 'flex';
+}
+
+function closeInstaller() {
+  document.getElementById('installerOverlay').classList.remove('active');
+  pendingInstall = null;
+}
+
+function confirmInstall() {
+  if (!pendingInstall) return;
+  document.querySelector('.installer-top').style.display = 'none';
+  document.querySelector('.installer-perm').style.display = 'none';
+  document.querySelector('.installer-actions').style.display = 'none';
+  document.getElementById('installerProgress').style.display = 'block';
+  const fill = document.getElementById('installerProgFill');
+  const text = document.getElementById('installerProgText');
+  let prog = 0;
+  const timer = setInterval(() => {
+    prog += Math.random() * 15 + 5;
+    if (prog >= 100) {
+      prog = 100;
+      clearInterval(timer);
+      text.textContent = t('install_complete');
+      fill.style.width = '100%';
+      setTimeout(() => {
+        // Actually install
+        downloadedApps.push(pendingInstall.id);
+        localStorage.setItem('downloadedApps', JSON.stringify(downloadedApps));
+        closeInstaller();
+        renderStore();
+        renderDesktop();
+        showToast(`${pendingInstall.name} ${t('install_complete')}`);
+        pendingInstall = null;
+      }, 800);
+    } else {
+      fill.style.width = prog + '%';
+      text.textContent = `${t('installing')} ${Math.floor(prog)}%`;
+    }
+  }, 100);
+}
+
+// ========== TOAST ==========
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('active');
+  setTimeout(() => t.classList.remove('active'), 2000);
+}
+
+// ========== KEYBOARD SHORTCUT ==========
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    closeAllApps();
+    document.querySelectorAll('#dynamicApps .app-window').forEach(w => w.classList.remove('active'));
+    activeApp = null;
+  }
+});
+
+// ========== INIT ==========
+function init() {
+  updateTime();
+  setInterval(updateTime, 1000);
+  initLockScreen();
+  initStatusBar();
+  applyBrightness();
+  // Set wallpaper
+  const wp = document.getElementById('wallpaper');
+  wp.className = 'wallpaper wallpaper-' + currentWallpaper;
+  // Font size
+  document.body.style.fontSize = fontSize + 'px';
+}
+
+init();
+</script>
+</body>
+</html>

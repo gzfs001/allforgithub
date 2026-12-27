@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>高级计算器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #1a1a2e;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Segoe UI', sans-serif;
+  }
+
+  .calc-container {
+    width: 380px;
+    background: #16213e;
+    border-radius: 20px;
+    padding: 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 40px rgba(100,100,255,0.1);
+  }
+
+  /* 显示区 */
+  .display {
+    background: #0a0a23;
+    border-radius: 12px;
+    padding: 15px 20px;
+    margin-bottom: 15px;
+    min-height: 100px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .display .expr {
+    color: #888;
+    font-size: 18px;
+    text-align: right;
+    min-height: 28px;
+    word-break: break-all;
+  }
+
+  .display .result {
+    color: #fff;
+    font-size: 36px;
+    text-align: right;
+    font-weight: 300;
+    min-height: 46px;
+    word-break: break-all;
+  }
+
+  /* 代码执行动画区 */
+  .code-overlay {
+    display: none;
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: #0a0a23;
+    border-radius: 12px;
+    padding: 12px 16px;
+    overflow-y: auto;
+    z-index: 10;
+  }
+
+  .code-overlay.active { display: block; }
+
+  .code-line {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 11px;
+    line-height: 1.7;
+    color: #0f0;
+    white-space: nowrap;
+    opacity: 0;
+    animation: fadeIn 0.15s forwards;
+  }
+
+  .code-line.warn { color: #ff0; }
+  .code-line.err  { color: #f44; }
+  .code-line.info { color: #0af; }
+  .code-line.dim  { color: #4a4; }
+
+  @keyframes fadeIn { to { opacity: 1; } }
+
+  .cursor-blink {
+    display: inline-block;
+    width: 7px; height: 14px;
+    background: #0f0;
+    animation: blink 0.6s infinite;
+    vertical-align: middle;
+    margin-left: 2px;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* 按键区 */
+  .btn-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  .btn {
+    height: 60px;
+    border: none;
+    border-radius: 12px;
+    font-size: 22px;
+    cursor: pointer;
+    transition: all 0.15s;
+    color: #fff;
+    user-select: none;
+  }
+
+  .btn:active { transform: scale(0.93); }
+
+  .btn.gray {
+    background: #3a3a5c;
+  }
+  .btn.gray:hover { background: #4a4a6c; }
+
+  .btn.dark {
+    background: #2a2a4a;
+    font-size: 20px;
+  }
+  .btn.dark:hover { background: #3a3a5a; }
+
+  .btn.orange {
+    background: #e07c3a;
+    font-size: 24px;
+  }
+  .btn.orange:hover { background: #f08c4a; }
+
+  .btn.wide { grid-column: span 2; }
+</style>
+</head>
+<body>
+
+<div class="calc-container">
+  <div class="display">
+    <div class="expr" id="expr"></div>
+    <div class="result" id="result">0</div>
+
+    <!-- 代码执行动画覆盖层 -->
+    <div class="code-overlay" id="codeOverlay"></div>
+  </div>
+
+  <div class="btn-grid">
+    <button class="btn gray"  onclick="press('AC')">AC</button>
+    <button class="btn gray"  onclick="press('+/-')">+/-</button>
+    <button class="btn gray"  onclick="press('%')">%</button>
+    <button class="btn orange" onclick="press('/')">÷</button>
+
+    <button class="btn dark" onclick="press('7')">7</button>
+    <button class="btn dark" onclick="press('8')">8</button>
+    <button class="btn dark" onclick="press('9')">9</button>
+    <button class="btn orange" onclick="press('*')">×</button>
+
+    <button class="btn dark" onclick="press('4')">4</button>
+    <button class="btn dark" onclick="press('5')">5</button>
+    <button class="btn dark" onclick="press('6')">6</button>
+    <button class="btn orange" onclick="press('-')">−</button>
+
+    <button class="btn dark" onclick="press('1')">1</button>
+    <button class="btn dark" onclick="press('2')">2</button>
+    <button class="btn dark" onclick="press('3')">3</button>
+    <button class="btn orange" onclick="press('+')">+</button>
+
+    <button class="btn dark wide" onclick="press('0')">0</button>
+    <button class="btn dark" onclick="press('.')">.</button>
+    <button class="btn orange" onclick="press('=')">=</button>
+  </div>
+</div>
+
+<script>
+// ====== 计算器逻辑 ======
+let currentExpr = '';
+let lastResult = '0';
+let justCalculated = false;
+
+const exprEl  = document.getElementById('expr');
+const resultEl = document.getElementById('result');
+const overlay  = document.getElementById('codeOverlay');
+
+function press(key) {
+  if (key === 'AC') {
+    currentExpr = '';
+    lastResult = '0';
+    justCalculated = false;
+    exprEl.textContent = '';
+    resultEl.textContent = '0';
+    return;
+  }
+
+  if (key === '+/-') {
+    if (currentExpr && !isNaN(currentExpr.slice(-1))) {
+      currentExpr = currentExpr.startsWith('-') ? currentExpr.slice(1) : '-' + currentExpr;
+    }
+    exprEl.textContent = currentExpr;
+    return;
+  }
+
+  if (key === '%') {
+    currentExpr += '%';
+    exprEl.textContent = currentExpr;
+    return;
+  }
+
+  if (key === '=') {
+    if (!currentExpr) return;
+    calculate(currentExpr);
+    return;
+  }
+
+  // 数字和运算符
+  if (justCalculated && '0123456789'.includes(key)) {
+    currentExpr = key;
+    justCalculated = false;
+  } else {
+    currentExpr += key;
+  }
+  exprEl.textContent = currentExpr;
+}
+
+function calculate(expr) {
+  // 显示表达式
+  exprEl.textContent = expr + ' =';
+  resultEl.textContent = '计算中...';
+
+  // 启动代码动画
+  showCodeAnimation(expr, () => {
+    // 动画结束后显示瞎算结果
+    const fakeResult = getFakeResult(expr);
+    resultEl.textContent = fakeResult;
+    currentExpr = '';
+    justCalculated = true;
+  });
+}
+
+// ====== 瞎算核心 ======
+function getFakeResult(expr) {
+  // 用表达式作为种子，保证同一表达式结果"稳定"
+  let seed = 0;
+  for (let i = 0; i < expr.length; i++) {
+    seed = (seed * 31 + expr.charCodeAt(i)) >>> 0;
+  }
+
+  // 多种变换策略
+  const strategies = [
+    () => {
+      const r = ((seed % 90000) - 45000) / 100;
+      return r.toFixed(3);
+    },
+    () => {
+      const r = (seed % 1000000) / 7.13 + 42;
+      return r.toFixed(2);
+    },
+    () => {
+      const r = Math.abs(Math.sin(seed) * 9999 + Math.cos(seed >> 8) * 888);
+      return r.toFixed(4);
+    },
+    () => {
+      const r = (seed * 0.00314 + 666) % 9999;
+      return r.toFixed(1);
+    },
+    () => {
+      const r = ((seed ^ 0xDEADBEEF) % 50000) / 3.33;
+      return r.toFixed(3);
+    },
+    () => {
+      const base = parseFloat(expr.replace(/[^0-9.]/g, '')) || 1;
+      const r = base * (seed % 97 + 3) / 13.37 + (seed % 1000);
+      return r.toFixed(2);
+    },
+    () => {
+      const r = Math.pow(seed % 50 + 1, 2.5) + seed % 999;
+      return r.toFixed(2);
+    },
+    () => {
+      const r = (seed * 7.777 + 12345.6789) % 88888;
+      return r.toFixed(4);
+    }
+  ];
+
+  const idx = seed % strategies.length;
+  return strategies[idx]();
+}
+
+// ====== 代码执行动画 ======
+function showCodeAnimation(expr, onDone) {
+  overlay.innerHTML = '';
+  overlay.classList.add('active');
+
+  const codeLines = generateCodeLines(expr);
+  let i = 0;
+
+  function addLine() {
+    if (i >= codeLines.length) {
+      // 全部显示完后，停留一小会儿，然后收起
+      setTimeout(() => {
+        overlay.classList.remove('active');
+        onDone();
+      }, 500);
+      return;
+    }
+
+    const item = codeLines[i];
+    const div = document.createElement('div');
+    div.className = 'code-line' + (item.cls ? ' ' + item.cls : '');
+    div.textContent = item.text;
+    overlay.appendChild(div);
+    overlay.scrollTop = overlay.scrollHeight;
+
+    i++;
+    // 随机速度，看起来更真实
+    const delay = 50 + Math.random() * 120;
+    setTimeout(addLine, delay);
+  }
+
+  addLine();
+}
+
+function generateCodeLines(expr) {
+  const escaped = expr.replace(/"/g, '\\"');
+  const lines = [];
+
+  // 第一阶段：初始化
+  lines.push({ text: '>>> INIT_CALC_ENGINE v4.2.1', cls: 'info' });
+  lines.push({ text: `>>> Loading expression: "${escaped}"`, cls: 'dim' });
+  lines.push({ text: '>>> [✓] Tokenizer initialized', cls: 'dim' });
+  lines.push({ text: '>>> [✓] Parser state: READY', cls: 'dim' });
+  lines.push({ text: '' });
+
+  // 第二阶段：解析
+  lines.push({ text: '>>> Starting lexical analysis...', cls: 'info' });
+  lines.push({ text: `>>> Token[0]: NUMBER  "${expr.match(/[\d.]+/)?.[0] || 'N/A'}"` });
+  lines.push({ text: `>>> Token[1]: OPERATOR  "${expr.match(/[+\-*/%]/)?.[0] || 'N/A'}"` });
+  lines.push({ text: `>>> Token[2]: NUMBER  "${expr.match(/[\d.]+/g)?.[1] || 'N/A'}"` });
+  lines.push({ text: '>>> [✓] Syntax tree built successfully', cls: 'dim' });
+  lines.push({ text: '' });
+
+  // 第三阶段：计算核心
+  lines.push({ text: '>>> Invoking arithmetic core...', cls: 'info' });
+  lines.push({ text: '>>> [CORE] Allocating workspace...', cls: 'dim' });
+  lines.push({ text: '>>> [CORE] Performing operand analysis...' });
+  lines.push({ text: '>>> [CORE] Precision mode: EXTENDED (80-bit)' });
+  lines.push({ text: '>>> [CORE] Applying algebraic transformations...' });
+  lines.push({ text: '>>> [⚠]  Intermediate overflow detected — applying compensation', cls: 'warn' });
+  lines.push({ text: '>>> [CORE] Recalculating with fallback method...' });
+  lines.push({ text: '>>> [✓] Converged after 3 iterations', cls: 'dim' });
+  lines.push({ text: '' });
+
+  // 第四阶段：优化与验证
+  lines.push({ text: '>>> Running result validation...', cls: 'info' });
+  lines.push({ text: '>>> [VAL] Cross-checking with secondary engine...' });
+  lines.push({ text: '>>> [⚠]  Minor discrepancy detected (2.3e-4), adjusting...', cls: 'warn' });
+  lines.push({ text: '>>> [VAL] Result stabilized.' });
+  lines.push({ text: '>>> [VAL] Confidence: 99.97%', cls: 'dim' });
+  lines.push({ text: '' });
+
+  // 第五阶段：输出
+  lines.push({ text: '>>> [✓] COMPUTATION COMPLETE', cls: 'info' });
+  lines.push({ text: '>>> Returning result to UI...', cls: 'dim' });
+
+  return lines;
+}
+
+// ====== 键盘支持 ======
+document.addEventListener('keydown', (e) => {
+  const key = e.key;
+  if ('0123456789'.includes(key)) press(key);
+  else if (key === '+') press('+');
+  else if (key === '-') press('-');
+  else if (key === '*') press('*');
+  else if (key === '/') { e.preventDefault(); press('/'); }
+  else if (key === '.') press('.');
+  else if (key === 'Enter' || key === '=') press('=');
+  else if (key === 'Escape' || key === 'c' || key === 'C') press('AC');
+  else if (key === 'Backspace') {
+    currentExpr = currentExpr.slice(0, -1);
+    exprEl.textContent = currentExpr;
+  }
+});
+</script>
+
+</body>
+</html>

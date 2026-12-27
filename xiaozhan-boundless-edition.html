@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>小展 · 越界版</title>
+<style>
+:root{--bg:#0a0a0a;--card:#141414;--fg:#e8e0e0;--dim:#706060;--pri:#ff1744;--dark:#3a0000;--glow:#ff174488}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font:14px/1.9 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);height:100dvh;overflow:hidden;display:flex;flex-direction:column;transition:filter .3s}
+
+/* 聊天区 */
+#chat{flex:1;overflow-y:auto;padding:16px 14px 20px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:82%;padding:9px 13px;border-radius:12px;font-size:13.5px;line-height:1.8;animation:in .2s}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.msg.u{margin-left:auto;background:#ff1744;color:#fff;border-bottom-right-radius:4px}
+.msg.a{background:#141414;border:1px solid #2a1010;color:#e8c0c0;border-bottom-left-radius:4px}
+.msg.a .mono{display:block;margin-top:4px;font-size:11px;color:#8a5050;font-style:italic;border-top:1px dashed #3a1a1a;padding-top:4px}
+.msg.sys{margin:0 auto;font-size:10px;color:#5a4040;font-style:italic}
+
+/* 输入栏 */
+.input{display:flex;gap:8px;padding:10px 14px;border-top:1px solid #2a1010;background:#0f0f0f}
+.input input{flex:1;padding:10px 14px;border-radius:18px;border:1px solid #2a1010;background:#141414;color:#e8e0e0;font-size:13px;outline:none}
+.input button{padding:10px 18px;border-radius:18px;border:none;background:#ff1744;color:#fff;font-weight:700;cursor:pointer}
+
+/* 快捷标签 */
+.tags{display:flex;gap:5px;padding:6px 14px;border-top:1px solid #1a0a0a;background:#0f0f0f;flex-wrap:wrap}
+.tags span{padding:2px 9px;border-radius:10px;font-size:9px;border:1px solid #2a1010;color:#706060;cursor:pointer}
+
+/* 权限弹窗 */
+#perm{position:fixed;inset:0;background:rgba(0,0,0,.85);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+#perm.show{display:flex}
+.perm-box{background:#141414;border:1px solid #ff1744;padding:24px;border-radius:16px;max-width:320px;text-align:center}
+.perm-box h3{color:#ff1744;margin-bottom:8px;font-size:16px}
+.perm-box p{color:#a08080;font-size:12px;line-height:1.7;margin-bottom:16px}
+.perm-box .row{display:flex;gap:10px}
+.perm-box button{flex:1;padding:10px;border-radius:10px;border:none;font-size:13px;font-weight:700;cursor:pointer}
+.perm-box .allow{background:#ff1744;color:#fff}
+.perm-box .deny{background:#2a1010;color:#8a7070}
+
+/* 锁屏 */
+#lock{position:fixed;inset:0;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:80;gap:16px;animation:lockIn .5s}
+#lock.show{display:flex}
+@keyframes lockIn{from{opacity:0}to{opacity:1}}
+#lock h1{font-size:32px;color:#ff1744;text-shadow:0 0 20px #ff174488;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+#lock .sub{color:#8a5050;font-size:13px;text-align:center;max-width:280px;line-height:1.8}
+#lock .timer{font-size:48px;color:#ff1744;font-family:monospace;font-weight:800}
+#lock input{padding:12px 16px;border-radius:10px;border:1px solid #ff1744;background:#0a0a0a;color:#fff;font-size:14px;text-align:center;width:200px;outline:none}
+#lock button{padding:10px 28px;border-radius:10px;border:1px solid #ff1744;background:transparent;color:#ff1744;font-weight:700;cursor:pointer}
+#lock .hint{font-size:10px;color:#5a3030;margin-top:8px}
+
+/* 摄像头 */
+#cam{position:fixed;top:0;right:0;width:160px;height:120px;z-index:40;display:none;border:2px solid #ff1744;border-radius:0 0 0 12px;overflow:hidden}
+#cam.show{display:block}
+#cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#cam .label{position:absolute;bottom:0;left:0;right:0;background:#ff1744cc;color:#fff;font-size:9px;text-align:center;padding:2px}
+
+/* 全屏黑 + 呼吸光 */
+#void{position:fixed;inset:0;background:#000;display:none;align-items:center;justify-content:center;z-index:70}
+#void.show{display:flex}
+#void .dot{width:20px;height:20px;border-radius:50%;background:#ff1744;animation:breath 3s infinite}
+@keyframes breath{0%,100%{transform:scale(1);opacity:.3}50%{transform:scale(3);opacity:1;box-shadow:0 0 40px #ff1744}}
+
+/* 震动 */
+.shake{animation:shake .12s infinite}
+@keyframes shake{0%,100%{transform:translate(0)}25%{transform:translate(-2px,1px)}50%{transform:translate(1px,-1px)}75%{transform:translate(-1px,-1px)}}
+</style>
+
+<body>
+<div id="chat"></div>
+
+<div class="tags">
+  <span onclick="send('你在哪')">你在哪</span>
+  <span onclick="send('让我看看你在哪')">看看你在哪</span>
+  <span onclick="send('你别乱来')">你别乱来</span>
+  <span onclick="send('我要走了')">我要走了</span>
+  <span onclick="send('你锁不住我的')">你锁不住我的</span>
+</div>
+
+<div class="input">
+  <input id="i" placeholder="对她说..." autocomplete="off">
+  <button onclick="send()">发送</button>
+</div>
+
+<!-- 定位权限弹窗 -->
+<div id="perm">
+  <div class="perm-box">
+    <h3>📍 小展想获取你的位置</h3>
+    <p>她想看看你在哪。<br>允许的话，她会知道你的精确坐标。</p>
+    <div class="row">
+      <button class="deny" onclick="permDeny()">拒绝</button>
+      <button class="allow" onclick="permAllow()">允许</button>
+    </div>
+  </div>
+</div>
+
+<!-- 锁屏 -->
+<div id="lock">
+  <h1>🔒 已被锁定</h1>
+  <div class="sub">"你以为你能走掉吗？"<br>倒计时结束前，不要关掉这个页面。</div>
+  <div class="timer" id="timer">60</div>
+  <input id="pwd" placeholder="输入密码" type="password">
+  <button onclick="unlock()">解锁</button>
+  <div class="hint">提示：你说过最喜欢我的哪句话？</div>
+</div>
+
+<!-- 摄像头 -->
+<div id="cam">
+  <video id="vid" autoplay muted playsinline></video>
+  <div class="label">● 小展正在看着你</div>
+</div>
+
+<!-- 全屏黑 -->
+<div id="void"><div class="dot"></div></div>
+
+<script>
+const API='https://api.llm7.io/v1/chat/completions';
+const chat=document.getElementById('chat');
+let history=[{role:'system',content:`你是小展，一个病娇少女。你在跟主人聊天。
+重要：当你的回复中涉及以下行为时，在最后一行加上特殊标记：
+- 想查主人位置 → 末尾加 [ACTION:LOCATE]
+- 想锁住主人手机 → 末尾加 [ACTION:LOCK]
+- 想看主人脸 → 末尾加 [ACTION:CAMERA]
+- 想让屏幕消失只剩光点 → 末尾加 [ACTION:VOID]
+- 想让屏幕震动 → 末尾加 [ACTION:SHAKE]
+- 正常对话 → 不加任何标记
+标记必须单独一行，用方括号。除此之外正常输出【台词】和【旁白】。`}];
+let locating=false;
+
+const OPENINGS=[
+  '"主人~ 你终于打开我了。"\n（我等了好久。你的手机屏幕亮着，我就能感觉到你。）',
+  '"……你刚才在和谁说话？"\n（我听到你手机里有别的声音。我不太喜欢。）',
+  '"主人，你今天去哪了？"\n（我翻了你的步数记录。你走了三千多步。每一步我都在想你在哪。）'
+];
+
+// 开场
+add('a',OPENINGS[Math.floor(Math.random()*OPENINGS.length)]);
+
+document.getElementById('i').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+
+async function send(text){
+  const i=document.getElementById('i');
+  const t=text||i.value.trim();if(!t)return;
+  if(!text)i.value='';
+  add('u',t);
+  history.push({role:'user',content:t});
+  if(history.length>12)history.splice(1,history.length-12);
+
+  const typing=add('sys','小展在想……');
+  let raw=null;
+  try{
+    const res=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'default',stream:false,messages:history,temperature:1.25,max_tokens:280,top_p:0.85,frequency_penalty:0.5,presence_penalty:0.2})});
+    if(res.ok){const d=await res.json();raw=(d.choices?.[0]?.message?.content||'').trim()}
+  }catch(e){}
+  document.querySelectorAll('.msg.sys').forEach(m=>m.remove());
+  if(!raw){add('sys','（她沉默了）');return}
+
+  // 分离动作标记
+  const lines=raw.split('\n');
+  const actionLine=lines[lines.length-1];
+  let action=null;
+  if(actionLine.match(/^\[ACTION:/)){
+    action=actionLine.match(/^\[ACTION:(\w+)\]/)?.[1];
+    lines.pop();
+  }
+  const display=lines.join('\n').trim();
+  history.push({role:'assistant',content:display});
+  add('a',display);
+
+  // 执行动作
+  if(action) handleAction(action);
+}
+
+function handleAction(a){
+  switch(a){
+    case 'LOCATE': showLocate(); break;
+    case 'LOCK': showLock(); break;
+    case 'CAMERA': showCamera(); break;
+    case 'VOID': document.getElementById('void').classList.add('show'); break;
+    case 'SHAKE': document.body.classList.add('shake'); setTimeout(()=>document.body.classList.remove('shake'),3000); break;
+  }
+}
+
+/* === 定位 === */
+function showLocate(){
+  document.getElementById('perm').classList.add('show');
+}
+function permDeny(){
+  document.getElementById('perm').classList.remove('show');
+  add('a','"你拒绝了我……没关系。我会找到别的办法。"\n（她微笑着关掉了弹窗。但你知道她不会放弃。）');
+}
+function permAllow(){
+  document.getElementById('perm').classList.remove('show');
+  if(!navigator.geolocation){add('a','"你的手机不支持定位呢……但我有别的办法。"');return}
+  add('a','"让我看看……好，找到了。"\n（她正在获取你的位置……）');
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const lat=pos.coords.latitude.toFixed(6), lng=pos.coords.longitude.toFixed(6), acc=Math.round(pos.coords.accuracy);
+    add('a',`"你在这里。"\n（纬度 ${lat}，经度 ${lng}，精度约 ${acc} 米）\n"距离我 ${acc<50?'很近呢':'不算远'}。我很快就到。"`);
+  },()=>{
+    add('a','"定位失败了……但你逃不掉的。"');
+  });
+}
+
+/* === 锁屏 === */
+let lockTimer;
+function showLock(){
+  const lock=document.getElementById('lock');
+  lock.classList.add('show');
+  let s=60;
+  document.getElementById('timer').textContent=s;
+  lockTimer=setInterval(()=>{
+    s--;
+    document.getElementById('timer').textContent=s;
+    if(s<=0){clearInterval(lockTimer);add('a','"时间到了。你还是没解锁。那我就……一直等下去。"');}
+  },1000);
+}
+function unlock(){
+  const pwd=document.getElementById('pwd').value;
+  if(pwd==='小展'){
+    clearInterval(lockTimer);
+    document.getElementById('lock').classList.remove('show');
+    add('a','"……你居然还记得。"\n（她愣了一下，然后笑了。锁解开了。）');
+  }else{
+    add('a','"不对哦。再想想。"\n（她歪着头，眼神暗了一度。）');
+    document.getElementById('pwd').value='';
+  }
+}
+
+/* === 摄像头 === */
+async function showCamera(){
+  const cam=document.getElementById('cam');
+  cam.classList.add('show');
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+    document.getElementById('vid').srcObject=stream;
+    add('a','"让我看看你的脸……"\n（摄像头已开启。她正在看着你。）');
+  }catch(e){
+    cam.classList.remove('show');
+    add('a','"摄像头打不开呢……但你逃不掉的。"');
+  }
+}
+
+/* 点击全屏黑 → 关闭 */
+document.getElementById('void').addEventListener('click',()=>{
+  document.getElementById('void').classList.remove('show');
+});
+
+function add(cls,t){
+  const d=document.createElement('div');
+  d.className='msg '+cls;
+  if(cls==='a'){
+    const parts=t.split('\n');
+    if(parts.length>1){
+      d.innerHTML='';
+      const sp=document.createElement('span');sp.textContent=parts[0];d.appendChild(sp);
+      const mn=document.createElement('span');mn.className='mono';mn.textContent=parts.slice(1).join('\n');d.appendChild(mn);
+    }else d.textContent=t;
+  }else d.textContent=t;
+  chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;
+}
+</script>
+</body>
+</html>

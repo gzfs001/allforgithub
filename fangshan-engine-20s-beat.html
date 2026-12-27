@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方山引擎 · 20秒节拍版</title>
+<style>
+:root{--bg:#0c0c18;--card:#13132a;--fg:#e6e6f0;--dim:#777;--pri:#10a37f;--bad:#ef4444;--warn:#f59e0b;--cyan:#06b6d4}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);height:100dvh;display:flex;flex-direction:column}
+.top{padding:10px 14px;background:var(--card);border-bottom:1px solid #222;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.top h1{font-size:15px;font-weight:700}.top h1 b{color:var(--pri)}
+.stat{font-size:12px;color:var(--dim)}.stat b{color:var(--pri);font-family:monospace}
+#state{font-size:12px;padding:3px 10px;border-radius:10px;background:#1c1c33;color:var(--dim)}
+#state.run{color:var(--pri)}#state.err{color:var(--bad)}#state.rest{color:var(--cyan)}
+.bar{display:flex;gap:8px;padding:8px 14px;background:var(--card);border-bottom:1px solid #222;flex-wrap:wrap;align-items:center}
+button{padding:8px 16px;border-radius:18px;border:none;font-weight:600;cursor:pointer;font-size:13px;pointer-events:auto}
+.btn-run{background:var(--pri);color:#fff}.btn-run:disabled{background:#333;cursor:not-allowed}
+.btn-stop{background:var(--bad);color:#fff;display:none}.btn-stop.show{display:inline-block}
+.btn-dl{background:var(--cyan);color:#000}
+#chat{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.b{width:fit-content;max-width:85%;padding:8px 12px;border-radius:12px;white-space:pre-wrap;word-break:break-word}
+.b.u{align-self:flex-end;background:var(--pri);color:#fff;border-bottom-right-radius:4px}
+.b.a{align-self:flex-start;background:var(--card);border:1px solid #26264a;border-bottom-left-radius:4px}
+.b.s{align-self:stretch;background:transparent;color:var(--dim);font-size:11px;font-family:monospace;padding:2px 6px}
+.inp{display:flex;gap:8px;padding:10px 14px;background:var(--card);border-top:1px solid #222}
+.inp input{flex:1;padding:9px 14px;border-radius:18px;border:1px solid #26264a;background:var(--bg);color:var(--fg);outline:none}
+.inp input:focus{border-color:var(--pri)}
+#timer{font-size:11px;color:var(--cyan);font-family:monospace;min-width:60px;text-align:center}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>🏔 <b>方山引擎</b> · 20秒节拍版</h1>
+  <span class="stat">词:<b id="wc">0</b></span>
+  <span class="stat">句:<b id="sc">0</b></span>
+  <span class="stat">轮:<b id="rc">0</b></span>
+  <span id="state">就绪</span>
+</div>
+<div class="bar">
+  <button class="btn-run" id="runBtn" onclick="startTrain()">▶ 开始训练</button>
+  <button class="btn-stop" id="stopBtn" onclick="stopTrain()">■ 停止</button>
+  <button class="btn-dl" onclick="downloadModel()">💾 下载模型</button>
+  <label style="font-size:11px;color:var(--dim);display:flex;align-items:center;gap:4px;margin-left:8px">
+    <input type="checkbox" id="judgeToggle"> 在线裁判
+  </label>
+  <span id="timer"></span>
+</div>
+<div id="chat"></div>
+<div class="inp">
+  <input id="msg" placeholder="跟方山说话，回车发送" autocomplete="off">
+  <button class="btn-run" onclick="send()">发送</button>
+</div>
+
+<script>
+// ===== llm7 =====
+const API='https://api.llm7.io/v1/chat/completions';
+async function ask(prompt,max_tokens=1500,timeout=25000){
+  const ctrl=new AbortController();
+  const t=setTimeout(()=>ctrl.abort(),timeout);
+  try{
+    const r=await fetch(API,{
+      method:'POST',headers:{'Content-Type':'application/json'},signal:ctrl.signal,
+      body:JSON.stringify({model:'default',stream:false,messages:[{role:'user',content:prompt}],temperature:0.8,max_tokens})
+    });
+    clearTimeout(t);
+    if(r.status===429){log('⏳ 429限流，跳过');return '';}
+    if(!r.ok){log('HTTP '+r.status);return '';}
+    const d=await r.json();
+    return (d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content||'').trim();
+  }catch(e){clearTimeout(t);log('异常:'+e.message);return '';}
+}
+
+// ===== 20秒节拍（纯setTimeout，绝不卡死）=====
+let lastCallTime=0;
+let timerInterval=null;
+
+function sleepRest(ms){
+  return new Promise(resolve=>{
+    let remaining=Math.ceil(ms/1000);
+    document.getElementById('timer').textContent='☕ '+remaining+'s';
+    timerInterval=setInterval(()=>{
+      remaining--;
+      if(remaining<=0){clearInterval(timerInterval);timerInterval=null;document.getElementById('timer').textContent='';resolve();}
+      else document.getElementById('timer').textContent='☕ '+remaining+'s';
+    },1000);
+  });
+}
+
+async function tick20(){
+  const elapsed=Date.now()-lastCallTime;
+  const waitMs=Math.max(0,20000-elapsed);
+  if(waitMs>0){
+    setState('休息中...',false,true);
+    await sleepRest(waitMs);
+  }
+  lastCallTime=Date.now();
+}
+
+// ===== IndexedDB =====
+let db;
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('Fangshan20s',1);r.onupgradeneeded=e=>{const d=e.target.result;['words','sentences','blacklist'].forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,s==='sentences'?{keyPath:'id',autoIncrement:true}:{keyPath:'text'})});};r.onsuccess=e=>{db=e.target.result;res()};r.onerror=rej})}
+const gs=(s,m)=>db.transaction(s,m).objectStore(s);
+const dGet=(s,k)=>new Promise(r=>{gs(s,'readonly').get(k).onsuccess=e=>r(e.target.result)});
+const dPut=(s,v)=>new Promise(r=>{gs(s,'readwrite').put(v).onsuccess=r});
+const dAll=s=>new Promise(r=>{gs(s,'readonly').getAll().onsuccess=e=>r(e.target.result||[])});
+const dCount=s=>new Promise(r=>{gs(s,'readonly').count().onsuccess=e=>r(e.target.result)});
+
+// ===== 种子 =====
+const SEED=["你好呀我是方山引擎，从零学习。","我叫小展，王栋发明的。","我会自言自语学习越聊越聪明。","核心叫AEG自噬进化生成器。","我不是复读机每次都不同。","共展方山工作室2026。","紫色像星空一样神秘。","你难过我就摸摸你头。","喵~你叫什么名字？","我会记住你说过的话。"];
+function splitW(t){const p=t.split(/[，。！？、：；\s]+/).filter(x=>x.trim());const w=[];for(const x of p){if(x.length<=4)w.push(x);else for(let i=0;i<x.length;i+=2)w.push(x.slice(i,i+2))}return [...new Set(w)].filter(x=>x)}
+async function seed(){if(await dCount('words')>0)return;for(const s of SEED){for(const w of splitW(s))if(!await dGet('words',w))await dPut('words',{text:w,usage:0,pass:0});await dPut('sentences',{text:s})}}
+
+// ===== 裁判+组合 =====
+function localJudge(s,a){if(s.length<3)return false;if(/(.)\1{2,}/.test(s))return false;const c={};for(const ch of s)c[ch]=(c[ch]||0)+1;for(const k in c)if(c[k]>3)return false;if(a.length&&!a.some(x=>s.includes(x)))return false;return true}
+let WORDS=[];
+function combine(a){const dec=[];const sh=[...WORDS].sort(()=>Math.random()-.5);for(const w of sh){if(!a.includes(w)&&dec.length<3)dec.push(w);if(dec.length>=3)break}return [...a,...dec].sort(()=>Math.random()-.5).join('')}
+
+// ===== 方山说话（聊天不走节拍，直接本地组合）=====
+async function say(input,silent){
+  const labels=input.match(/[\u4e00-\u9fa5]{2,4}/g)||[input.slice(0,4)];
+  const anchors=[];
+  for(const l of labels)for(const w of WORDS)if(w.includes(l)||l.includes(w.slice(0,2))){anchors.push(w);break}
+  if(!anchors.length){const fb=WORDS.slice(0,2).join('')+'喵~';if(!silent)bubble('a',fb);return fb;}
+  for(let i=0;i<3;i++){
+    const s=combine(anchors);
+    if(!s)continue;
+    if(!localJudge(s,anchors))continue;
+    if(!silent)bubble('a',s);
+    await dPut('sentences',{text:s});
+    for(const a of anchors){const w=await dGet('words',a);if(w){w.usage++;w.pass++;await dPut('words',w)}}
+    return s;
+  }
+  if(!silent)bubble('a',anchors.slice(0,2).join('')+'…想不出了');
+  return '';
+}
+
+// ===== 训练 =====
+const TOPICS=[
+  '生成：[词]\n40个中文词逗号分隔1-4字，覆盖你好谢谢再见。\n[句子]\n12句问候短句每句≤18字含方山。只输出内容。',
+  '生成：[词]\n40个情绪词逗号分隔1-4字，覆盖开心难过安慰。\n[句子]\n12句短句每句≤18字含猫娘。只输出内容。',
+  '生成：[词]\n40个食物词逗号分隔1-4字，覆盖炸鸡奶茶蛋糕。\n[句子]\n12句短句每句≤18字含喜欢。只输出内容。',
+  '生成：[词]\n40个天气词逗号分隔1-4字，覆盖晴雨雪风。\n[句子]\n12句短句每句≤18字含方山。只输出内容。',
+  '生成：[词]\n40个编程词逗号分隔1-4字，覆盖代码bug算法。\n[句子]\n12句短句每句≤18字含学习。只输出内容。',
+  '生成：[词]\n40个猫娘词逗号分隔1-4字，覆盖尾巴耳朵喵。\n[句子]\n12句短句每句≤18字含可爱。只输出内容。'
+];
+let auto=false,round=0;
+
+async function trainOnce(idx){
+  setState('灌知识·第'+(round+1)+'轮',true);
+  log('— 第'+(round+1)+'轮 —');
+
+  await tick20();
+  if(!auto) return; // 停止后直接退出
+  const txt=await ask(TOPICS[idx%TOPICS.length],1800,25000);
+  if(!txt){log('空返回，跳过');round++;return;}
+
+  const wm=txt.match(/\[词\]\s*\n?(.+?)(?=\[句子\]|$)/s);
+  const sm=txt.match(/\[句子\]\s*\n?([\s\S]+)/);
+  let nw=0,ns=0;
+  if(wm)for(const w of wm[1].split(/[，,、\n\s]+/).map(x=>x.trim()).filter(x=>x&&x.length<=10)){if(!WORDS.includes(w)){WORDS.push(w);await dPut('words',{text:w,usage:0,pass:0});nw++}}
+  if(sm)for(const s of sm[1].split('\n').map(x=>x.trim()).filter(x=>x)){await dPut('sentences',{text:s});for(const w of splitW(s))if(!WORDS.includes(w)){WORDS.push(w);await dPut('words',{text:w,usage:0,pass:0})}ns++}
+  log('+'+nw+'词 +'+ns+'句');
+
+  // 消化（纯本地，不走网络）
+  setState('消化中...',true,true);
+  for(const t of ['你好','你喜欢什么','方山是什么']){if(!auto)return;await say(t,true);}
+
+  round++;
+  await refresh();
+}
+
+async function loop(){let i=0;while(auto){try{await trainOnce(i)}catch(e){log('异常:'+e.message)}i++;}setState('已停止');document.getElementById('runBtn').disabled=false;document.getElementById('stopBtn').classList.remove('show');document.getElementById('timer').textContent=''}
+function startTrain(){if(auto)return;auto=true;document.getElementById('runBtn').disabled=true;document.getElementById('stopBtn').classList.add('show');loop()}
+function stopTrain(){auto=false;if(timerInterval){clearInterval(timerInterval);timerInterval=null;}document.getElementById('timer').textContent='';setState('已停止');document.getElementById('runBtn').disabled=false;document.getElementById('stopBtn').classList.remove('show')}
+
+// ===== 下载 =====
+async function downloadModel(){
+  const[w,s,b]=await Promise.all([dAll('words'),dAll('sentences'),dAll('blacklist')]);
+  const data={meta:{version:'3.2',engine:'Fangshan RLCG',rounds:round,date:new Date().toISOString(),stats:{words:w.length,sentences:s.length,blacklist:b.length}},words:w,sentences:s,blacklist:b};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`方山模型_${Date.now()}.json`;a.click();
+  log('💾 下载完成：'+w.length+'词 '+s.length+'句');
+}
+
+// ===== UI =====
+const chat=document.getElementById('chat');
+function bubble(cls,html){const d=document.createElement('div');d.className='b '+cls;d.textContent=html;chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
+function log(s){const d=document.createElement('div');d.className='b s';d.textContent=s;chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
+function setState(t,run,rest){const e=document.getElementById('state');e.textContent=t;e.className=rest?'rest':run?'run':''}
+async function refresh(){WORDS=(await dAll('words')).map(w=>w.text);document.getElementById('wc').textContent=WORDS.length;document.getElementById('sc').textContent=await dCount('sentences');document.getElementById('rc').textContent=round}
+async function send(){const i=document.getElementById('msg');const t=i.value.trim();if(!t)return;i.value='';bubble('u',t);await say(t,false);await refresh()}
+document.getElementById('msg').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+
+// ===== init =====
+(async()=>{await openDB();await seed();WORDS=(await dAll('words')).map(w=>w.text);await refresh();bubble('a','方山就绪。20秒/请求，点▶开始训练，或直接聊天。');log('llm7 default · 20秒节拍')})();
+</script>
+</body>
+</html>

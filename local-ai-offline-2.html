@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>本地AI · 离线版</title>
+<style>
+:root {
+  --bg:#1a1a2e;--surface:#16213e;--primary:#0fce7c;
+  --text:#eaeaea;--text2:#888;--radius:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+.header{padding:14px;text-align:center;font-weight:700;background:var(--surface);border-bottom:1px solid #2a2a4e;flex-shrink:0;font-size:18px}
+
+.main{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch}
+
+.bubble{max-width:85%;padding:12px 16px;border-radius:var(--radius);line-height:1.6;word-wrap:break-word;white-space:pre-wrap}
+.user{align-self:flex-end;background:var(--primary);color:#fff;border-bottom-right-radius:4px}
+.ai{align-self:flex-start;background:var(--surface);border:1px solid #2a2a4e;border-bottom-left-radius:4px}
+
+.typing span{display:inline-block;width:6px;height:6px;background:var(--text2);border-radius:50%;margin:0 2px;animation:blink 1.4s infinite both}
+.typing span:nth-child(2){animation-delay:.2s}
+.typing span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+
+.footer{padding:12px 16px;background:var(--surface);border-top:1px solid #2a2a4e;flex-shrink:0}
+.input-row{display:flex;gap:8px;align-items:center}
+.input-row input{flex:1;padding:14px 18px;border:1px solid #2a2a4e;border-radius:30px;background:var(--bg);color:var(--text);outline:0;font-size:16px;-webkit-appearance:none}
+.btn{padding:14px 22px;border:none;border-radius:30px;background:var(--primary);color:#fff;font-weight:700;font-size:16px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.btn:disabled{background:#555;cursor:not-allowed}
+.btn:active{opacity:.8}
+
+.status{text-align:center;padding:10px;font-size:13px;color:var(--text2);flex-shrink:0;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.progress-bar{width:80%;height:6px;background:#2a2a4e;border-radius:3px;overflow:hidden;margin-top:6px}
+.progress{height:100%;width:0;background:var(--primary);transition:width .3s}
+
+.center-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:40px 20px}
+.center-wrap .bubble{text-align:center;max-width:90%}
+.download-btn{font-size:18px;padding:16px 32px;margin-top:10px}
+
+.hidden{display:none!important}
+
+#bootMsg{position:fixed;bottom:10px;left:10px;right:10px;text-align:center;font-size:12px;color:#555;z-index:999}
+</style>
+</head>
+<body>
+
+<div class="header">本地AI · 离线版</div>
+
+<div class="status" id="status">页面加载中...<div class="progress-bar"><div class="progress" id="progress"></div></div></div>
+
+<div class="main" id="main">
+  <div class="center-wrap" id="welcome">
+    <div class="bubble ai">我是本地AI，数据完全存在你的手机里，无需联网，保护隐私。</div>
+    <button class="btn download-btn" id="downloadBtn" type="button">下载模型 (约200MB)</button>
+  </div>
+  <div id="chatArea" class="hidden"></div>
+</div>
+
+<div class="footer hidden" id="footer">
+  <div class="input-row">
+    <input type="text" id="input" placeholder="输入消息..." autocomplete="off" autocapitalize="off" autocorrect="off">
+    <button class="btn" id="sendBtn" type="button">发送</button>
+  </div>
+</div>
+
+<div id="bootMsg">如按钮无法点击，请等待几秒让页面完全加载</div>
+
+<!-- 关键改动1：script 放 body 末尾，保证 DOM 已渲染 -->
+<!-- 关键改动2：用 defer 方式动态加载 transformers，不阻塞页面 -->
+<script>
+// 先让页面可交互，再加载大模型库
+var statusEl = document.getElementById('status');
+var progressEl = document.getElementById('progress');
+var downloadBtn = document.getElementById('downloadBtn');
+var welcomeEl = document.getElementById('welcome');
+var chatArea = document.getElementById('chatArea');
+var footer = document.getElementById('footer');
+var inputEl = document.getElementById('input');
+var sendBtn = document.getElementById('sendBtn');
+var main = document.getElementById('main');
+var bootMsg = document.getElementById('bootMsg');
+
+var generator = null;
+var tfReady = false;
+
+function setStatus(html, pct) {
+  statusEl.innerHTML = html + '<div class="progress-bar"><div class="progress" id="progress"></div></div>';
+  var p = document.getElementById('progress');
+  if (p && pct >= 0) p.style.width = pct + '%';
+}
+
+function addMessage(role, text) {
+  var div = document.createElement('div');
+  div.className = 'bubble ' + role;
+  div.textContent = text;
+  chatArea.appendChild(div);
+  main.scrollTop = main.scrollHeight;
+}
+
+// 关键改动3：动态创建 script 标签加载 transformers，不阻塞 DOM
+function loadTransformers(cb) {
+  setStatus('正在加载AI引擎 (约3MB)...', 0);
+  var s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1';
+  s.onload = function() {
+    bootMsg.style.display = 'none';
+    setStatus('准备就绪，点击下方按钮下载模型', 0);
+    cb(null, window.transformers);
+  };
+  s.onerror = function() {
+    setStatus('AI引擎加载失败，请检查网络后刷新页面', 0);
+    cb(new Error('Failed to load transformers.js'));
+  };
+  document.head.appendChild(s);
+}
+
+// 关键改动4：按钮用 addEventListener + 全局兜底 onclick 双绑定
+function bindDownload() {
+  if (!downloadBtn) return;
+  downloadBtn.disabled = false;
+
+  var handler = function() {
+    downloadBtn.disabled = true;
+    downloadBtn.textContent = '下载中...';
+
+    if (!window.transformers) {
+      setStatus('AI引擎尚未加载完成，请等待...', 0);
+      downloadBtn.disabled = false;
+      downloadBtn.textContent = '下载模型 (约200MB)';
+      return;
+    }
+
+    var tf = window.transformers;
+    var pipeline = tf.pipeline;
+    var env = tf.env;
+    env.allowLocalModels = false;
+    env.useBrowserCache = true;
+
+    setStatus('正在连接模型服务器...', 0);
+
+    var modelId = 'HuggingFaceTB/SmolLM2-360M-Instruct';
+
+    pipeline('text-generation', modelId, {
+      device: 'wasm',
+      dtype: 'q4',
+      progress_callback: function(data) {
+        if (data.status === 'progress' && data.total) {
+          var pct = Math.round(data.loaded / data.total * 100);
+          var mbL = Math.round(data.loaded / 1048576);
+          var mbT = Math.round(data.total / 1048576);
+          setStatus('下载模型中: ' + pct + '% (' + mbL + 'MB/' + mbT + 'MB)', pct);
+        } else if (data.status === 'ready' || data.status === 'done') {
+          setStatus('模型加载完成！', 100);
+        }
+      }
+    }).then(function(pipe) {
+      generator = pipe;
+      welcomeEl.classList.add('hidden');
+      chatArea.classList.remove('hidden');
+      footer.classList.remove('hidden');
+      addMessage('ai', '模型加载成功！我是离线AI，现在可以聊天了。');
+    }).catch(function(err) {
+      console.error(err);
+      setStatus('加载失败: ' + err.message + ' 请刷新重试', 0);
+      downloadBtn.disabled = false;
+      downloadBtn.textContent = '重试下载';
+    });
+  };
+
+  // 双绑定：addEventListener + onclick，确保一定能触发
+  downloadBtn.addEventListener('click', handler);
+  downloadBtn.onclick = handler;
+}
+
+function sendMessage() {
+  var text = inputEl.value.trim();
+  if (!text || !generator) return;
+
+  addMessage('user', text);
+  inputEl.value = '';
+  sendBtn.disabled = true;
+
+  var loading = document.createElement('div');
+  loading.className = 'bubble ai typing';
+  loading.innerHTML = '<span></span><span></span><span></span>';
+  chatArea.appendChild(loading);
+  main.scrollTop = main.scrollHeight;
+
+  generator([{ role: 'user', content: text }], {
+    max_new_tokens: 100,
+    temperature: 0.7,
+    do_sample: true
+  }).then(function(result) {
+    loading.remove();
+    var out = result[0].generated_text;
+    if (Array.isArray(out)) out = out[out.length - 1].content;
+    if (typeof out !== 'string') out = JSON.stringify(out);
+    addMessage('ai', out);
+  }).catch(function(err) {
+    loading.remove();
+    addMessage('ai', '出错了: ' + err.message);
+  }).then(function() {
+    sendBtn.disabled = false;
+    inputEl.focus();
+  });
+}
+
+// 绑定发送按钮（双绑定）
+sendBtn.addEventListener('click', sendMessage);
+sendBtn.onclick = sendMessage;
+
+// 输入框回车
+inputEl.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+// 关键改动5：DOMContentLoaded + window.load 双保险
+function init() {
+  bindDownload();
+  loadTransformers(function() {});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+window.addEventListener('load', function() {
+  // 最终兜底：确保按钮一定能点
+  if (downloadBtn && downloadBtn.disabled && !window.transformers) {
+    // 还在加载中，等 transformers 加载完再解锁
+  }
+  if (downloadBtn && !downloadBtn.onclick) {
+    bindDownload();
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Gongzhan OS 16</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      touch-action: none; /* 防止默认滚动 */
+    }
+    
+    body {
+      font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background: #0a192f;
+      color: white;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+    
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      font-size: 14px;
+      background: rgba(10, 25, 47, 0.8);
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 1000;
+    }
+    
+    .status-left {
+      display: flex;
+      align-items: center;
+    }
+    
+    .status-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .signal, .wifi, .battery {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    
+    .lock-screen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 999;
+      transition: transform 0.3s ease;
+    }
+    
+    .lock-time {
+      font-size: 96px;
+      font-weight: 300;
+      margin-bottom: 10px;
+      letter-spacing: -2px;
+    }
+    
+    .lock-date {
+      font-size: 24px;
+      opacity: 0.8;
+      margin-bottom: 60px;
+    }
+    
+    .unlock-hint {
+      font-size: 16px;
+      opacity: 0.6;
+      margin-top: 20px;
+      position: relative;
+    }
+    
+    .unlock-progress {
+      position: absolute;
+      bottom: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 120px;
+      height: 0%;
+      background: rgba(59, 130, 246, 0.5);
+      border-radius: 10px;
+      transition: height 0.1s ease;
+    }
+    
+    .desktop {
+      position: relative;
+      height: 100vh;
+      width: 100vw;
+      padding-top: 40px;
+      overflow: hidden;
+      display: none;
+    }
+    
+    .desktop-time {
+      position: absolute;
+      top: 12%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 72px;
+      font-weight: bold;
+      color: white;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+      z-index: 10;
+    }
+    
+    .app-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+      padding: 20px;
+      margin-top: 100px;
+    }
+    
+    .app-icon {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 10px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.05);
+      transition: all 0.2s ease;
+    }
+    
+    .app-icon:hover {
+      background: rgba(255,255,255,0.1);
+    }
+    
+    .app-icon img {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+    }
+    
+    .app-name {
+      font-size: 12px;
+      text-align: center;
+      max-width: 60px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    
+    .dock {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 20px;
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(10px);
+      border-radius: 24px;
+      padding: 10px 20px;
+      z-index: 100;
+    }
+    
+    .dock-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255,255,255,0.15);
+    }
+    
+    .app-window {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 90%;
+      max-width: 500px;
+      height: 80%;
+      background: white;
+      border-radius: 24px;
+      overflow: hidden;
+      display: none;
+      z-index: 200;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+    }
+    
+    .window-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #e9ecef;
+    }
+    
+    .window-title {
+      font-weight: 500;
+      color: #212529;
+    }
+    
+    .window-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #e9ecef;
+      color: #495057;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    
+    .window-content {
+      height: calc(100% - 56px);
+      overflow: auto;
+      padding: 16px;
+    }
+    
+    .notification-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      background: rgba(10, 25, 47, 0.9);
+      backdrop-filter: blur(10px);
+      padding: 10px 16px;
+      display: none;
+      z-index: 1001;
+      transform: translateY(-100%);
+      transition: transform 0.3s ease;
+    }
+    
+    .notification-bar.show {
+      display: block;
+      transform: translateY(0);
+    }
+    
+    .notification-item {
+      display: flex;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    
+    .notification-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.1);
+      margin-right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .notification-text {
+      flex: 1;
+      font-size: 14px;
+    }
+    
+    .quick-settings {
+      display: flex;
+      gap: 16px;
+      padding: 12px 0;
+    }
+    
+    .setting-toggle {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    
+    .toggle-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .recent-apps {
+      display: flex;
+      gap: 12px;
+      padding: 12px 0;
+      overflow-x: auto;
+    }
+    
+    .recent-app {
+      width: 60px;
+      height: 60px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <!-- 状态栏 -->
+  <div class="status-bar">
+    <div class="status-left">
+      <span>Gongzhan</span>
+    </div>
+    <div class="status-right">
+      <div class="signal">📶</div>
+      <div class="wifi">📶</div>
+      <div class="battery">🔋60%</div>
+    </div>
+  </div>
+  
+  <!-- 通知栏 -->
+  <div class="notification-bar" id="notificationBar">
+    <div class="quick-settings">
+      <div class="setting-toggle">
+        <div class="toggle-icon">🔆</div>
+        <span>亮度</span>
+      </div>
+      <div class="setting-toggle">
+        <div class="toggle-icon">📶</div>
+        <span>WiFi</span>
+      </div>
+      <div class="setting-toggle">
+        <div class="toggle-icon">🔔</div>
+        <span>通知</span>
+      </div>
+      <div class="setting-toggle">
+        <div class="toggle-icon">🔄</div>
+        <span>旋转</span>
+      </div>
+    </div>
+    <div class="recent-apps">
+      <div class="recent-app">设置</div>
+      <div class="recent-app">秒表</div>
+      <div class="recent-app">画板</div>
+      <div class="recent-app">抖音</div>
+      <div class="recent-app">电源</div>
+    </div>
+  </div>
+  
+  <!-- 锁屏界面 -->
+  <div class="lock-screen" id="lockScreen">
+    <div class="lock-time" id="lockTime">00:00:00</div>
+    <div class="lock-date" id="lockDate">----年--月--日 星期-</div>
+    <div class="unlock-hint">
+      上滑解锁
+      <div class="unlock-progress" id="unlockProgress"></div>
+    </div>
+  </div>
+  
+  <!-- 桌面 -->
+  <div class="desktop" id="desktop">
+    <div class="desktop-time" id="desktopTime">02:41</div>
+    
+    <div class="app-grid">
+      <div class="app-icon" onclick="openApp('weather')">
+        <div style="width:48px;height:48px;border-radius:12px;background:#4F46E5;display:flex;align-items:center;justify-content:center;color:white;font-size:24px;">🌤️</div>
+        <div class="app-name">天气</div>
+      </div>
+      <div class="app-icon" onclick="openApp('settings')">
+        <div style="width:48px;height:48px;border-radius:12px;background:#6B7280;display:flex;align-items:center;justify-content:center;color:white;font-size:24px;">⚙️</div>
+        <div class="app-name">设置</div>
+      </div>
+      <div class="app-icon" onclick="openApp('stopwatch')">
+        <div style="width:48px;height:48px;border-radius:12px;background:#3B82F6;display:flex;align-items:center;justify-content:center;color:white;font-size:24px;">⏱️</div>
+        <div class="app-name">秒表</div>
+      </div>
+      <div class="app-icon" onclick="openApp('paint')">
+        <div style="width:48px;height:48px;border-radius:12px;background:#10B981;display:flex;align-items:center;justify-content:center;color:white;font-size:24px;">🎨</div>
+        <div class="app-name">画板</div>
+      </div>
+      <div class="app-icon" onclick="openApp('douyin')">
+        <div style="width:48px;height:48px;border-radius:12px;background:#FE2C55;display:flex;align-items:center;justify-content:center;color:white;font-size:24px;">🎵</div>
+        <div class="app-name">抖音</div>
+      </div>
+      <div class="app-icon" onclick="openApp('appstore')">
+        <div style="width:48px;height:48px;border-radius:12px;background:#F59E0B;display:flex;align-items:center;justify-content:center;color:white;font-size:24px;">🛒</div>
+        <div class="app-name">应用商店</div>
+      </div>
+      <div class="app-icon" onclick="openApp('browser')">
+        <div style="width:48px;height:48px;border-radius:12px;background:#8B5CF6;display:flex;align-items:center;justify-content:center;color:white;font-size:24px;">🌐</div>
+        <div class="app-name">浏览器</div>
+      </div>
+      <div class="app-icon" onclick="openApp('gallery')">
+        <div style="width:48px;height:48px;border-radius:12px;background:#EC4899;display:flex;align-items:center;justify-content:center;color:white;font-size:24px;">🖼️</div>
+        <div class="app-name">相册</div>
+      </div>
+    </div>
+    
+    <div class="dock">
+      <div class="dock-icon" onclick="openApp('settings')">⚙️</div>
+      <div class="dock-icon" onclick="openApp('stopwatch')">⏱️</div>
+      <div class="dock-icon" onclick="openApp('paint')">🎨</div>
+      <div class="dock-icon" onclick="openApp('douyin')">🎵</div>
+      <div class="dock-icon" onclick="showPowerMenu()">⏻</div>
+    </div>
+  </div>
+  
+  <!-- 应用窗口模板 -->
+  <div class="app-window" id="appWindow">
+    <div class="window-header">
+      <div class="window-title" id="appTitle">应用</div>
+      <div class="window-close" onclick="closeApp()">×</div>
+    </div>
+    <div class="window-content" id="appContent">
+      <!-- 内容动态加载 -->
+    </div>
+  </div>
+  
+  <!-- 电源菜单 -->
+  <div class="app-window" id="powerMenu" style="display:none;width:80%;max-width:400px;">
+    <div class="window-header">
+      <div class="window-title">电源</div>
+      <div class="window-close" onclick="closeApp()">×</div>
+    </div>
+    <div class="window-content" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;">
+      <div style="font-size:48px;margin-bottom:20px;">⏻</div>
+      <div style="font-size:20px;margin-bottom:30px;">电源管理</div>
+      <div style="display:flex;gap:20px;width:100%;justify-content:center;">
+        <button style="padding:12px 24px;border:none;border-radius:24px;background:#334155;color:white;font-size:16px;" onclick="lockScreen()">锁屏</button>
+        <button style="padding:12px 24px;border:none;border-radius:24px;background:#DC2626;color:white;font-size:16px;" onclick="restartDevice()">重新启动</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 全局变量
+    let isLocked = true;
+    let startTime = Date.now();
+    
+    // 初始化
+    document.addEventListener('DOMContentLoaded', () => {
+      // 初始化时间
+      updateLockScreenTime();
+      setInterval(updateLockScreenTime, 1000);
+      
+      // 添加下拉手势
+      let startY = 0;
+      document.addEventListener('touchstart', (e) => {
+        startY = e.touches[0].clientY;
+      });
+      
+      document.addEventListener('touchend', (e) => {
+        const endY = e.changedTouches[0].clientY;
+        if (startY - endY > 100 && isLocked) { // 上滑超过100px
+          showNotificationBar();
+        }
+      });
+      
+      // 检查是否已解锁
+      if (!isLocked) {
+        showDesktop();
+      }
+    });
+    
+    // 更新锁屏时间
+    function updateLockScreenTime() {
+      const now = new Date();
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const seconds = String(now.getSeconds()).padStart(2, '0');
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      const week = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][now.getDay()];
+      
+      document.getElementById('lockTime').textContent = `${hours}:${minutes}:${seconds}`;
+      document.getElementById('lockDate').textContent = `${year}年${month}月${day}日 ${week}`;
+    }
+    
+    // 滑动解锁
+    let unlockStartY = 0;
+    let unlockCurrentY = 0;
+    let isUnlocking = false;
+    
+    document.getElementById('lockScreen').addEventListener('touchstart', (e) => {
+      unlockStartY = e.touches[0].clientY;
+      isUnlocking = true;
+    });
+    
+    document.getElementById('lockScreen').addEventListener('touchmove', (e) => {
+      if (!isUnlocking) return;
+      unlockCurrentY = e.touches[0].clientY;
+      const diff = unlockStartY - unlockCurrentY;
+      
+      if (diff > 0) { // 上滑
+        const progress = Math.min(diff / 200, 1); // 200px为解锁阈值
+        document.getElementById('unlockProgress').style.height = `${progress * 100}%`;
+      }
+    });
+    
+    document.getElementById('lockScreen').addEventListener('touchend', () => {
+      if (!isUnlocking) return;
+      isUnlocking = false;
+      
+      const progress = parseFloat(document.getElementById('unlockProgress').style.height || '0');
+      if (progress > 0.7) { // 超过70%视为解锁成功
+        unlockDevice();
+      } else {
+        // 重置进度条
+        document.getElementById('unlockProgress').style.height = '0%';
+      }
+    });
+    
+    // 解锁设备
+    function unlockDevice() {
+      isLocked = false;
+      document.getElementById('lockScreen').style.display = 'none';
+      showDesktop();
+      showToast('已解锁');
+    }
+    
+    // 显示桌面
+    function showDesktop() {
+      document.getElementById('desktop').style.display = 'block';
+      updateDesktopTime();
+      setInterval(updateDesktopTime, 1000);
+    }
+    
+    // 更新桌面时间
+    function updateDesktopTime() {
+      const now = new Date();
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('desktopTime').textContent = `${hours}:${minutes}`;
+    }
+    
+    // 显示通知栏
+    function showNotificationBar() {
+      const bar = document.getElementById('notificationBar');
+      bar.classList.add('show');
+      
+      // 3秒后自动隐藏
+      setTimeout(() => {
+        bar.classList.remove('show');
+      }, 3000);
+    }
+    
+    // 打开应用
+    function openApp(appName) {
+      const window = document.getElementById('appWindow');
+      const title = document.getElementById('appTitle');
+      const content = document.getElementById('appContent');
+      
+      window.style.display = 'block';
+      title.textContent = getAppDisplayName(appName);
+      
+      // 根据应用类型加载内容
+      switch(appName) {
+        case 'weather':
+          content.innerHTML = `
+            <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+              <h2 style="margin-bottom:20px;">天气应用</h2>
+              <iframe src="https://www.weather.com.cn" style="width:100%;height:100%;border:none;border-radius:12px;" frameborder="0"></iframe>
+            </div>
+          `;
+          break;
+        case 'settings':
+          content.innerHTML = `
+            <div style="padding:16px;height:100%;overflow:auto;">
+              <h2 style="margin-bottom:20px;">设置</h2>
+              <div style="margin-bottom:20px;">
+                <h3 style="margin-bottom:10px;">显示</h3>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                  <span>字体大小</span>
+                  <input type="range" min="12" max="20" value="16" style="width:60%;">
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                  <span>亮度</span>
+                  <input type="range" min="0" max="100" value="80" style="width:60%;">
+                </div>
+              </div>
+              <div style="margin-bottom:20px;">
+                <h3 style="margin-bottom:10px;">存储空间</h3>
+                <div style="background:#f1f5f9;padding:16px;border-radius:12px;margin-bottom:10px;">
+                  <p style="font-size:14px;color:#64748b;margin-bottom:8px;">已使用 12.5GB | 剩余 3.5GB | 共 16GB
+                  <div style="height:120px;background:#e2e8f0;border-radius:8px;margin-bottom:10px;position:relative;overflow:hidden;">
+                    <div style="position:absolute;bottom:0;left:0;right:0;height:70%;background:#FFD700;"></div>
+                    <div style="position:absolute;bottom:70%;left:0;right:0;height:15%;background:#FFA500;"></div>
+                    <div style="position:absolute;bottom:85%;left:0;right:0;height:5%;background:#FF6347;"></div>
+                    <div style="position:absolute;bottom:90%;left:0;right:0;height:5%;background:#4169E1;"></div>
+                    <div style="position:absolute;bottom:95%;left:0;right:0;height:5%;background:#32CD32;"></div>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:8px;font-size:14px;">
+                    <div style="display:flex;justify-content:space-between;"><span style="color:#FFD700;">●</span> 应用和数据 <strong>49.71GB</strong></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:#FFA500;">●</span> 图片 <strong>1.99GB</strong></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:#FF6347;">●</span> 音频 <strong>3.24MB</strong></div>
+                  </div>
+                </div>
+                <button style="width:100%;padding:12px;border:none;border-radius:24px;background:#3B82F6;color:white;font-size:16px;" onclick="cleanCache()">清理缓存 743.9MB</button>
+              </div>
+              <div>
+                <h3 style="margin-bottom:10px;">关于</h3>
+                <p style="font-size:14px;color:#64748b;margin-bottom:5px;">共展第16代虚拟操作系统
+                <p style="font-size:14px;color:#64748b;">版本 1.0.0
+              </div>
+            </div>
+          `;
+          break;
+        case 'stopwatch':
+          content.innerHTML = `
+            <div style="padding:16px;height:100%;display:flex;flex-direction:column;">
+              <div style="display:flex;gap:10px;margin-bottom:20px;">
+                <button style="flex:1;padding:8px;border:none;border-radius:8px;background:#3B82F6;color:white;font-size:14px;" onclick="startStopwatch()">正计时</button>
+                <button style="flex:1;padding:8px;border:none;border-radius:8px;background:#f1f5f9;color:#334155;font-size:14px;" onclick="startCountdown()">倒计时</button>
+                <button style="flex:1;padding:8px;border:none;border-radius:8px;background:#f1f5f9;color:#334155;font-size:14px;" onclick="showWorldClock()">世界时钟</button>
+              </div>
+              <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                <div id="stopwatchTime" style="font-size:48px;font-weight:bold;margin-bottom:20px;">00:00.00</div>
+                <div style="display:flex;gap:20px;">
+                  <button style="width:80px;height:80px;border-radius:50%;border:none;background:#3B82F6;color:white;font-size:16px;" onclick="pauseStopwatch()">暂停</button>
+                  <button style="width:80px;height:80px;border-radius:50%;border:none;background:#e2e8f0;color:#334155;font-size:16px;" onclick="lapStopwatch()">计次</button>
+                </div>
+              </div>
+            </div>
+          `;
+          break;
+        case 'paint':
+          content.innerHTML = `
+            <div style="padding:16px;height:100%;display:flex;flex-direction:column;">
+              <h2 style="margin-bottom:10px;">画板</h2>
+              <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+                <div style="width:32px;height:32px;border-radius:8px;background:#FF0000;cursor:pointer;" onclick="setColor('#FF0000')"></div>
+                <div style="width:32px;height:32px;border-radius:8px;background:#FFA500;cursor:pointer;" onclick="setColor('#FFA500')"></div>
+                <div style="width:32px;height:32px;border-radius:8px;background:#FFFF00;cursor:pointer;" onclick="setColor('#FFFF00')"></div>
+                <div style="width:32px;height:32px;border-radius:8px;background:#008000;cursor:pointer;" onclick="setColor('#008000')"></div>
+                <div style="width:32px;height:32px;border-radius:8px;background:#0000FF;cursor:pointer;" onclick="setColor('#0000FF')"></div>
+                <div style="width:32px;height:32px;border-radius:8px;background:#4B0082;cursor:pointer;" onclick="setColor('#4B0082')"></div>
+                <div style="width:32px;height:32px;border-radius:8px;background:#EE82EE;cursor:pointer;" onclick="setColor('#EE82EE')"></div>
+                <div style="width:32px;height:32px;border-radius:8px;background:#000000;cursor:pointer;" onclick="setColor('#000000')"></div>
+              </div>
+              <div style="flex:1;background:#ffffff;border-radius:12px;position:relative;overflow:hidden;touch-action:none;">
+                <canvas id="paintCanvas" style="width:100%;height:100%;"></canvas>
+              </div>
+              <div style="display:flex;gap:10px;margin-top:10px;">
+                <button style="flex:1;padding:8px;border:none;border-radius:8px;background:#f1f5f9;color:#334155;font-size:14px;" onclick="clearCanvas()">清空</button>
+                <button style="flex:1;padding:8px;border:none;border-radius:8px;background:#3B82F6;color:white;font-size:14px;" onclick="eraseCanvas()">橡皮擦</button>
+              </div>
+            </div>
+          `;
+          initPaintCanvas();
+          break;
+        case 'douyin':
+          content.innerHTML = `
+            <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+              <h2 style="margin-bottom:20px;">抖音</h2>
+              <iframe src="https://www.douyin.com" style="width:100%;height:100%;border:none;border-radius:12px;" frameborder="0"></iframe>
+            </div>
+          `;
+          break;
+        case 'appstore':
+          content.innerHTML = `
+            <div style="padding:16px;height:100%;overflow:auto;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+                <h2 style="margin:0;">应用商店</h2>
+                <input type="text" placeholder="搜索应用" style="padding:8px;border:none;border-radius:8px;background:#f1f5f9;width:150px;">
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;">
+                ${generateAppStoreApps()}
+              </div>
+            </div>
+          `;
+          break;
+        case 'browser':
+          content.innerHTML = `
+            <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+              <h2 style="margin-bottom:20px;">浏览器</h2>
+              <input type="text" placeholder="输入网址" style="width:80%;padding:12px;border:none;border-radius:8px;margin-bottom:20px;background:#f1f5f9;">
+              <button style="padding:12px 24px;border:none;border-radius:24px;background:#3B82F6;color:white;font-size:16px;" onclick="openBrowser()">打开</button>
+            </div>
+          `;
+          break;
+        case 'gallery':
+          content.innerHTML = `
+            <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+              <h2 style="margin-bottom:20px;">相册</h2>
+              <p style="color:#64748b;">暂无图片
+            </div>
+          `;
+          break;
+        default:
+          content.innerHTML = `<p style="padding:16px;">${getAppDisplayName(appName)} 应用`;
+      }
+    }
+    
+    // 获取应用显示名称
+    function getAppDisplayName(appName) {
+      const names = {
+        'weather

@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f0f12">
+<title>共展 AI - 智能对话助手</title>
+<style>
+:root {
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --surface2: #fafafa;
+  --text: #1d1d1f;
+  --text2: #6e6e73;
+  --primary: #007aff;
+  --primary-dark: #0056b3;
+  --primary-light: #e8f2ff;
+  --border: #e5e5ea;
+  --shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,.1);
+  --radius: 14px;
+  --radius-lg: 20px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+[data-theme="dark"] {
+  --bg: #0a0a0c;
+  --surface: #1c1c1e;
+  --surface2: #242426;
+  --text: #f5f5f7;
+  --text2: #a0a0a5;
+  --primary: #0a84ff;
+  --primary-dark: #409cff;
+  --primary-light: #1c2a3a;
+  --border: #38383a;
+  --shadow: 0 1px 3px rgba(0,0,0,.3), 0 1px 2px rgba(0,0,0,.2);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,.4);
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html { height:100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif;
+  background: var(--bg); color: var(--text);
+  display: flex; flex-direction: column;
+  height: 100dvh; overflow: hidden;
+  font-size: 15px; line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+/* ========== HEADER ========== */
+.header {
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: calc(10px + var(--safe-top)) 16px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  z-index: 100;
+}
+.header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.logo {
+  width: 34px; height: 34px; border-radius: 9px;
+  background: linear-gradient(135deg, var(--primary), #5e5ce6);
+  display: grid; place-items: center;
+  color: #fff; font-size: 18px; font-weight: 700;
+  flex-shrink: 0;
+}
+.header-title { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.header-sub { font-size: 11px; color: var(--text2); margin-top: 1px; }
+.header-right { display: flex; align-items: center; gap: 4px; }
+.icon-btn {
+  width: 38px; height: 38px; border: none; border-radius: 10px;
+  background: transparent; color: var(--text2);
+  display: grid; place-items: center; cursor: pointer;
+  font-size: 18px; transition: background .15s;
+}
+.icon-btn:hover, .icon-btn:active { background: var(--surface2); }
+.status-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  display: inline-block; margin-right: 4px;
+}
+.status-dot.online { background: #34c759; box-shadow: 0 0 6px rgba(52,199,89,.4); }
+.status-dot.offline { background: #ff3b30; }
+.status-dot.connecting { background: #ff9500; animation: pulse 1.2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* ========== MAIN ========== */
+.main {
+  flex: 1; min-height: 0;
+  overflow-y: auto; overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px;
+  display: flex; flex-direction: column; gap: 14px;
+  scroll-behavior: smooth;
+}
+
+/* ========== WELCOME ========== */
+.welcome {
+  flex: 1; min-height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 20px 10px;
+}
+.welcome-icon { font-size: 52px; margin-bottom: 14px; }
+.welcome h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+.welcome p { color: var(--text2); font-size: 14px; max-width: 320px; margin-bottom: 24px; }
+.quick-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  width: 100%; max-width: 400px;
+}
+.quick-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px;
+  text-align: left; cursor: pointer;
+  transition: transform .15s, box-shadow .15s;
+}
+.quick-card:active { transform: scale(.97); }
+.quick-card .qc-icon { font-size: 20px; margin-bottom: 6px; }
+.quick-card .qc-title { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+.quick-card .qc-desc { font-size: 11px; color: var(--text2); }
+
+/* ========== MESSAGES ========== */
+.msg-row { display: flex; gap: 8px; max-width: 100%; }
+.msg-row.user { flex-direction: row-reverse; }
+.msg-avatar {
+  width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0;
+  display: grid; place-items: center; font-size: 14px; font-weight: 700;
+}
+.msg-avatar.bot { background: linear-gradient(135deg, var(--primary), #5e5ce6); color: #fff; }
+.msg-avatar.user { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+.msg-bubble {
+  max-width: 78%; padding: 10px 14px;
+  border-radius: 14px; font-size: 14px; line-height: 1.65;
+  word-wrap: break-word; overflow-wrap: break-word;
+}
+.msg-row.user .msg-bubble {
+  background: var(--primary); color: #fff;
+  border-bottom-right-radius: 4px;
+}
+.msg-row.bot .msg-bubble {
+  background: var(--surface); border: 1px solid var(--border);
+  border-bottom-left-radius: 4px;
+}
+.msg-bubble pre {
+  background: var(--surface2); border-radius: 8px;
+  padding: 10px 12px; margin: 8px 0;
+  overflow-x: auto; font-size: 12.5px;
+  font-family: "SF Mono", "Fira Code", Consolas, monospace;
+  line-height: 1.5;
+}
+.msg-bubble code {
+  font-family: "SF Mono", "Fira Code", Consolas, monospace;
+  font-size: .9em;
+}
+.msg-bubble p code, .msg-bubble li code {
+  background: var(--surface2); padding: 1px 5px; border-radius: 4px; font-size: .88em;
+}
+.msg-bubble pre code { background: none; padding: 0; }
+.msg-bubble h1, .msg-bubble h2, .msg-bubble h3 {
+  margin: 10px 0 6px; font-weight: 600;
+}
+.msg-bubble h1 { font-size: 16px; }
+.msg-bubble h2 { font-size: 15px; }
+.msg-bubble h3 { font-size: 14px; }
+.msg-bubble ul, .msg-bubble ol { padding-left: 20px; margin: 6px 0; }
+.msg-bubble li { margin: 3px 0; }
+.msg-bubble blockquote {
+  border-left: 3px solid var(--primary);
+  padding: 4px 10px; margin: 8px 0;
+  color: var(--text2); font-style: italic;
+}
+.msg-bubble a { color: var(--primary); text-decoration: none; }
+.msg-bubble a:hover { text-decoration: underline; }
+.msg-bubble table { border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+.msg-bubble th, .msg-bubble td { border: 1px solid var(--border); padding: 6px 10px; }
+.msg-bubble th { background: var(--surface2); font-weight: 600; }
+.copy-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  margin-top: 6px; padding: 4px 10px;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 6px; font-size: 12px; color: var(--text2);
+  cursor: pointer; transition: all .15s;
+}
+.copy-btn:hover { background: var(--primary-light); color: var(--primary); }
+.copy-btn.copied { background: #34c759; color: #fff; border-color: #34c759; }
+
+/* Typing indicator */
+.typing-dots { display: inline-flex; gap: 3px; padding: 4px 0; }
+.typing-dots span {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--text2); opacity: .4;
+  animation: typing 1.2s infinite;
+}
+.typing-dots span:nth-child(2) { animation-delay: .15s; }
+.typing-dots span:nth-child(3) { animation-delay: .3s; }
+@keyframes typing { 0%,60%,100%{opacity:.3;transform:translateY(0)} 30%{opacity:1;transform:translateY(-3px)} }
+
+/* ========== PROGRESS BAR ========== */
+.progress-bar {
+  position: fixed; top: 0; left: 0; right: 0;
+  height: 3px; z-index: 999;
+  background: transparent; pointer-events: none;
+}
+.progress-bar .fill {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, var(--primary), #5e5ce6);
+  transition: width .3s ease;
+  border-radius: 0 2px 2px 0;
+}
+
+/* ========== TOAST ========== */
+.toast-container {
+  position: fixed; top: calc(60px + var(--safe-top)); left: 50%;
+  transform: translateX(-50%); z-index: 1000;
+  display: flex; flex-direction: column; gap: 6px;
+  pointer-events: none;
+}
+.toast {
+  padding: 10px 18px; border-radius: 10px;
+  font-size: 13px; font-weight: 500;
+  background: var(--text); color: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: toastIn .3s ease, toastOut .3s ease 2.7s forwards;
+  white-space: nowrap;
+}
+.toast.error { background: #ff3b30; color: #fff; }
+.toast.success { background: #34c759; color: #fff; }
+.toast.warn { background: #ff9500; color: #fff; }
+@keyframes toastIn { from{opacity:0;transform:translate(-50%,-10px)} to{opacity:1;transform:translate(-50%,0)} }
+@keyframes toastOut { from{opacity:1} to{opacity:0;transform:translate(-50%,-10px)} }
+
+/* ========== FOOTER ========== */
+.footer {
+  flex-shrink: 0;
+  display: flex; align-items: flex-end; gap: 8px;
+  padding: 10px 12px calc(10px + var(--safe-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+.input-wrap {
+  flex: 1; position: relative;
+  display: flex; align-items: flex-end;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 14px; padding: 2px 4px 2px 14px;
+  min-height: 42px; max-height: 120px;
+  transition: border-color .2s;
+}
+.input-wrap:focus-within { border-color: var(--primary); }
+#msgInput {
+  flex: 1; border: none; outline: none; resize: none;
+  background: transparent; color: var(--text);
+  font-size: 15px; line-height: 1.5;
+  padding: 10px 0; max-height: 100px;
+  overflow-y: auto;
+}
+#msgInput::placeholder { color: var(--text2); }
+.send-btn {
+  width: 38px; height: 38px; border: none; border-radius: 11px;
+  background: var(--primary); color: #fff;
+  display: grid; place-items: center;
+  cursor: pointer; font-size: 16px;
+  flex-shrink: 0; margin: 2px;
+  transition: opacity .15s;
+}
+.send-btn:disabled { opacity: .35; cursor: not-allowed; }
+.send-btn:not(:disabled):active { opacity: .8; }
+
+/* ========== BOTTOM NAV ========== */
+.bottom-nav {
+  flex-shrink: 0;
+  display: flex; justify-content: space-around; align-items: center;
+  padding: 6px 8px calc(6px + var(--safe-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+.nav-item {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 14px; border-radius: 10px; cursor: pointer;
+  color: var(--text2); font-size: 11px;
+  transition: color .15s;
+}
+.nav-item.active { color: var(--primary); }
+.nav-item .nav-icon { font-size: 20px; }
+
+/* ========== MODAL ========== */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 500;
+  background: rgba(0,0,0,.5);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  opacity: 0; pointer-events: none;
+  transition: opacity .25s;
+}
+.modal-overlay.show { opacity: 1; pointer-events: auto; }
+.modal {
+  background: var(--surface); border-radius: var(--radius-lg);
+  width: 100%; max-width: 420px;
+  max-height: 85dvh; overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  box-shadow: var(--shadow-lg);
+  transform: scale(.95); transition: transform .25s;
+}
+.modal-overlay.show .modal { transform: scale(1); }
+.modal-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 20px 12px;
+  position: sticky; top: 0; background: var(--surface); z-index: 1;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.modal-header h2 { font-size: 17px; font-weight: 600; }
+.modal-close {
+  width: 32px; height: 32px; border: none; border-radius: 8px;
+  background: var(--surface2); color: var(--text2);
+  display: grid; place-items: center; cursor: pointer; font-size: 16px;
+}
+.modal-body { padding: 8px 20px 20px; }
+
+/* ========== SETTINGS ========== */
+.setting-group { margin-bottom: 20px; }
+.setting-group h3 {
+  font-size: 13px; font-weight: 600; color: var(--text2);
+  text-transform: uppercase; letter-spacing: .5px;
+  margin-bottom: 8px; padding-left: 4px;
+}
+.setting-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 14px; background: var(--surface2);
+  border-radius: 10px; margin-bottom: 6px;
+  gap: 10px;
+}
+.setting-item label { font-size: 14px; flex-shrink: 0; }
+.setting-item select, .setting-item input[type="text"], .setting-item input[type="password"], .setting-item input[type="number"] {
+  flex: 1; border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; font-size: 14px;
+  background: var(--surface); color: var(--text);
+  outline: none; min-width: 0;
+}
+.setting-item select:focus, .setting-item input:focus { border-color: var(--primary); }
+.setting-item input[type="range"] {
+  flex: 1; -webkit-appearance: none; appearance: none;
+  height: 4px; border-radius: 2px;
+  background: var(--border); outline: none;
+}
+.setting-item input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 18px; height: 18px;
+  border-radius: 50%; background: var(--primary); cursor: pointer;
+}
+.range-val { font-size: 13px; color: var(--text2); min-width: 36px; text-align: right; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 10px 18px; border: none; border-radius: 10px;
+  font-size: 14px; font-weight: 500; cursor: pointer;
+  transition: opacity .15s, transform .1s;
+}
+.btn:active { transform: scale(.97); }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:disabled { opacity: .4; cursor: not-allowed; }
+.btn-danger { background: #ff3b30; color: #fff; }
+.btn-outline {
+  background: transparent; border: 1px solid var(--border);
+  color: var(--text);
+}
+.btn-block { width: 100%; }
+.btn-sm { padding: 7px 12px; font-size: 13px; }
+
+/* ========== HISTORY LIST ========== */
+.history-list { display: flex; flex-direction: column; gap: 6px; }
+.history-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; background: var(--surface2);
+  border-radius: 10px; cursor: pointer;
+  transition: background .15s;
+}
+.history-item:active { background: var(--border); }
+.history-item.active { background: var(--primary-light); border: 1px solid var(--primary); }
+.history-icon { font-size: 18px; flex-shrink: 0; }
+.history-info { flex: 1; min-width: 0; }
+.history-title { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.history-meta { font-size: 11px; color: var(--text2); margin-top: 2px; }
+.history-del {
+  width: 30px; height: 30px; border: none; border-radius: 8px;
+  background: transparent; color: var(--text2);
+  display: grid; place-items: center; cursor: pointer; font-size: 14px;
+}
+.history-del:hover { background: #ff3b3015; color: #ff3b30; }
+
+/* ========== ENV DIAG ========== */
+.env-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.env-card {
+  padding: 12px; border-radius: 10px;
+  background: var(--surface2); text-align: center;
+}
+.env-card .env-label { font-size: 11px; color: var(--text2); margin-bottom: 4px; }
+.env-card .env-val { font-size: 14px; font-weight: 600; }
+.env-card.ok .env-val { color: #34c759; }
+.env-card.bad .env-val { color: #ff3b30; }
+.env-card.warn .env-val { color: #ff9500; }
+
+/* ========== ERROR BOX ========== */
+.error-box {
+  background: #ff3b3010; border: 1px solid #ff3b3040;
+  border-radius: 12px; padding: 16px; margin-top: 8px;
+}
+.error-box .err-title { color: #ff3b30; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.error-box .err-detail { font-size: 12.5px; color: var(--text2); line-height: 1.6; }
+.error-box code { background: var(--surface2); padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+
+/* ========== RESPONSIVE ========== */
+@media (max-width: 480px) {
+  .quick-grid { grid-template-columns: 1fr; }
+  .env-grid { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="progress-bar" id="progressBar"><div class="fill" id="progressFill"></div></div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ==================== HEADER ==================== -->
+<header class="header">
+  <div class="header-left">
+    <div class="logo">共</div>
+    <div>
+      <div class="header-title" id="headerTitle">共展 AI</div>
+      <div class="header-sub" id="headerSub">
+        <span class="status-dot connecting" id="statusDot"></span>
+        <span id="statusText">连接中...</span>
+      </div>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="icon-btn" id="newChatBtn" title="新建对话" aria-label="新建对话">＋</button>
+    <button class="icon-btn" id="themeBtn" title="切换主题" aria-label="切换主题">🌙</button>
+    <button class="icon-btn" id="settingsBtn" title="设置" aria-label="打开设置">⚙</button>
+  </div>
+</header>
+
+<!-- ==================== MAIN ==================== -->
+<main class="main" id="mainContent">
+  <!-- Welcome screen -->
+  <div class="welcome" id="welcomeScreen">
+    <div class="welcome-icon">🤖</div>
+    <h1>共展 AI 智能助手</h1>
+    <p>基于大语言模型的智能对话，支持多轮对话、代码生成、知识问答</p>
+    <div class="quick-grid">
+      <div class="quick-card" data-prompt="用通俗的语言解释一下量子计算是什么">
+        <div class="qc-icon">⚛️</div>
+        <div class="qc-title">什么是量子计算</div>
+        <div class="qc-desc">通俗解释前沿科技</div>
+      </div>
+      <div class="quick-card" data-prompt="帮我写一段 Python 快速排序代码，带详细注释">
+        <div class="qc-icon">🐍</div>
+        <div class="qc-title">写一段 Python 代码</div>
+        <div class="qc-desc">带注释的示例代码</div>
+      </div>
+      <div class="quick-card" data-prompt="写一首关于夏天的短诗">
+        <div class="qc-icon">📝</div>
+        <div class="qc-title">写一首夏天的诗</div>
+        <div class="qc-desc">文艺创作，清新短诗</div>
+      </div>
+      <div class="quick-card" data-prompt="推荐5本科幻小说，附简短推荐理由">
+        <div class="qc-icon">📚</div>
+        <div class="qc-title">推荐科幻小说</div>
+        <div class="qc-desc">经典科幻书单推荐</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ==================== FOOTER ==================== -->
+<div class="footer" id="footerBar">
+  <div class="input-wrap">
+    <textarea id="msgInput" placeholder="输入消息..." rows="1" aria-label="消息输入框"></textarea>
+  </div>
+  <button class="send-btn" id="sendBtn" disabled aria-label="发送消息">↑</button>
+</div>
+
+<!-- ==================== BOTTOM NAV ==================== -->
+<nav class="bottom-nav" id="bottomNav">
+  <div class="nav-item active" data-tab="chat">
+    <span class="nav-icon">💬</span>
+    <span>对话</span>
+  </div>
+  <div class="nav-item" data-tab="history">
+    <span class="nav-icon">📋</span>
+    <span>历史</span>
+  </div>
+  <div class="nav-item" data-tab="settings">
+    <span class="nav-icon">⚙️</span>
+    <span>设置</span>
+  </div>
+</nav>
+
+<!-- ==================== MODAL ==================== -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalContent">
+    <div class="modal-header">
+      <h2 id="modalTitle">设置</h2>
+      <button class="modal-close" id="modalClose" aria-label="关闭">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ==================== UTILITIES ====================
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(()=>fn(...a), ms); }; };
+
+// ==================== STATE ====================
+const State = {
+  chats: {},
+  currentChatId: null,
+  isSending: false,
+  apiProviders: [
+    { name: 'Pollinations AI (免费)', url: 'https://text.pollinations.ai/', key: '', type: 'pollinations' },
+    { name: 'DeepSeek API', url: 'https://api.deepseek.com/v1/chat/completions', key: '', type: 'openai' },
+    { name: '阿里云 DashScope', url: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', key: '', type: 'openai' },
+    { name: 'OpenAI 官方', url: 'https://api.openai.com/v1/chat/completions', key: '', type: 'openai' },
+    { name: '自定义 API', url: '', key: '', type: 'openai' },
+  ],
+  currentProvider: 0,
+  model: 'openai',
+  temperature: 0.7,
+  maxTokens: 1024,
+  systemPrompt: '你是一个有帮助的AI助手。',
+  theme: localStorage.getItem('gongzhan_theme') || 'light',
+};
+
+// ==================== PERSISTENCE ====================
+function saveChats() {
+  try {
+    localStorage.setItem('gongzhan_chats', JSON.stringify({
+      chats: State.chats,
+      currentChatId: State.currentChatId,
+    }));
+  } catch(e) { console.warn('Save failed:', e); }
+}
+function loadChats() {
+  try {
+    const data = JSON.parse(localStorage.getItem('gongzhan_chats') || '{}');
+    if (data.chats) State.chats = data.chats;
+    if (data.currentChatId) State.currentChatId = data.currentChatId;
+  } catch(e) {}
+}
+function saveSettings() {
+  localStorage.setItem('gongzhan_settings', JSON.stringify({
+    providers: State.apiProviders,
+    currentProvider: State.currentProvider,
+    model: State.model,
+    temperature: State.temperature,
+    maxTokens: State.maxTokens,
+    systemPrompt: State.systemPrompt,
+  }));
+}
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem('gongzhan_settings') || '{}');
+    if (s.providers) State.apiProviders = s.providers;
+    if (typeof s.currentProvider === 'number') State.currentProvider = s.currentProvider;
+    if (s.model) State.model = s.model;
+    if (typeof s.temperature === 'number') State.temperature = s.temperature;
+    if (typeof s.maxTokens === 'number') State.maxTokens = s.maxTokens;
+    if (s.systemPrompt) State.systemPrompt = s.systemPrompt;
+  } catch(e) {}
+}
+
+// ==================== TOAST ====================
+function showToast(msg, type = '') {
+  const c = $('#toastContainer');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+// ==================== PROGRESS ====================
+function setProgress(pct) {
+  $('#progressFill').style.width = Math.min(100, Math.max(0, pct)) + '%';
+  if (pct >= 100) setTimeout(() => $('#progressFill').style.width = '0%', 400);
+}
+
+// ==================== THEME ====================
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', State.theme);
+  $('#themeBtn').textContent = State.theme === 'dark' ? '☀️' : '🌙';
+}
+function toggleTheme() {
+  State.theme = State.theme === 'dark' ? 'light' : 'dark';
+  applyTheme();
+  localStorage.setItem('gongzhan_theme', State.theme);
+}
+
+// ==================== MARKDOWN (lightweight) ====================
+function renderMarkdown(text) {
+  let html = escapeHtml(text);
+  // Code blocks (```...```)
+  html = html.replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code class="lang-$1">$2</code></pre>');
+  // Inline code
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  // Bold
+  html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  // Italic
+  html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  // Headers
+  html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+  html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+  html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+  // Blockquotes
+  html = html.replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>');
+  // Links
+  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  // Lists
+  html = html.replace(/^[\-\*] (.+)$/gm, '<li>$1</li>');
+  html = html.replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>');
+  html = html.replace(/<\/ul>\n<ul>/g, '\n');
+  // Numbered lists
+  html = html.replace(/^\d+\. (.+)$/gm, '<li>$1</li>');
+  // Paragraphs (double newline)
+  html = html.replace(/\n\n/g, '</p><p>');
+  html = '<p>' + html + '</p>';
+  // Clean up empty paragraphs
+  html = html.replace(/<p><\/p>/g, '');
+  html = html.replace(/<p>(<h[123]>.*<\/h[123]>)<\/p>/g, '$1');
+  html = html.replace(/<p>(<pre>.*<\/pre>)<\/p>/g, '$1');
+  html = html.replace(/<p>(<blockquote>.*<\/blockquote>)<\/p>/g, '$1');
+  html = html.replace(/<p>(<ul>.*<\/ul>)<\/p>/g, '$1');
+  return html;
+}
+
+// ==================== CHAT MANAGEMENT ====================
+function createChat() {
+  const id = 'chat_' + Date.now();
+  State.chats[id] = { id, title: '新对话', messages: [], createdAt: Date.now() };
+  State.currentChatId = id;
+  saveChats();
+  renderChat();
+  return id;
+}
+function deleteChat(id) {
+  delete State.chats[id];
+  if (State.currentChatId === id) {
+    const remaining = Object.keys(State.chats);
+    State.currentChatId = remaining.length > 0 ? remaining[remaining.length - 1] : null;
+  }
+  saveChats();
+  renderChat();
+}
+function getCurrentChat() {
+  return State.chats[State.currentChatId] || null;
+}
+
+// ==================== RENDER ====================
+function renderChat() {
+  const main = $('#mainContent');
+  const chat = getCurrentChat();
+
+  if (!chat || chat.messages.length === 0) {
+    main.innerHTML = `
+      <div class="welcome">
+        <div class="welcome-icon">🤖</div>
+        <h1>共展 AI 智能助手</h1>
+        <p>基于大语言模型的智能对话，支持多轮对话、代码生成、知识问答</p>
+        <div class="quick-grid">
+          <div class="quick-card" data-prompt="用通俗的语言解释一下量子计算是什么">
+            <div class="qc-icon">⚛️</div>
+            <div class="qc-title">什么是量子计算</div>
+            <div class="qc-desc">通俗解释前沿科技</div>
+          </div>
+          <div class="quick-card" data-prompt="帮我写一段 Python 快速排序代码，带详细注释">
+            <div class="qc-icon">🐍</div>
+            <div class="qc-title">写一段 Python 代码</div>
+            <div class="qc-desc">带注释的示例代码</div>
+          </div>
+          <div class="quick-card" data-prompt="写一首关于夏天的短诗">
+            <div class="qc-icon">📝</div>
+            <div class="qc-title">写一首夏天的诗</div>
+            <div class="qc-desc">文艺创作，清新短诗</div>
+          </div>
+          <div class="quick-card" data-prompt="推荐5本科幻小说，附简短推荐理由">
+            <div class="qc-icon">📚</div>
+            <div class="qc-title">推荐科幻小说</div>
+            <div class="qc-desc">经典科幻书单推荐</div>
+          </div>
+        </div>
+      </div>`;
+    bindQuickCards();
+  } else {
+    main.innerHTML = chat.messages.map(m => `
+      <div class="msg-row ${m.role}">
+        <div class="msg-avatar ${m.role}">${m.role === 'user' ? '我' : 'AI'}</div>
+        <div class="msg-bubble" data-msg-id="${m.id}">${m.role === 'user' ? escapeHtml(m.content) : renderMarkdown(m.content)}</div>
+      </div>
+    `).join('');
+    // Add copy buttons to code blocks
+    $$('.msg-bubble pre').forEach(pre => {
+      const btn = document.createElement('button');
+      btn.className = 'copy-btn';
+      btn.textContent = '📋 复制代码';
+      btn.addEventListener('click', () => {
+        navigator.clipboard.writeText(pre.textContent).then(() => {
+          btn.textContent = '✅ 已复制';
+          btn.classList.add('copied');
+          setTimeout(() => { btn.textContent = '📋 复制代码'; btn.classList.remove('copied'); }, 2000);
+        });
+      });
+      pre.after(btn);
+    });
+  }
+
+  // Scroll to bottom
+  requestAnimationFrame(() => { main.scrollTop = main.scrollHeight; });
+
+  // Update header
+  const provider = State.apiProviders[State.currentProvider];
+  const isOnline = provider && (provider.type === 'pollinations' || provider.key || provider.url);
+  const dot = $('#statusDot');
+  const text = $('#statusText');
+  if (State.isSending) {
+    dot.className = 'status-dot connecting';
+    text.textContent = '生成中...';
+  } else if (isOnline) {
+    dot.className = 'status-dot online';
+    text.textContent = `在线 · ${provider.name.split('(')[0].trim()}`;
+  } else {
+    dot.className = 'status-dot offline';
+    text.textContent = '离线 · 请配置 API';
+  }
+
+  // Update send button
+  $('#sendBtn').disabled = State.isSending || !isOnline;
+
+  // Update nav
+  $$('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === 'chat'));
+}
+
+// ==================== SEND MESSAGE ====================
+async function sendMessage(text) {
+  if (!text || text.trim() === '') return;
+  if (State.isSending) return;
+
+  let chat = getCurrentChat();
+  if (!chat) chat = State.chats[createChat()];
+
+  const userMsg = { id: 'm_' + Date.now(), role: 'user', content: text.trim() };
+  chat.messages.push(userMsg);
+
+  // Update title from first message
+  if (chat.messages.filter(m => m.role === 'user').length === 1) {
+    chat.title = text.trim().slice(0, 20);
+  }
+
+  State.isSending = true;
+  saveChats();
+  renderChat();
+
+  // Add empty bot message for streaming
+  const botMsgId = 'm_' + (Date.now() + 1);
+  const botMsg = { id: botMsgId, role: 'assistant', content: '' };
+  chat.messages.push(botMsg);
+
+  // Show typing indicator
+  const main = $('#mainContent');
+  const typingHtml = `
+    <div class="msg-row bot" id="typing-${botMsgId}">
+      <div class="msg-avatar bot">AI</div>
+      <div class="msg-bubble"><span class="typing-dots"><span></span><span></span><span></span></span></div>
+    </div>`;
+
+  // Re-render with typing
+  const chat2 = getCurrentChat();
+  main.innerHTML = chat2.messages.slice(0, -1).map(m => `
+    <div class="msg-row ${m.role}">
+      <div class="msg-avatar ${m.role}">${m.role === 'user' ? '我' : 'AI'}</div>
+      <div class="msg-bubble">${m.role === 'user' ? escapeHtml(m.content) : renderMarkdown(m.content)}</div>
+    </div>
+  `).join('') + typingHtml;
+  requestAnimationFrame(() => { main.scrollTop = main.scrollHeight; });
+  setProgress(30);
+
+  try {
+    const provider = State.apiProviders[State.currentProvider];
+    let fullResponse = '';
+
+    if (provider.type === 'pollinations') {
+      fullResponse = await callPollinations(text, (chunk) => {
+        fullResponse += chunk;
+        botMsg.content = fullResponse;
+        updateLastBotMessage(botMsgId, fullResponse);
+      });
+    } else {
+      fullResponse = await callOpenAICompatible(text, provider, (chunk) => {
+        fullResponse += chunk;
+        botMsg.content = fullResponse;
+        updateLastBotMessage(botMsgId, fullResponse);
+      });
+    }
+
+    botMsg.content = fullResponse;
+    setProgress(100);
+    saveChats();
+    renderChat();
+    showToast('回复完成', 'success');
+
+  } catch (err) {
+    console.error('Send error:', err);
+    botMsg.content = '';
+    // Remove the typing indicator and show error
+    const errMsg = `❌ **请求失败**\n\n${escapeHtml(err.message || String(err))}\n\n请检查：\n1. API 地址是否正确\n2. API Key 是否已填写\n3. 网络连接是否正常\n4. 在设置中尝试切换其他 API 服务商`;
+    botMsg.content = errMsg;
+    saveChats();
+    setProgress(100);
+    renderChat();
+    showToast('发送失败：' + (err.message || '未知错误'), 'error');
+  }
+
+  State.isSending = false;
+  renderChat();
+}
+
+function updateLastBotMessage(id, content) {
+  const el = document.querySelector(`[data-msg-id="${id}"]`);
+  if (el) {
+    el.innerHTML = renderMarkdown(content);
+    const main = $('#mainContent');
+    requestAnimationFrame(() => { main.scrollTop = main.scrollHeight; });
+  }
+}
+
+// ==================== API CALLS ====================
+async function callPollinations(prompt, onChunk) {
+  const provider = State.apiProviders[State.currentProvider];
+  const url = provider.url.replace(/\/$/, '') + '/';
+  const model = State.model || 'openai';
+
+  const body = {
+    messages: buildMessages(prompt),
+    model: model,
+    temperature: State.temperature,
+    max_tokens: State.maxTokens,
+    stream: true,
+  };
+
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  if (!resp.ok) throw new Error(`API 错误：${resp.status} ${resp.statusText}`);
+
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let fullText = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    // Pollinations streams raw text, not SSE
+    fullText += decoder.decode(value, { stream: true });
+    onChunk(decoder.decode(value, { stream: true }));
+  }
+
+  return fullText;
+}
+
+async function callOpenAICompatible(prompt, provider, onChunk) {
+  const url = provider.url.replace(/\/$/, '');
+  const headers = { 'Content-Type': 'application/json' };
+  if (provider.key) headers['Authorization'] = `Bearer ${provider.key}`;
+
+  const body = {
+    model: State.model || 'deepseek-chat',
+    messages: buildMessages(prompt),
+    temperature: State.temperature,
+    max_tokens: State.maxTokens,
+    stream: true,
+  };
+
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+  });
+
+  if (!resp.ok) {
+    const errText = await resp.text().catch(() => '');
+    throw new Error(`${resp.status} ${resp.statusText}${errText ? ' - ' + errText.slice(0, 200) : ''}`);
+  }
+
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let fullText = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    // Parse SSE: data: {...}\n\n
+    const lines = buffer.split('\n');
+    buffer = lines.pop(); // keep incomplete line
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) continue;
+      const data = trimmed.slice(5).trim();
+      if (data === '[DONE]') continue;
+      try {
+        const json = JSON.parse(data);
+        const delta = json.choices?.[0]?.delta?.content || json.choices?.[0]?.message?.content || '';
+        if (delta) {
+          fullText += delta;
+          onChunk(delta);
+        }
+      } catch(e) { /* ignore parse errors for partial chunks */ }
+    }
+  }
+
+  return fullText;
+}
+
+function buildMessages(prompt) {
+  const msgs = [];
+  if (State.systemPrompt) msgs.push({ role: 'system', content: State.systemPrompt });
+  const chat = getCurrentChat();
+  if (chat) {
+    // Include last N messages for context
+    const history = chat.messages.slice(-20).filter(m => m.content);
+    for (const m of history) {
+      if (m.role === 'assistant' && m.content.startsWith('❌')) continue; // skip error messages
+      msgs.push({ role: m.role, content: m.content });
+    }
+  }
+  // Ensure last message is the current prompt
+  if (msgs[msgs.length - 1]?.content !== prompt) {
+    msgs.push({ role: 'user', content: prompt });
+  }
+  return msgs;
+}
+
+// ==================== MODAL ====================
+function openModal(title, contentHtml) {
+  $('#modalTitle').textContent = title;
+  $('#modalBody').innerHTML = contentHtml;
+  $('#modalOverlay').classList.add('show');
+  bindModalEvents();
+}
+function closeModal() {
+  $('#modalOverlay').classList.remove('show');
+}
+function bindModalEvents() {
+  // Settings changes
+  const providerSel = $('#settingProvider');
+  if (providerSel) {
+    providerSel.addEventListener('change', () => {
+      State.currentProvider = parseInt(providerSel.value) || 0;
+      saveSettings();
+      renderSettings(); // re-render to show/hide key field
+    });
+  }
+  const apiKeyInput = $('#settingApiKey');
+  if (apiKeyInput) {
+    apiKeyInput.addEventListener('input', () => {
+      State.apiProviders[State.currentProvider].key = apiKeyInput.value.trim();
+      saveSettings();
+    });
+  }
+  const apiUrlInput = $('#settingApiUrl');
+  if (apiUrlInput) {
+    apiUrlInput.addEventListener('input', () => {
+      State.apiProviders[State.currentProvider].url = apiUrlInput.value.trim();
+      saveSettings();
+    });
+  }
+  const modelInput = $('#settingModel');
+  if (modelInput) {
+    modelInput.addEventListener('input', () => {
+      State.model = modelInput.value.trim();
+      saveSettings();
+    });
+  }
+  const tempInput = $('#settingTemp');
+  if (tempInput) {
+    tempInput.addEventListener('input', () => {
+      State.temperature = parseFloat(tempInput.value) || 0.7;
+      $('#tempVal').textContent = State.temperature.toFixed(1);
+      saveSettings();
+    });
+  }
+  const tokensInput = $('#settingTokens');
+  if (tokensInput) {
+    tokensInput.addEventListener('input', () => {
+      State.maxTokens = parseInt(tokensInput.value) || 1024;
+      $('#tokensVal').textContent = State.maxTokens;
+      saveSettings();
+    });
+  }
+  const sysPromptInput = $('#settingSysPrompt');
+  if (sysPromptInput) {
+    sysPromptInput.addEventListener('input', () => {
+      State.systemPrompt = sysPromptInput.value.trim();
+      saveSettings();
+    });
+  }
+}
+
+// ==================== SETTINGS PAGE ====================
+function renderSettings() {
+  const provider = State.apiProviders[State.currentProvider];
+  const needsKey = provider && provider.type === 'openai';
+
+  const html = `
+    <div class="setting-group">
+      <h3>🔌 API 服务商</h3>
+      <div class="setting-item">
+        <label for="settingProvider">服务商</label>
+        <select id="settingProvider">
+          ${State.apiProviders.map((p, i) => `<option value="${i}" ${i === State.currentProvider ? 'selected' : ''}>${p.name}</option>`).join('')}
+        </select>
+      </div>
+      <div class="setting-item">
+        <label for="settingApiUrl">API 地址</label>
+        <input type="text" id="settingApiUrl" value="${provider?.url || ''}" placeholder="https://api.example.com/v1/chat/completions">
+      </div>
+      ${needsKey ? `
+      <div class="setting-item">
+        <label for="settingApiKey">API Key</label>
+        <input type="password" id="settingApiKey" value="${provider?.key || ''}" placeholder="sk-...">
+      </div>` : `
+      <div style="padding:10px 14px;background:var(--surface2);border-radius:10px;font-size:13px;color:var(--text2);">
+        ✅ ${provider?.name || '当前服务商'} 无需 API Key，直接使用
+      </div>`}
+    </div>
+
+    <div class="setting-group">
+      <h3>🤖 模型设置</h3>
+      <div class="setting-item">
+        <label for="settingModel">模型名称</label>
+        <input type="text" id="settingModel" value="${State.model}" placeholder="openai / deepseek-chat / gpt-4o-mini">
+      </div>
+      <div class="setting-item">
+        <label for="settingTemp">温度</label>
+        <input type="range" id="settingTemp" min="0" max="2" step="0.1" value="${State.temperature}">
+        <span class="range-val" id="tempVal">${State.temperature.toFixed(1)}</span>
+      </div>
+      <div class="setting-item">
+        <label for="settingTokens">最大长度</label>
+        <input type="range" id="settingTokens" min="256" max="4096" step="128" value="${State.maxTokens}">
+        <span class="range-val" id="tokensVal">${State.maxTokens}</span>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <h3>📝 系统提示词</h3>
+      <div class="setting-item" style="flex-direction:column;align-items:stretch;gap:8px;">
+        <textarea id="settingSysPrompt" rows="3" style="border:1px solid var(--border);border-radius:8px;padding:10px;font-size:13px;resize:vertical;background:var(--surface);color:var(--text);outline:none;font-family:inherit;">${State.systemPrompt}</textarea>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <h3>🩺 环境诊断</h3>
+      <div class="env-grid">
+        <div class="env-card ${navigator.onLine ? 'ok' : 'bad'}">
+          <div class="env-label">网络状态</div>
+          <div class="env-val">${navigator.onLine ? '✅ 在线' : '❌ 离线'}</div>
+        </div>
+        <div class="env-card ok">
+          <div class="env-label">浏览器</div>
+          <div class="env-val">${navigator.userAgent.includes('Chrome') ? 'Chrome' : navigator.userAgent.includes('Safari') ? 'Safari' : '其他'}</div>
+        </div>
+        <div class="env-card ${provider ? 'ok' : 'bad'}">
+          <div class="env-label">API 配置</div>
+          <div class="env-val">${provider?.url ? '✅ 已配置' : '⚠️ 未配置'}</div>
+        </div>
+        <div class="env-card ${needsKey && provider?.key ? 'ok' : (!needsKey ? 'ok' : 'warn')}">
+          <div class="env-label">API Key</div>
+          <div class="env-val">${!needsKey ? '✅ 不需要' : (provider?.key ? '✅ 已填' : '⚠️ 未填')}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <h3>⚠️ 危险操作</h3>
+      <button class="btn btn-danger btn-block" id="clearAllBtn">🗑️ 清空所有对话</button>
+    </div>
+  `;
+
+  openModal('⚙️ 设置', html);
+
+  // Bind clear all
+  const clearBtn = $('#clearAllBtn');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      if (confirm('确定要清空所有对话记录吗？此操作不可恢复。')) {
+        State.chats = {};
+        State.currentChatId = null;
+        saveChats();
+        closeModal();
+        renderChat();
+        showToast('已清空所有对话', 'success');
+      }
+    });
+  }
+}
+
+// ==================== HISTORY PAGE ====================
+function renderHistory() {
+  const chats = Object.values(State.chats).sort((a, b) => b.createdAt - a.createdAt);
+  const html = `
+    <div class="setting-group">
+      <h3>📋 对话历史（${chats.length}）</h3>
+      ${chats.length === 0 ? '<div style="text-align:center;color:var(--text2);padding:20px;">暂无对话记录</div>' : `
+      <div class="history-list">
+        ${chats.map(c => `
+          <div class="history-item ${c.id === State.currentChatId ? 'active' : ''}" data-chat-id="${c.id}">
+            <span class="history-icon">💬</span>
+            <div class="history-info">
+              <div class="history-title">${escapeHtml(c.title)}</div>
+              <div class="history-meta">${c.messages.length} 条消息 · ${new Date(c.createdAt).toLocaleDateString('zh-CN')}</div>
+            </div>
+            <button class="history-del" data-del-id="${c.id}" aria-label="删除对话">🗑</button>
+          </div>
+        `).join('')}
+      </div>`}
+    </div>
+  `;
+  openModal('📋 对话历史', html);
+
+  // Bind history item clicks
+  $$('.history-item').forEach(item => {
+    item.addEventListener('click', (e) => {
+      if (e.target.classList.contains('history-del')) return;
+      const id = item.dataset.chatId;
+      if (id) {
+        State.currentChatId = id;
+        saveChats();
+        closeModal();
+        renderChat();
+      }
+    });
+  });
+  $$('.history-del').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.delId;
+      if (id && confirm('确定删除这个对话？')) {
+        deleteChat(id);
+        renderHistory(); // re-render
+      }
+    });
+  });
+}
+
+// ==================== QUICK CARDS ====================
+function bindQuickCards() {
+  $$('.quick-card').forEach(card => {
+    card.addEventListener('click', () => {
+      const prompt = card.dataset.prompt;
+      if (prompt) {
+        $('#msgInput').value = prompt;
+        autoResize();
+        sendMessage(prompt);
+      }
+    });
+  });
+}
+
+// ==================== INPUT HANDLING ====================
+function autoResize() {
+  const ta = $('#msgInput');
+  ta.style.height = 'auto';
+  ta.style.height = Math.min(ta.scrollHeight, 100) + 'px';
+}
+
+// ==================== INIT ====================
+function init() {
+  loadSettings();
+  loadChats();
+  applyTheme();
+
+  // Theme button
+  $('#themeBtn').addEventListener('click', toggleTheme);
+
+  // New chat
+  $('#newChatBtn').addEventListener('click', () => {
+    createChat();
+    showToast('已创建新对话', 'success');
+  });
+
+  // Settings button → open settings modal
+  $('#settingsBtn').addEventListener('click', renderSettings);
+
+  // Modal close
+  $('#modalClose').addEventListener('click', closeModal);
+  $('#modalOverlay').addEventListener('click', (e) => { if (e.target === $('#modalOverlay')) closeModal(); });
+
+  // Bottom nav
+  $$('.nav-item').forEach(item => {
+    item.addEventListener('click', () => {
+      const tab = item.dataset.tab;
+      if (tab === 'chat') {
+        closeModal();
+        renderChat();
+      } else if (tab === 'history') {
+        renderHistory();
+      } else if (tab === 'settings') {
+        renderSettings();
+      }
+    });
+  });
+
+  // Input
+  const input = $('#msgInput');
+  input.addEventListener('input', autoResize);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (text && !State.isSending) {
+        input.value = '';
+        autoResize();
+        sendMessage(text);
+      }
+    }
+  });
+
+  // Send button
+  $('#sendBtn').addEventListener('click', () => {
+    const text = input.value.trim();
+    if (text && !State.isSending) {
+      input.value = '';
+      autoResize();
+      sendMessage(text);
+    }
+  });
+
+  // ESC to close modal
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeModal();
+  });
+
+  // Online/offline detection
+  window.addEventListener('online', () => { renderChat(); showToast('网络已连接', 'success'); });
+  window.addEventListener('offline', () => { renderChat(); showToast('网络已断开', 'error'); });
+
+  // Quick connectivity check
+  checkConnectivity();
+
+  // Initial render
+  if (!State.currentChatId || !State.chats[State.currentChatId]) {
+    createChat();
+  } else {
+    renderChat();
+  }
+}
+
+async function checkConnectivity() {
+  const provider = State.apiProviders[State.currentProvider];
+  if (!provider || !provider.url) {
+    renderChat();
+    return;
+  }
+  try {
+    // Just check if the domain is reachable
+    const url = new URL(provider.url);
+    const pingUrl = `${url.protocol}//${url.hostname}`;
+    const ctrl = new AbortController();
+    setTimeout(() => ctrl.abort(), 5000);
+    await fetch(pingUrl, { method: 'HEAD', mode: 'no-cors', signal: ctrl.signal });
+    renderChat();
+  } catch(e) {
+    console.warn('Connectivity check failed:', e);
+    renderChat();
+  }
+}
+
+// ==================== BOOT ====================
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+</script>
+</body>
+</html>

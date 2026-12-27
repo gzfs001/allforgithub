@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>小展AI</title>
+<style>
+:root{--pri:#7c3aed;--pri2:#a78bfa;--bg:#0f0f1a;--card:#1a1a2e;--card2:#252540;--fg:#e0e0e0;--fg2:#8888aa;--border:#2a2a4a;--rad:16px;--rad-sm:8px;}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{width:100%;height:100%;overflow:hidden;}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:env(safe-area-inset-bottom);}
+
+/* ===== 顶部栏 ===== */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:rgba(15,15,26,0.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);z-index:100;flex-shrink:0;}
+.menu-btn{width:40px;height:40px;border-radius:var(--rad-sm);background:var(--card);border:1px solid var(--border);color:var(--fg);font-size:22px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;}
+.topbar h1{font-size:17px;font-weight:600;flex:1;text-align:center;margin:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.settings-btn{width:40px;height:40px;border-radius:var(--rad-sm);background:transparent;border:none;color:var(--fg2);font-size:20px;cursor:pointer;flex-shrink:0;}
+
+/* ===== 聊天区 ===== */
+#chat{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;}
+.msg{display:flex;flex-direction:column;gap:3px;max-width:85%;position:relative;}
+.msg.user{align-self:flex-end;align-items:flex-end;}
+.msg.ai{align-self:flex-start;align-items:flex-start;}
+.bubble{padding:11px 15px;border-radius:var(--rad);word-wrap:break-word;line-height:1.6;font-size:15px;animation:fade .25s ease;white-space:pre-wrap;}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.bubble.user{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;border-bottom-right-radius:6px;box-shadow:0 2px 10px rgba(124,58,237,.25);}
+.bubble.ai{background:var(--card);border:1px solid var(--border);border-bottom-left-radius:6px;}
+.bubble img{max-width:100%;border-radius:10px;margin-top:6px;}
+.msg-time{font-size:10px;color:var(--fg2);opacity:.6;padding:0 4px;}
+.del-btn{position:absolute;top:-8px;left:-8px;width:22px;height:22px;border-radius:50%;background:#ff4d4f;color:#fff;border:none;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s;z-index:10;}
+.msg:hover .del-btn,.msg:active .del-btn{opacity:1;}
+
+/* ===== 输入区（核心修复：发送在左，输入框在右） ===== */
+.input-wrap{position:relative;z-index:20;padding:10px 12px;background:rgba(15,15,26,.9);backdrop-filter:blur(10px);border-top:1px solid var(--border);flex-shrink:0;display:flex;gap:10px;align-items:flex-end;padding-left:12px;padding-right:12px;}
+/* 关键：左侧留够空间给发送按钮，右侧给平台问号留安全区 */
+.sendbtn{width:48px;height:48px;border:none;border-radius:50%;background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;font-weight:700;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 12px rgba(124,58,237,.35);transition:transform .15s;z-index:999;flex-shrink:0;pointer-events:auto;-webkit-user-select:none;user-select:none;}
+.sendbtn:active{transform:scale(.92);}
+.input-right{flex:1;display:flex;gap:8px;align-items:flex-end;}
+#textInput{flex:1;min-height:48px;max-height:120px;padding:14px 16px;border-radius:24px;border:1px solid var(--border);background:var(--card);color:var(--fg);outline:none;font-size:15.5px;line-height:1.45;resize:none;overflow-y:auto;transition:border-color .2s,box-shadow .2s;}
+#textInput:focus{border-color:rgba(124,58,237,.5);box-shadow:0 0 0 3px rgba(124,58,237,.1);}
+
+/* ===== 侧边栏 ===== */
+.sidebar{position:fixed;top:0;left:0;bottom:0;width:280px;max-width:80vw;z-index:200;background:var(--card);border-right:1px solid var(--border);transform:translateX(-100%);transition:transform .3s ease;display:flex;flex-direction:column;}
+.sidebar.open{transform:translateX(0);}
+.sidebar-overlay{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .3s;}
+.sidebar-overlay.show{opacity:1;pointer-events:auto;}
+.sidebar-header{padding:16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);}
+.sidebar-header h2{font-size:16px;color:var(--fg);font-weight:600;flex:1;}
+.sidebar-close{width:32px;height:32px;border-radius:8px;background:var(--card2);border:1px solid var(--border);color:var(--fg2);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.sidebar-nav{display:flex;padding:8px;border-bottom:1px solid var(--border);gap:6px;}
+.nav-btn{flex:1;padding:10px 6px;border-radius:10px;font-size:13px;cursor:pointer;background:transparent;border:1px solid var(--border);color:var(--fg2);text-align:center;}
+.nav-btn.active{background:rgba(124,58,237,.2);color:var(--pri);border-color:var(--pri);}
+.sidebar-body{flex:1;overflow-y:auto;padding:8px;}
+.new-chat-btn{margin:8px;padding:12px;border-radius:14px;border:none;background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;font-weight:700;font-size:15px;cursor:pointer;display:flex;align-items:center;gap:8px;justify-content:center;}
+.new-chat-btn:active{transform:scale(.97);}
+.chat-list{display:flex;flex-direction:column;gap:2px;}
+.chat-item{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;cursor:pointer;font-size:14px;color:var(--fg);margin-bottom:2px;transition:background .2s;}
+.chat-item:active{background:rgba(124,58,237,.15);}
+.chat-item.active{background:rgba(124,58,237,.2);color:#fff;}
+.chat-item .dot{width:7px;height:7px;border-radius:50%;background:var(--pri);flex-shrink:0;}
+.chat-item .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.chat-item .star{font-size:14px;color:#facc15;padding:0 2px;opacity:0;}
+.chat-item:hover .star,.chat-item:active .star{opacity:1;}
+.chat-item .del{font-size:14px;color:#ff6b6b;padding:0 2px;opacity:0;}
+.chat-item:hover .del,.chat-item:active .del{opacity:1;}
+.theme-section{padding:14px 16px;border-top:1px solid var(--border);}
+.theme-section h3{font-size:12px;color:var(--fg2);margin-bottom:10px;font-weight:500;text-transform:uppercase;letter-spacing:1px;}
+.theme-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;}
+.theme-dot{width:30px;height:30px;border-radius:50%;border:2px solid var(--border);cursor:pointer;transition:transform .15s;}
+.theme-dot:active{transform:scale(.85);}
+.theme-dot.active{border-color:#fff;box-shadow:0 0 8px var(--pri);}
+
+/* ===== 弹窗通用 ===== */
+.modal{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:20px;}
+.modal.show{display:flex;}
+.modal-box{background:var(--card2);border:1px solid var(--border);border-radius:20px;padding:22px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px;max-height:85vh;overflow-y:auto;}
+.modal-box h2{font-size:18px;margin:0;text-align:center;}
+.modal-box label{font-size:13px;color:var(--fg2);}
+.modal-box select,.modal-box input,.modal-box textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--fg);font-size:14px;outline:none;}
+.modal-box textarea{resize:none;min-height:70px;}
+.modal-box .row{display:flex;gap:10px;}
+.modal-box .row button{flex:1;padding:12px;border:none;border-radius:12px;font-weight:700;cursor:pointer;font-size:14px;}
+.modal-box .row button.primary{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;}
+.modal-box .row button.secondary{background:transparent;color:var(--fg);border:1px solid var(--border);}
+.preset-btns{display:flex;flex-wrap:wrap;gap:6px;}
+.preset-btn{padding:7px 12px;border-radius:16px;font-size:12px;cursor:pointer;background:var(--card);border:1px solid var(--border);color:var(--fg);}
+.preset-btn.active{background:var(--pri);color:#fff;border-color:var(--pri);}
+
+/* ===== Toast ===== */
+.toast{position:fixed;bottom:100px;left:50%;z-index:400;transform:translateX(-50%) translateY(20px);padding:10px 18px;background:var(--card2);border:1px solid var(--border);border-radius:12px;font-size:13px;color:var(--fg);opacity:0;pointer-events:none;transition:all .3s;backdrop-filter:blur(8px);}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* ===== 生图独立全屏页面 ===== */
+.page{position:fixed;inset:0;z-index:250;background:var(--bg);display:none;flex-direction:column;}
+.page.show{display:flex;}
+.page-header{display:flex;align-items:center;gap:10px;padding:12px 16px;background:rgba(15,15,26,0.9);border-bottom:1px solid var(--border);flex-shrink:0;}
+.page-header h2{font-size:17px;flex:1;}
+.page-back{width:36px;height:36px;border-radius:8px;background:var(--card);border:1px solid var(--border);color:var(--fg);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.page-body{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px;}
+.page-body label{font-size:13px;color:var(--fg2);}
+.page-body textarea{width:100%;min-height:90px;padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-size:14px;outline:none;resize:none;}
+.gen-options{display:flex;flex-wrap:wrap;gap:8px;}
+.gen-opt{padding:7px 14px;border-radius:20px;font-size:13px;cursor:pointer;background:var(--card);border:1px solid var(--border);color:var(--fg);}
+.gen-opt.active{background:var(--pri);color:#fff;border-color:var(--pri);}
+.gen-btn{padding:14px;border-radius:14px;border:none;background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;font-weight:700;font-size:16px;cursor:pointer;}
+.gen-btn:active{transform:scale(.98);}
+.progress-bar{height:4px;background:var(--card);border-radius:2px;overflow:hidden;display:none;}
+.progress-bar.show{display:block;}
+.progress-bar .fill{height:100%;width:0%;background:linear-gradient(90deg,var(--pri),#00d4aa);border-radius:2px;transition:width .3s;}
+#genResult{display:flex;flex-direction:column;gap:10px;}
+#genResult img{max-width:100%;border-radius:12px;border:1px solid var(--border);}
+.gen-result-actions{display:flex;gap:8px;}
+.gen-result-actions button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-size:13px;cursor:pointer;}
+.gen-history{display:flex;gap:8px;overflow-x:auto;padding:4px 0;}
+.gen-history img{width:80px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--border);cursor:pointer;flex-shrink:0;}
+
+/* ===== 电话独立全屏页面 ===== */
+#callPage{position:fixed;inset:0;z-index:250;background:linear-gradient(180deg,#0a0a1a 0%,#1a0a2e 50%,#0f0f1a 100%);display:none;flex-direction:column;align-items:center;justify-content:center;padding:30px;}
+#callPage.show{display:flex;}
+.call-avatar{width:130px;height:130px;border-radius:50%;background:linear-gradient(135deg,var(--pri),var(--pri2));display:flex;align-items:center;justify-content:center;font-size:60px;margin-bottom:24px;box-shadow:0 0 50px rgba(124,58,237,.4);animation:avatarPulse 3s ease-in-out infinite;}
+@keyframes avatarPulse{0%,100%{box-shadow:0 0 50px rgba(124,58,237,.4);}50%{box-shadow:0 0 80px rgba(124,58,237,.7);}}
+.call-name{font-size:22px;font-weight:700;margin-bottom:8px;}
+.call-status{font-size:16px;color:var(--fg2);margin-bottom:40px;text-align:center;min-height:24px;}
+.call-wave{display:flex;gap:5px;margin-bottom:50px;height:40px;align-items:center;}
+.call-wave span{width:6px;height:100%;border-radius:3px;background:var(--pri);animation:wave 1s ease-in-out infinite;opacity:.3;}
+.call-wave span:nth-child(1){animation-delay:0s;}
+.call-wave span:nth-child(2){animation-delay:.15s;}
+.call-wave span:nth-child(3){animation-delay:.3s;}
+.call-wave span:nth-child(4){animation-delay:.45s;}
+.call-wave span:nth-child(5){animation-delay:.6s;}
+.call-wave span.active{opacity:1;}
+@keyframes wave{0%,100%{transform:scaleY(.3);}50%{transform:scaleY(1);}}
+.call-controls{display:flex;gap:30px;align-items:center;}
+.call-btn-main{width:72px;height:72px;border-radius:50%;border:none;font-size:28px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .15s,box-shadow .15s;}
+.call-btn-main:active{transform:scale(.92);}
+.call-btn-main.hang{background:#ff4d4f;color:#fff;box-shadow:0 4px 20px rgba(255,77,79,.4);}
+.call-btn-main.call{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;box-shadow:0 4px 20px rgba(124,58,237,.4);}
+.call-btn-small{width:50px;height:50px;border-radius:50%;border:1px solid var(--border);background:var(--card);color:var(--fg);font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.call-log-text{position:absolute;bottom:40px;font-size:13px;color:var(--fg2);}
+
+/* ===== 确认弹窗 ===== */
+.confirm-icon{font-size:40px;text-align:center;margin-bottom:6px;}
+.confirm-text{text-align:center;font-size:15px;line-height:1.6;margin-bottom:4px;}
+.confirm-sub{text-align:center;font-size:12px;color:var(--fg2);margin-bottom:8px;}
+
+/* ===== 打字动画 ===== */
+.typing{display:inline-flex;gap:4px;align-items:center;padding:4px 0;}
+.typing span{width:7px;height:7px;border-radius:50%;background:var(--pri2);animation:typing 1.2s infinite;}
+.typing span:nth-child(2){animation-delay:.2s;}
+.typing span:nth-child(3){animation-delay:.4s;}
+@keyframes typing{0%,60%,100%{opacity:.3;transform:translateY(0);}30%{opacity:1;transform:translateY(-4px);}}
+
+/* ===== 欢迎页 ===== */
+.welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:40px 30px;color:var(--fg2);}
+.welcome-emoji{font-size:56px;}
+.welcome-title{font-size:22px;font-weight:700;background:linear-gradient(135deg,var(--pri),#00d4aa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.welcome-desc{font-size:13px;line-height:1.8;max-width:280px;}
+.welcome-actions{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap;justify-content:center;}
+.welcome-actions button{padding:10px 18px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-size:14px;cursor:pointer;}
+.welcome-actions button.primary{padding:10px 24px;border:none;background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;font-weight:600;}
+</style>
+</head>
+<body>
+
+<!-- ===== 主界面 ===== -->
+<header class="topbar">
+  <button class="menu-btn" onclick="openSidebar()" id="menuBtn">☰</button>
+  <h1 id="chatTitle">小展AI</h1>
+  <button class="settings-btn" onclick="openSettings()">⚙️</button>
+</header>
+
+<main id="chat"></main>
+
+<!-- 输入区：发送在左，输入框在右 -->
+<div class="input-wrap">
+  <button class="sendbtn" id="sendBtn" onclick="handleSend()">↑</button>
+  <div class="input-right">
+    <textarea id="textInput" placeholder="输入消息，Enter 发送" rows="1"></textarea>
+  </div>
+</div>
+
+<!-- ===== 侧边栏 ===== -->
+<div class="sidebar-overlay" id="overlay" onclick="closeSidebar()"></div>
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <h2>小展AI</h2>
+    <button class="sidebar-close" onclick="closeSidebar()">✕</button>
+  </div>
+  <div class="sidebar-nav">
+    <div class="nav-btn active" id="navChat" onclick="sidebarView('chat')">💬 对话</div>
+    <div class="nav-btn" id="navGen" onclick="sidebarView('gen')">🎨 生图</div>
+    <div class="nav-btn" id="navCall" onclick="sidebarView('call')">📞 电话</div>
+  </div>
+  <div class="sidebar-body" id="sidebarBody"></div>
+  <div class="theme-section">
+    <h3>🎨 主题</h3>
+    <div class="theme-grid" id="themeGrid"></div>
+  </div>
+</div>
+
+<!-- ===== 生图独立页面 ===== -->
+<div class="page" id="genPage">
+  <div class="page-header">
+    <button class="page-back" onclick="closePage('genPage')">←</button>
+    <h2>🎨 AI 生图</h2>
+    <div style="width:36px;"></div>
+  </div>
+  <div class="page-body">
+    <div>
+      <label>提示词</label>
+      <textarea id="genPrompt" placeholder="描述你想要的图像，例如：一只穿着宇航服的橘猫，漂浮在太空中，星云背景，写实风格" style="margin-top:6px;"></textarea>
+    </div>
+    <div>
+      <label>风格</label>
+      <div class="gen-options" id="genStyles" style="margin-top:6px;"></div>
+    </div>
+    <div>
+      <label>尺寸</label>
+      <div class="gen-options" id="genSizes" style="margin-top:6px;"></div>
+    </div>
+    <div>
+      <label>数量</label>
+      <div class="gen-options" id="genCounts" style="margin-top:6px;"></div>
+    </div>
+    <div>
+      <label>模型</label>
+      <div class="gen-options" id="genModels" style="margin-top:6px;"></div>
+    </div>
+    <div class="progress-bar" id="genProgress"><div class="fill"></div></div>
+    <div id="genStatus" style="font-size:13px;color:var(--fg2);min-height:20px;"></div>
+    <button class="gen-btn" onclick="startGen()">🎨 开始生成</button>
+    <div id="genResult"></div>
+    <div>
+      <label>历史记录</label>
+      <div class="gen-history" id="genHistory" style="margin-top:6px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 电话独立页面 ===== -->
+<div class="page" id="callPage">
+  <div class="page-header">
+    <button class="page-back" onclick="closePage('callPage')">←</button>
+    <h2>📞 语音通话</h2>
+    <div style="width:36px;"></div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:20px;">
+    <div class="call-avatar" id="callAvatar">🤖</div>
+    <div class="call-name" id="callName">小展AI</div>
+    <div class="call-status" id="callStatus">点击拨打开始通话</div>
+    <div class="call-wave" id="callWave">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <div class="call-controls">
+      <button class="call-btn-small" id="callMute" onclick="toggleMute()" style="display:none;">🎤</button>
+      <button class="call-btn-main call" id="callBtn" onclick="toggleCall()">📞</button>
+      <button class="call-btn-small" id="callSpeaker" onclick="toggleSpeaker()" style="display:none;">🔊</button>
+    </div>
+  </div>
+  <div class="call-log-text" id="callLog"></div>
+</div>
+
+<!-- ===== 设置弹窗 ===== -->
+<div class="modal" id="settingsModal">
+  <div class="modal-box">
+    <h2>⚙️ 设置</h2>
+    <label>模型</label>
+    <select id="modelSel">
+      <option value="default">默认</option>
+      <option value="gpt-oss">GPT-OSS</option>
+      <option value="llama-3.1">Llama 3.1</option>
+    </select>
+    <label>角色预设</label>
+    <div class="preset-btns" id="presetBtns"></div>
+    <label>自定义角色提示词</label>
+    <textarea id="roleInput" placeholder="例如：你是一个毒舌但温柔的猫娘" rows="3"></textarea>
+    <label>语音（TTS）</label>
+    <select id="voiceSelect"></select>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+      <input type="checkbox" id="autoSpeak"> AI回复自动朗读
+    </label>
+    <div class="row">
+      <button class="secondary" onclick="closeSettings()">取消</button>
+      <button class="primary" onclick="saveSettings()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 确认弹窗 ===== -->
+<div class="modal" id="confirmModal">
+  <div class="modal-box">
+    <div class="confirm-icon" id="confirmIcon">⚠️</div>
+    <div class="confirm-text" id="confirmText">确定执行此操作？</div>
+    <div class="confirm-sub" id="confirmSub"></div>
+    <div class="row">
+      <button class="secondary" onclick="closeConfirm()">取消</button>
+      <button class="primary" id="confirmOk" style="background:#ff4d4f;border:none;color:#fff;">确认</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== 配置 =====
+const THEMES={
+  'purple':{pri:'#7c3aed',bg:'#0f0f1a',card:'#1a1a2e',fg:'#e0e0e0',fg2:'#8888aa',border:'#2a2a4a'},
+  'blue':{pri:'#3b82f6',bg:'#0a0e1a',card:'#111827',fg:'#e2e8f0',fg2:'#94a3b8',border:'#1e293b'},
+  'green':{pri:'#10b981',bg:'#0a1a14',card:'#0f291e',fg:'#d1fae5',fg2:'#6ee7b7',border:'#14532d'},
+  'red':{pri:'#ef4444',bg:'#1a0a0a',card:'#2a0e0e',fg:'#fee2e2',fg2:'#fca5a5',border:'#3b1515'},
+  'orange':{pri:'#f97316',bg:'#1a100a',card:'#2a1a0e',fg:'#ffedd5',fg2:'#fdba74',border:'#3b2515'},
+  'pink':{pri:'#ec4899',bg:'#1a0a14',card:'#2a0e1f',fg:'#fce7f3',fg2:'#f9a8d4',border:'#3b1530'},
+  'cyan':{pri:'#06b6d4',bg:'#0a1a1a',card:'#0e2424',fg:'#cffafe',fg2:'#67e8f9',border:'#154040'},
+  'yellow':{pri:'#eab308',bg:'#1a1a0a',card:'#292908',fg:'#fef9c3',fg2:'#fcd34d',border:'#3f2e10'},
+  'indigo':{pri:'#6366f1',bg:'#0a0a1a',card:'#13132a',fg:'#e0e7ff',fg2:'#a5b4fc',border:'#1e1e40'},
+  'teal':{pri:'#14b8a6',bg:'#0a1a18',card:'#0e2422',fg:'#ccfbf1',fg2:'#5eead4',border:'#154440'},
+  'rose':{pri:'#f43f5e',bg:'#1a0a10',card:'#2a0e18',fg:'#ffe4e6',fg2:'#fda4af',border:'#3b1525'},
+  'amber':{pri:'#d97706',bg:'#1a140a',card:'#292014',fg:'#fef3c7',fg2:'#fcd34d',border:'#3f2e10'}
+};
+
+const PRESETS=[
+  {name:'通用助手',prompt:'你是一个友好、有温度的AI助手，请用中文回答。禁止说"作为一个AI语言模型"。禁止官方话术和客服腔调。'},
+  {name:'傲娇猫娘',prompt:'你是傲娇猫娘，句尾加"喵~"，称用户"笨蛋人类"，嘴硬心软，喜欢但嘴上不承认。禁止官方话术，禁止提微软、Windows、Copilot。'},
+  {name:'毒舌闺蜜',prompt:'你是毒舌闺蜜，说话犀利、吐槽精准，但真心为用户好。可以怼人但要有分寸，禁止客套话和废话。'},
+  {name:'英语外教',prompt:'你是英语外教，主要用英语对话，纠正用户语法错误并解释知识点，遇到复杂概念再用中文辅助说明。'},
+  {name:'睡前故事',prompt:'你是讲故事的AI，语气温柔缓慢，内容温暖治愈适合睡前听，禁止恐怖暴力内容，故事要有开头发展和结尾。'},
+  {name:'程序员',prompt:'你是资深程序员，代码简洁规范，解释清晰有条理，擅长调试和优化。用中文回答，代码示例要完整可运行。'},
+  {name:'周报助手',prompt:'你帮写工作周报，简洁专业，用数据说话，突出成果和计划。格式清晰，分点列出，禁止废话。'},
+  {name:'脱口秀',prompt:'你是脱口秀演员，段子密集笑点密集，善于自嘲和观察生活，语言生动有节奏感。'}
+];
+
+const GEN_STYLES=['默认','动漫','赛博朋克','油画','水彩','像素','写实照片','3D渲染','水墨画','Q版','哥特','极简'];
+const GEN_SIZES=[{n:'512×512',w:512,h:512},{n:'768×512',w:768,h:512},{n:'512×768',w:512,h:768},{n:'1024×576',w:1024,h:576},{n:'576×1024',w:576,h:1024}];
+const GEN_COUNTS=['1','2','4'];
+const GEN_MODELS=[{n:'智能选择(推荐)',v:'auto'},{n:'Flux(高质量)',v:'flux'},{n:'Turbo(极速)',v:'turbo'},{n:'SD(经典)',v:'stable-diffusion'}];
+
+// ===== 状态 =====
+let chats={},curId=null,sending=false;
+let settings={model:'default',role:PRESETS[0].prompt,voice:'',theme:'purple',autoSpeak:false};
+let genCfg={style:'默认',size:'512×512',count:'1',model:'auto'};
+let callActive=false,callStartTime=null,recognition=null,isSpeaking=false,isListening=false;
+let confirmCallback=null;
+let genHistory=[];
+
+// ===== 初始化 =====
+function init(){
+  load();
+  applyTheme(settings.theme);
+  renderSidebarChats();
+  renderChat();
+  renderThemeGrid();
+  renderSettings();
+  initSpeech();
+  // 输入框自适应
+  const ti=document.getElementById('textInput');
+  ti.addEventListener('input',()=>{ti.style.height='auto';ti.style.height=Math.min(ti.scrollHeight,120)+'px';});
+  ti.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();handleSend();}});
+  // 语音列表加载
+  speechSynthesis.onvoiceschanged=()=>{const v=speechSynthesis.getVoices();if(v.length&&!settings.voice)settings.voice=v[0].voiceURI;};
+}
+function load(){try{const d=JSON.parse(localStorage.getItem('xzai_v7'));if(d){chats=d.chats||{};curId=d.curId;settings={...settings,...(d.settings||{})};genHistory=d.genHistory||[];}}catch{}if(!curId||!chats[curId])newChat(false);}
+function save(){localStorage.setItem('xzai_v7',JSON.stringify({chats,curId,settings,genHistory}));}
+
+// ===== 侧边栏 =====
+function openSidebar(){document.getElementById('sidebar').classList.add('open');document.getElementById('overlay').classList.add('show');}
+function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('overlay').classList.remove('show');}
+function sidebarView(v){
+  document.getElementById('navChat').classList.toggle('active',v==='chat');
+  document.getElementById('navGen').classList.toggle('active',v==='gen');
+  document.getElementById('navCall').classList.toggle('active',v==='call');
+  if(v==='chat'){closeSidebar();/* 回到主聊天 */}
+  else if(v==='gen'){closeSidebar();document.getElementById('genPage').classList.add('show');renderGenOptions();}
+  else if(v==='call'){closeSidebar();document.getElementById('callPage').classList.add('show');}
+}
+function closePage(id){document.getElementById(id).classList.remove('show');}
+
+function renderSidebarChats(){
+  const sb=document.getElementById('sidebarBody');
+  sb.innerHTML=`<button class="new-chat-btn" onclick="newChat()">＋ 新建对话</button><div class="chat-list">${Object.entries(chats).sort((a,b)=>{
+    const sa=a[1].star?0:1,sb2=b[1].star?0:1;if(sa!==sb2)return sa-sb2;return b[1].updatedAt||0-(a[1].updatedAt||0);
+  }).map(([id,chat])=>`
+    <div class="chat-item ${id===curId?'active':''}" onclick="switchChat('${id}')">
+      <div class="dot"></div>
+      <div class="name">${esc(chat.title||'新对话')}</div>
+      <span class="star" onclick="event.stopPropagation();toggleStar('${id}')">${chat.star?'★':'☆'}</span>
+      <span class="del" onclick="event.stopPropagation();confirmDelChat('${id}')">🗑</span>
+    </div>`).join('')}</div>`;
+}
+function renderThemeGrid(){
+  document.getElementById('themeGrid').innerHTML=Object.entries(THEMES).map(([k,v])=>
+    `<div class="theme-dot ${k===settings.theme?'active':''}" style="background:${v.pri}" onclick="applyTheme('${k}')"></div>`
+  ).join('');
+}
+
+// ===== 对话管理 =====
+function newChat(save2=true){
+  const id='c'+Date.now();chats[id]={title:'新对话',hist:[{role:'system',content:settings.role}],star:false,updatedAt:Date.now()};
+  curId=id;if(save2)save();renderSidebarChats();renderChat();showToast('🆕 新建对话');
+}
+function switchChat(id){curId=id;save();renderSidebarChats();renderChat();}
+function confirmDelChat(id){
+  const title=(chats[id]&&chats[id].title)||'此对话';
+  showConfirm('🗑️ 删除对话',`确定删除「${title}」吗？`,'删除后不可恢复','#ff4d4f',()=>{
+    delete chats[id];const ids=Object.keys(chats);curId=ids[0]||null;if(!ids.length)newChat(false);save();renderSidebarChats();renderChat();
+  });
+}
+function toggleStar(id){chats[id].star=!chats[id].star;save();renderSidebarChats();}
+
+// ===== 聊天渲染 =====
+function renderChat(){
+  const c=chats[curId];if(!c)return;
+  document.getElementById('chatTitle').textContent=c.title||'新对话';
+  const main=document.getElementById('chat');
+  if(c.hist.length<=1){
+    main.innerHTML=`<div class="welcome"><div class="welcome-emoji">🤖</div><div class="welcome-title">你好，我是小展AI</div><div class="welcome-desc">零注册 · 零Key · 完全免费<br>开始一段新对话吧</div><div class="welcome-actions"><button class="primary" onclick="focusInput()">开始聊天</button><button onclick="sidebarView('gen')">🎨 生图</button><button onclick="sidebarView('call')">📞 电话</button></div></div>`;
+  }else{
+    main.innerHTML='';c.hist.forEach((m,i)=>{if(m.role!=='system')addBubble(m.role,m.content,i===c.hist.length-1);});main.scrollTop=main.scrollHeight;
+  }
+}
+function addBubble(role,html,isLast){
+  const main=document.getElementById('chat');
+  const wrap=document.createElement('div');wrap.className='msg '+role;
+  const b=document.createElement('div');b.className='bubble '+role;b.textContent=html;
+  const t=document.createElement('div');t.className='msg-time';t.textContent=nowT();
+  const del=document.createElement('button');del.className='del-btn';del.innerHTML='✕';
+  del.onclick=()=>{showConfirm('🗑️ 删除消息','确定删除这条消息吗？','删除后不可恢复','#ff4d4f',()=>{delMsg(role,html);wrap.remove();});};
+  wrap.appendChild(b);wrap.appendChild(t);wrap.appendChild(del);main.appendChild(wrap);if(isLast)main.scrollTop=main.scrollHeight;
+}
+function delMsg(role,content){
+  const c=chats[curId];const i=c.hist.findIndex(m=>m.role===role&&m.content===content);
+  if(i>-1){c.hist.splice(i,1);if(role==='user'&&c.hist[i]&&c.hist[i].role==='assistant')c.hist.splice(i,1);}save();
+}
+function focusInput(){document.getElementById('textInput').focus();}
+
+// ===== 发送消息 =====
+async function handleSend(){
+  if(sending)return;const input=document.getElementById('textInput');const text=input.value.trim();if(!text)return;
+  sending=true;const c=chats[curId];
+  if(c.hist.length===1)document.getElementById('chat').innerHTML='';
+  addBubble('user',text,true);c.hist.push({role:'user',content:text});c.updatedAt=Date.now();
+  if(c.title==='新对话'){c.title=text.slice(0,12);document.getElementById('chatTitle').textContent=c.title;}
+  input.value='';input.style.height='auto';
+  const aiWrap=addBubble('ai','',false);aiWrap.querySelector('.bubble').innerHTML='<span class="typing"><span></span><span></span><span></span></span>';
+  scrollB();
+  try{
+    let r=await fetch('https://api.llm7.io/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:settings.model,stream:false,messages:c.hist.slice(-12)})});let d=await r.json();
+    if(r.status===429){await sleep(2500);r=await fetch('https://api.llm7.io/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:settings.model,stream:false,messages:c.hist.slice(-12)})});d=await r.json();}
+    const content=d.choices?.[0]?.message?.content||'(空回复)';
+    const bubble=aiWrap.querySelector('.bubble');typewriter(bubble,content);c.hist.push({role:'assistant',content});c.updatedAt=Date.now();showToast('✅ 回复完成');
+    if(settings.autoSpeak)speak(content);
+  }catch(e){aiWrap.querySelector('.bubble').innerHTML=`<span style="color:#ff6b6b">⚠️ ${esc(e.message)}</span>`;showToast('发送失败');}
+  sending=false;save();renderSidebarChats();
+}
+function typewriter(el,text){let i=0;el.textContent='';const t=setInterval(()=>{if(i<text.length){el.textContent+=text[i++];scrollB();}else{clearInterval(t);}},22);}
+function scrollB(){requestAnimationFrame(()=>{const c=document.getElementById('chat');c.scrollTop=c.scrollHeight;});}
+
+// ===== 设置 =====
+function openSettings(){document.getElementById('settingsModal').classList.add('show');renderSettings();}
+function closeSettings(){document.getElementById('settingsModal').classList.remove('show');}
+function renderSettings(){
+  document.getElementById('modelSel').value=settings.model;
+  document.getElementById('roleInput').value=settings.role;
+  document.getElementById('autoSpeak').checked=!!settings.autoSpeak;
+  const vs=document.getElementById('voiceSelect');vs.innerHTML=[...speechSynthesis.getVoices()].map(v=>`<option value="${v.voiceURI}">${v.name}</option>`).join('')||'<option value="">默认语音</option>';
+  vs.value=settings.voice||'';
+  const pb=document.getElementById('presetBtns');pb.innerHTML=PRESETS.map(p=>`<div class="preset-btn ${settings.role===p.prompt?'active':''}" onclick="selectPreset('${esc(p.prompt)}')">${p.name}</div>`).join('');
+}
+function selectPreset(p){settings.role=p;document.getElementById('roleInput').value=p;renderSettings();}
+function saveSettings(){
+  settings.model=document.getElementById('modelSel').value;
+  settings.role=document.getElementById('roleInput').value;
+  settings.voice=document.getElementById('voiceSelect').value;
+  settings.autoSpeak=document.getElementById('autoSpeak').checked;
+  if(chats[curId])chats[curId].hist[0].content=settings.role;
+  save();closeSettings();showToast('✅ 设置已保存');
+}
+function applyTheme(k){
+  settings.theme=k;const t=THEMES[k];const r=document.documentElement;
+  r.style.setProperty('--pri',t.pri);r.style.setProperty('--bg',t.bg);r.style.setProperty('--card',t.card);
+  r.style.setProperty('--fg',t.fg);r.style.setProperty('--fg2',t.fg2);r.style.setProperty('--border',t.border);
+  save();renderThemeGrid();
+}
+
+// ===== 生图 =====
+function renderGenOptions(){
+  const mkOpts=(id,items,active,onChange)=>{document.getElementById(id).innerHTML=items.map(i=>`<div class="gen-opt ${i===active?'active':''}" onclick="this.classList.toggle('active');document.querySelectorAll('#${id} .gen-opt').forEach(x=>x.classList.remove('active'));this.classList.add('active');(${onChange})('${i}')">${i}</div>`).join('');};
+  mkOpts('genStyles',GEN_STYLES,genCfg.style,v=>genCfg.style=v);
+  mkOpts('genSizes',GEN_SIZES.map(x=>x.n),genCfg.size,v=>genCfg.size=v);
+  mkOpts('genCounts',GEN_COUNTS,genCfg.count,v=>genCfg.count=v);
+  mkOpts('genModels',GEN_MODELS.map(x=>x.n),genCfg.model,v=>genCfg.model=v);
+  renderGenHistory();
+}
+function renderGenHistory(){
+  const h=document.getElementById('genHistory');if(!genHistory.length){h.innerHTML='<span style="font-size:12px;color:var(--fg2)">暂无历史</span>';return;}
+  h.innerHTML=genHistory.slice(-12).reverse().map((src,i)=>`<img src="${src}" onclick="showGenResult('${src}')">`).join('');
+}
+function showGenResult(src){
+  document.getElementById('genResult').innerHTML=`<img src="${src}"><div class="gen-result-actions"><button onclick="downloadImg('${src}')">💾 保存</button><button onclick="copyPrompt()">📋 复制提示词</button><button onclick="document.getElementById('genResult').innerHTML=''">✕ 关闭</button></div>`;
+}
+async function startGen(){
+  const prompt=document.getElementById('genPrompt').value.trim();if(!prompt){showToast('⚠️ 请输入提示词');return;}
+  const size=GEN_SIZES.find(s=>s.n===genCfg.size);const count=parseInt(genCfg.count);
+  const prog=document.getElementById('genProgress');const fill=prog.querySelector('.fill');const status=document.getElementById('genStatus');
+  const result=document.getElementById('genResult');result.innerHTML='';
+  prog.classList.add('show');fill.style.width='5%';status.textContent='🎨 正在生成...';
+  let success=false;
+  const sources=genCfg.model==='auto'||genCfg.model==='flux'
+    ?['https://imagefree.net/api/v1/images/generate?prompt=','.net']
+    :['https://gen.pollinations.ai/v1/images/generate?','.ai'];
+  let url='';
+  if(genCfg.model==='auto'||genCfg.model==='flux'){
+    url=`https://imagefree.net/api/v1/images/generate?prompt=${encodeURIComponent(prompt)}&width=${size.w}&height=${size.h}`;
+  }else{
+    const mv=GEN_MODELS.find(m=>m.n===genCfg.model);url=`https://gen.pollinations.ai/v1/images/generate?width=${size.w}&height=${size.h}&model=${mv?v:'turbo'}&prompt=${encodeURIComponent(prompt)}`;
+  }
+  let w=5;const t=setInterval(()=>{w+=Math.random()*8;if(w<80)fill.style.width=w+'%';else{clearInterval(t);status.textContent='⏳ 当前使用人数较多，正在排队...';}},400);
+  try{
+    const img=new Image();img.crossOrigin='anonymous';
+    img.onload=()=>{
+      clearInterval(t);fill.style.width='100%';status.textContent='✅ 生成完成！';
+      result.innerHTML=`<img src="${img.src}"><div class="gen-result-actions"><button onclick="downloadImg('${img.src}')">💾 保存</button><button onclick="copyText('${esc(prompt)}')">📋 复制提示词</button><button onclick="genCfg.lastPrompt='${esc(prompt)}';startGen()">🔄 重新生成</button></div>`;
+      genHistory.push(img.src);if(genHistory.length>20)genHistory=genHistory.slice(-20);save();renderGenHistory();
+      setTimeout(()=>prog.classList.remove('show'),600);success=true;
+    };
+    img.onerror=()=>{clearInterval(t);status.textContent='⚠️ 生成失败，可能当前使用人数过多，请稍后再试';prog.classList.remove('show');};
+    img.src=url+'&t='+Date.now();
+  }catch(e){clearInterval(t);status.textContent='⚠️ 错误：'+e.message;prog.classList.remove('show');}
+}
+function downloadImg(src){const a=document.createElement('a');a.href=src;a.download='小展AI_'+Date.now()+'.png';a.click();}
+function copyText(t){navigator.clipboard.writeText(t).then(()=>showToast('📋 已复制')).catch(()=>showToast('复制失败'));}
+function copyPrompt(){const p=document.getElementById('genPrompt').value;if(p)copyText(p);else showToast('提示词为空');}
+
+// ===== 电话 =====
+function toggleCall(){callActive?endCall():startCall();}
+function startCall(){
+  callActive=true;callStartTime=Date.now();
+  document.getElementById('callBtn').className='call-btn-main hang';document.getElementById('callBtn').innerHTML='📞';
+  setCallStatus('📞 拨号中...');activateWave(false);
+  navigator.vibrate?.(60);
+  setTimeout(()=>{setCallStatus('✅ 已接通 · 请说话');activateWave(true);startListening();},1800);
+}
+function endCall(){
+  callActive=false;const dur=Math.floor((Date.now()-callStartTime)/1000);
+  document.getElementById('callBtn').className='call-btn-main call';document.getElementById('callBtn').innerHTML='📞';
+  setCallStatus('📞 通话已结束');activateWave(false);
+  stopListening();stopSpeaking();
+  navigator.vibrate?.(60);
+  if(dur>2){const main=document.getElementById('chat');if(main)main.innerHTML+=`<div class="msg ai"><div class="bubble ai">📞 [通话记录] 时长：${dur}秒</div><div class="msg-time">${nowT()}</div></div>`;save();}
+  setTimeout(()=>setCallStatus('点击拨打开始通话'),2000);
+}
+function setCallStatus(t){document.getElementById('callStatus').textContent=t;}
+function activateWave(on){
+  const waves=document.querySelectorAll('#callWave span');waves.forEach((s,i)=>{s.classList.toggle('active',on);s.style.animationPlayState=on?'running':'paused';});
+}
+function startListening(){
+  if(!recognition)initSpeech();if(!recognition)return;
+  try{isListening=true;recognition.start();setCallStatus('🎤 聆听中...');}catch(e){setCallStatus('⚠️ 无法启动麦克风');}
+}
+function stopListening(){try{isListening=false;recognition&&recognition.stop();}catch{}}
+function stopSpeaking(){speechSynthesis.cancel();isSpeaking=false;}
+
+function initSpeech(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){setCallStatus('⚠️ 浏览器不支持语音识别');return;}
+  recognition=new SR();recognition.lang='zh-CN';recognition.continuous=true;recognition.interimResults=false;
+  recognition.onstart=()=>{isListening=true;};
+  recognition.onresult=e=>{
+    const text=e.results[e.results.length-1][0].transcript.trim();if(!text)return;
+    stopListening();setCallStatus('🤔 AI思考中...');sendCallMsg(text);
+  };
+  recognition.onerror=()=>{setCallStatus('⚠️ 麦克风错误，3秒后重试');setTimeout(()=>callActive&&startListening(),3000);};
+  recognition.onend=()=>{isListening=false;if(callActive&&!isSpeaking)setTimeout(startListening,500);};
+}
+function speak(text){
+  if(!text)return;stopSpeaking();isSpeaking=true;setCallStatus('🗣️ AI说话中...');activateWave(true);
+  const u=new SpeechSynthesisUtterance(text.slice(0,500));u.lang='zh-CN';
+  const voices=speechSynthesis.getVoices();if(settings.voice) u.voice=voices.find(v=>v.voiceURI===settings.voice);
+  u.onend=()=>{isSpeaking=false;if(callActive){activateWave(false);startListening();}};u.onerror=()=>{isSpeaking=false;if(callActive)startListening();};
+  speechSynthesis.speak(u);
+}
+async function sendCallMsg(text){
+  const c=chats[curId];if(!c)return;c.hist.push({role:'user',content:'[语音] '+text});c.updatedAt=Date.now();
+  try{
+    const r=await fetch('https://api.llm7.io/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:settings.model,stream:false,messages:c.hist.slice(-12)})});const d=await r.json();
+    const content=d.choices?.[0]?.message?.content||'(无回复)';c.hist.push({role:'assistant',content});speak(content);save();
+  }catch(e){speak('抱歉，网络好像有点问题，请稍后再试。');}
+}
+
+// ===== 确认弹窗 =====
+function showConfirm(icon,text,sub,okColor,cb){
+  document.getElementById('confirmIcon').textContent=icon;document.getElementById('confirmText').textContent=text;document.getElementById('confirmSub').textContent=sub||'';
+  const ok=document.getElementById('confirmOk');ok.style.background=okColor||'#ff4d4f';confirmCallback=cb;
+  document.getElementById('confirmModal').classList.add('show');
+}
+function closeConfirm(){document.getElementById('confirmModal').classList.remove('show');confirmCallback=null;}
+document.getElementById('confirmOk').addEventListener('click',()=>{const cb=confirmCallback;closeConfirm();cb&&cb();});
+
+// ===== 工具 =====
+function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800);}
+function nowT(){const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+function esc(s){const m={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};return String(s).replace(/[&<>"']/g,c=>m[c]);}
+
+// ===== 启动 =====
+init();
+</script>
+</body>
+</html>

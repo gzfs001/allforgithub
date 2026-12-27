@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>小展助手8.0 AI版 · 小米浏览器适配</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+tailwind.config={theme:{extend:{colors:{primary:'#165DFF',darkbg:'#111827',sidebg:'#1F2937',chatbg:'#0F172A',osOrange:'#FF7D00',osBg:'#F5F5F7',osCard:'#FFFFFF',osTextMain:'#000000',osTextCyan:'#00B4CC',osTextGray:'#666666',safeGreen:'#00b42a'}}}};
+</script>
+<style>
+*{scrollbar-width:thin;scrollbar-color:#4B5563 #1F2937;box-sizing:border-box}
+*::-webkit-scrollbar{width:6px;height:6px}
+*::-webkit-scrollbar-thumb{background-color:#4B5563;border-radius:3px}
+.message-animation{animation:fadeIn .25s ease-out}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.thinking-dots span{display:inline-block;width:6px;height:6px;border-radius:50%;background:#60a5fa;margin:0 2px;animation:tb 1.4s infinite both}
+.thinking-dots span:nth-child(2){animation-delay:.2s}
+.thinking-dots span:nth-child(3){animation-delay:.4s}
+@keyframes tb{0%,80%,100%{transform:scale(0)}40%{transform:scale(1)}}
+.streaming-cursor{display:inline-block;width:6px;height:14px;background:#60a5fa;margin-left:2px;animation:blink 1s step-end infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+/* 加载遮罩 */
+#modelMask{position:fixed;inset:0;z-index:99999;background:linear-gradient(135deg,#0F172A,#1F2937);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .4s}
+#modelMask.hide{opacity:0;pointer-events:none}
+#modelMask .icon{font-size:56px;color:#60a5fa;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+#modelMask .title{color:#f3f4f6;font-size:17px;font-weight:600;margin-top:18px;text-align:center}
+#modelMask .sub{color:#9ca3af;font-size:12px;margin-top:6px;text-align:center;max-width:280px}
+.pw{width:82%;max-width:300px;margin-top:20px}
+.pt{height:8px;border-radius:4px;background:#374151;overflow:hidden}
+.pi{height:100%;background:linear-gradient(90deg,#3b82f6,#60a5fa);border-radius:4px;width:0;transition:width .3s}
+.ptxt{color:#9ca3af;font-size:11px;margin-top:6px;text-align:center}
+#retryBtn{margin-top:18px;padding:8px 22px;background:#3b82f6;color:#fff;border:none;border-radius:6px;font-size:13px;display:none;cursor:pointer}
+/* 侧栏/聊天原有样式补全（精简保兼容） */
+@media(max-width:767px){#sidebar{position:fixed;z-index:50;height:100%;transform:translateX(-100%)}#sidebar.open{transform:translateX(0)}}
+.sidebar-mask{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40}
+.sidebar-mask.show{display:block}
+.brightness-slider{width:100%;height:6px;border-radius:3px;outline:none;-webkit-appearance:none}
+.brightness-slider::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#FF7D00;cursor:pointer}
+.timer-blink{animation:timerBlink .5s infinite}@keyframes timerBlink{0%,100%{color:#ef4444;opacity:1}50%{color:#ef4444;opacity:.2}}
+.msg-menu{position:fixed;background:#272E3B;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.35);z-index:9999;min-width:120px;overflow:hidden;display:none}
+.msg-menu-item{padding:10px 14px;font-size:14px;color:#e5e7eb;cursor:pointer;white-space:nowrap}
+.msg-menu-item:hover{background:#374151}
+.msg-menu-item+.msg-menu-item{border-top:1px solid #384152}
+</style>
+</head>
+<body class="bg-darkbg text-gray-100 h-screen flex flex-col overflow-hidden" id="mainBody">
+
+<!-- 模型加载遮罩 -->
+<div id="modelMask">
+  <div class="icon"><i class="fa fa-brain"></i></div>
+  <div class="title" id="mLdTitle">🧠 正在初始化 AI 引擎</div>
+  <div class="sub" id="mLdSub">适配小米浏览器 · 使用国内镜像源 · 请保持网络畅通</div>
+  <div class="pw"><div class="pt"><div class="pi" id="mProg"></div></div></div>
+  <div class="ptxt" id="mTxt">准备中…</div>
+  <button id="retryBtn" onclick="location.reload()"><i class="fa fa-refresh mr-1"></i>重新加载</button>
+</div>
+
+<!-- 侧栏（简化保结构） -->
+<aside id="sidebar" class="w-64 md:w-60 bg-sidebg flex flex-col shrink-0">
+  <div class="p-4 border-b border-gray-700 flex items-center justify-between shrink-0">
+    <h2 class="text-lg font-bold text-primary"><i class="fa fa-comments"></i> 对话列表</h2>
+    <button onclick="closeSidebar()" class="md:hidden bg-gray-700 hover:bg-gray-600 rounded px-2 py-1 text-sm"><i class="fa fa-arrow-left"></i></button>
+  </div>
+  <div class="flex-1 overflow-y-auto px-2 py-2" id="chatList"></div>
+  <div class="p-3 border-t border-gray-700 text-xs text-gray-400">
+    <p>开发者：王栋｜小展AI 8.0(AI版)</p>
+    <p>© 共展方山工作室2026</p>
+  </div>
+</aside>
+<div id="sidebarMask" class="sidebar-mask" onclick="closeSidebar()"></div>
+
+<!-- 主区 -->
+<main class="flex-1 flex flex-col bg-chatbg w-full relative">
+<header class="h-14 border-b border-gray-700 flex items-center px-4 justify-between shrink-0">
+  <button onclick="openSidebar()" class="md:hidden text-gray-300 text-xl"><i class="fa fa-bars"></i></button>
+  <h1 class="font-semibold text-white text-sm md:text-base">全能知识问答 · 本地AI智能体 <span id="aiBadge" style="display:none" class="ml-2 text-xs bg-green-800 text-green-400 px-2 py-0.5 rounded-full">● AI就绪</span></h1>
+  <div></div>
+</header>
+<div id="chatBox" class="flex-1 overflow-y-auto p-3 md:p-4 space-y-4">
+  <div class="bg-sidebg rounded-lg p-3 md:p-4 max-w-3xl message-animation">
+    <p class="font-medium text-primary">系统提示</p>
+    <p class="text-sm text-gray-300 mt-1">✅ 已接入本地AI(TinyLlama-1.1B q4)<br>✅ 模型在浏览器端运行，数据不上传<br>✅ 数学运算优先，未知问题交AI回答</p>
+  </div>
+</div>
+<div class="p-2 md:p-4 border-t border-gray-700 bg-sidebg shrink-0">
+  <input type="file" id="imageUploadInput" accept="image/*" capture="environment" onchange="handleImageOCR(event)">
+  <div class="flex gap-2 items-end">
+    <button onclick="document.getElementById('imageUploadInput').click()" class="bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded"><i class="fa fa-camera"></i></button>
+    <textarea id="userInput" rows="1" placeholder="输入问题或数学算式…"
+      class="flex-1 bg-gray-800 rounded px-3 py-2 outline-none focus:ring-1 ring-primary resize-none text-sm"
+      onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}"></textarea>
+    <button onclick="sendMessage()" class="bg-primary hover:bg-blue-600 px-3 md:px-4 rounded py-2 transition"><i class="fa fa-paper-plane"></i></button>
+  </div>
+</div>
+</main>
+
+<!-- 消息右键菜单 -->
+<div class="msg-menu" id="msgMenu">
+  <div class="msg-menu-item" data-action="copy"><i class="fa fa-copy mr-2"></i>复制</div>
+  <div class="msg-menu-item" data-action="reply"><i class="fa fa-comment-o mr-2"></i>追问</div>
+  <div class="msg-menu-item" data-action="del"><i class="fa fa-trash-o mr-2"></i>删除</div>
+</div>
+
+<script>
+/* ========== 全局变量 ========== */
+let generator = null, modelReady = false, isGen = false;
+let convHist = [], MAX_HIST = 6;
+const STORE_KEY = 'xiaozhan_ai_chat_v1';
+let chatData = JSON.parse(localStorage.getItem(STORE_KEY)||'{}');
+let curChatId = null;
+
+/* ========== 模型加载（小米浏览器适配） ========== */
+function ldTitle(t){document.getElementById('mLdTitle').innerText=t}
+function ldSub(t){document.getElementById('mLdSub').innerText=t}
+function ldProg(pct,txt){
+  document.getElementById('mProg').style.width=(pct||0)+'%';
+  if(txt)document.getElementById('mTxt').innerText=txt;
+}
+
+async function initAI(){
+  try{
+    ldTitle('📦 加载 AI 引擎库…');
+    ldSub('使用 fastly.jsdelivr.net + hf-mirror.com 国内镜像');
+    
+    // ★ 动态 import —— 等DOM完再触发，防X5内核卡死
+    const { pipeline, env } = await import('https://fastly.jsdelivr.net/npm/@xenova/transformers@2.17.0/dist/transformers.min.js');
+
+    // ★ 国内镜像 —— 解决HF被墙卡死
+    env.remoteHost = 'https://hf-mirror.com';
+    env.allowLocalModels = false;
+    env.useBrowserCache = true;
+
+    // ★ 小米X5/WASM兼容 —— 关SIMD、单线程、降内存压力
+    if(env.backends && env.backends.onnx){
+      try{ env.backends.onnx.wasm.simd = false; }catch(e){}
+      try{ env.backends.onnx.wasm.numThreads = 1; }catch(e){}
+      try{ env.backends.onnx.webgpu = false; }catch(e){} // 强制WASM
+    }
+
+    ldTitle('⬇️ 下载模型中（首次 ~650MB）');
+    ldSub('正在从 hf-mirror.com 下载，请耐心等待…');
+
+    generator = await pipeline('text-generation', 'Xenova/TinyLlama-1.1B-Chat-v1.0', {
+      dtype: 'q4',
+      progress_callback: (info)=>{
+        if(info.status==='downloading'||info.status==='loading'){
+          const mb = (info.loaded/1048576).toFixed(1);
+          const tot = (info.total/1048576).toFixed(1);
+          const p = Math.min(100,(info.loaded/info.total*100)).toFixed(1);
+          ldProg(p, `${mb} MB / ${tot} MB（${p}%）`);
+        }
+        if(info.status==='ready'){
+          ldProg(100,'✅ 模型加载到内存完毕！');
+        }
+      }
+    });
+
+    ldTitle('✅ AI 引擎就绪！');
+    ldSub('正在进入聊天界面…');
+    modelReady = true;
+    document.getElementById('aiBadge').style.display='inline-block';
+
+    setTimeout(()=>document.getElementById('modelMask').classList.add('hide'),600);
+    renderChatList();
+    if(!Object.keys(chatData).length) createChat();
+    else{curChatId=Object.keys(chatData)[0];renderChatContent();}
+
+  }catch(err){
+    console.error('AI加载失败:',err);
+    ldTitle('❌ AI 引擎加载失败');
+    ldSub('原因：'+err.message.slice(0,80)+'\n请确认网络正常后重试');
+    document.getElementById('retryBtn').style.display='inline-block';
+  }
+}
+
+/* ========== 聊天数据 ========== */
+function createChat(){
+  curChatId='chat_'+Date.now();
+  chatData[curChatId]={title:'新对话',records:[]};
+  saveData(); renderChatList(); renderChatContent();
+}
+function saveData(){localStorage.setItem(STORE_KEY,JSON.stringify(chatData))}
+function renderChatList(){
+  const w=document.getElementById('chatList'); w.innerHTML='';
+  Object.keys(chatData).forEach(id=>{
+    const d=document.createElement('div');
+    d.className='flex justify-between items-center px-2 py-1.5 rounded text-sm cursor-pointer '+(id===curChatId?'bg-primary/20 text-white':'hover:bg-gray-700');
+    d.innerHTML=`<span onclick="switchChat('${id}')" class="truncate flex-1">${chatData[id].title}</span>
+      <button onclick="event.stopPropagation();delChat('${id}')" class="text-red-400 px-1">×</button>`;
+    w.appendChild(d);
+  });
+}
+function delChat(id){delete chatData[id];saveData();if(curChatId===id)curChatId=Object.keys(chatData)[0]||null;renderChatList();renderChatContent()}
+function switchChat(id){curChatId=id;renderChatList();renderChatContent();closeSidebar()}
+function renderChatContent(){
+  const box=document.getElementById('chatBox');
+  box.innerHTML=`<div class="bg-sidebg rounded-lg p-3 md:p-4 max-w-3xl message-animation"><p class="font-medium text-primary">系统提示</p><p class="text-sm text-gray-300 mt-1">✅ 本地AI(TinyLlama-1.1B)｜数学优先｜数据不上传</p></div>`;
+  if(!curChatId||!chatData[curChatId])return;
+  chatData[curChatId].records.forEach(r=>addBubble(r.type,r.content,false));
+  box.scrollTop=box.scrollHeight;
+}
+function addBubble(type,html,isNew=true){
+  const box=document.getElementById('chatBox');
+  const d=document.createElement('div');
+  d.className='message-animation flex '+(type==='user'?'justify-end':'justify-start');
+  d.innerHTML=`<div class="${type==='user'?'bg-primary':'bg-sidebg'} rounded-lg p-3 max-w-[85%] text-sm whitespace-pre-wrap">${html}</div>`;
+  box.appendChild(d); box.scrollTop=box.scrollHeight;
+  if(isNew&&curChatId){
+    chatData[curChatId].records.push({type,content:html});
+    if(chatData[curChatId].records.length===1)chatData[curChatId].title=html.substring(0,12)+'...';
+    saveData();
+  }
+}
+
+/* ========== 发送 ========== */
+function showThink(){
+  const box=document.getElementById('chatBox');
+  let d=document.createElement('div');d.id='thinkInd';d.className='flex justify-start message-animation';
+  d.innerHTML='<div class="bg-sidebg rounded-lg p-3 max-w-[85%] text-sm"><span class="thinking-dots"><span></span><span></span><span></span></span> <span class="text-gray-400 ml-1">AI思考中…</span></div>';
+  box.appendChild(d); box.scrollTop=box.scrollHeight;
+}
+function hideThink(){document.getElementById('thinkInd')?.remove()}
+
+function mathParse(s){
+  s=s.replace(/加/g,'+').replace(/减/g,'-').replace(/乘/g,'*').replace(/除以/g,'/').replace(/除/g,'/');
+  const f=s.match(/[0-9+\-*/().]/g)?.join('');
+  if(!f)return null;
+  try{return{formula:f,res:Function('"use strict";return ('+f+')')()}}
+  catch(e){return null}
+}
+
+function buildPrompt(q){
+  let p='<|system|>\n你是一个有用的中文AI助手，简洁准确地回答问题。</s>\n';
+  convHist.forEach(h=>{p+=`<|user|>\n${h.u}</s>\n<|assistant|>\n${h.a}</s>\n`});
+  p+=`<|user|>\n${q}</s>\n<|assistant|>\n`;
+  return p;
+}
+
+async function aiReply(q){
+  if(!generator){return '❌ 模型未就绪'}
+  if(isGen)return '⏳ 正在生成中…';
+  isGen=true;
+  try{
+    const prompt=buildPrompt(q);
+    const out=await generator(prompt,{max_new_tokens:180,temperature:.7,do_sample:true,top_p:.9});
+    let txt=out[0]?.generated_text||'';
+    // 去掉prompt前缀
+    txt=txt.slice(txt.lastIndexOf('<|assistant|>\n')+14).replace(/<\|.*?\|>/g,'').trim();
+    if(!txt)txt='（暂无有效回复）';
+    convHist.push({u:q,a:txt});
+    if(convHist.length>MAX_HIST)convHist.shift();
+    return txt;
+  }catch(e){return '❌ 生成出错:'+e.message}
+  finally{isGen=false}
+}
+
+async function sendMessage(){
+  const inp=document.getElementById('userInput'),txt=inp.value.trim();
+  if(!txt)return; inp.value='';
+  if(!curChatId)createChat();
+  addBubble('user',txt);
+  const m=mathParse(txt);
+  if(m){setTimeout(()=>addBubble('ai',`计算结果：${m.formula} = ${m.res}`),200);return}
+  if(!modelReady){addBubble('ai','⏳ AI引擎还在加载，请稍候再发');return}
+  showThink();
+  const r=await aiReply(txt);
+  hideThink();
+  addBubble('ai',r);
+}
+
+/* ========== 侧栏 ========== */
+function openSidebar(){document.getElementById('sidebar').classList.add('open');document.getElementById('sidebarMask').classList.add('show')}
+function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebarMask').classList.remove('show')}
+
+/* ========== OCR（简化保兼容） ========== */
+let ocrW=null;
+async function handleImageOCR(e){
+  const f=e.target.files[0]; if(!f)return;
+  e.target.value='';
+  addBubble('ai','<span style="color:#60a5fa">正在OCR识别…</span>');
+  try{
+    if(!ocrW)ocrW=await Tesseract.createWorker('chi_sim+eng');
+    const{r}=await ocrW.recognize(f);
+    addBubble('ai',r?.data?.text?.trim()?`✅ OCR识别：\n${r.data.text.trim()}`:'⚠️ 未识别到文字');
+  }catch(err){addBubble('ai','❌ OCR识别失败')}
+}
+
+/* ========== 消息菜单 ========== */
+const msgMenu=document.getElementById('msgMenu'); let curIdx=-1,curCont='';
+document.addEventListener('click',()=>msgMenu.style.display='none');
+msgMenu.addEventListener('click',e=>{
+  const a=e.target.closest('.msg-menu-item')?.dataset.action;
+  if(a==='copy')navigator.clipboard?.writeText(curCont);
+  if(a==='reply')document.getElementById('userInput').value=curCont;
+  if(a==='del'&&curChatId&&chatData[curChatId]){chatData[curChatId].records.splice(curIdx,1);saveData();renderChatContent()}
+  msgMenu.style.display='none';
+});
+document.getElementById('chatBox').addEventListener('contextmenu',function(e){
+  const b=e.target.closest('.message-animation div:last-child');
+  if(!b)return;
+  e.preventDefault();
+  const msgs=chatData[curChatId]?.records||[];
+  for(let i=0;i<msgs.length;i++){if(b.textContent.startsWith(msgs[i].content.slice(0,30))){curIdx=i;curCont=msgs[i].content;break}}
+  msgMenu.style.left=e.clientX+'px';msgMenu.style.top=e.clientY+'px';msgMenu.style.display='block';
+});
+
+/* ========== 启动（延迟触发，防X5卡死） ========== */
+window.addEventListener('load',()=>setTimeout(initAI,300));
+</script>
+</body>
+</html>

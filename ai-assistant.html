@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>AI 助手</title>
+<style>
+  /* ========== CSS 变量 ========== */
+  :root {
+    --bg: #ffffff;
+    --bg-sidebar: #f7f7f8;
+    --bg-user: #f4f4f5;
+    --bg-ai: #ffffff;
+    --bg-input: #f9f9f9;
+    --border: #e5e5e5;
+    --text: #1a1a1a;
+    --text-secondary: #6b7280;
+    --primary: #10a37f;
+    --primary-hover: #0d8a6f;
+    --shadow: 0 1px 3px rgba(0,0,0,.08);
+    --radius: 12px;
+    --header-h: 52px;
+    --input-h: 60px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #212121;
+      --bg-sidebar: #171717;
+      --bg-user: #2f2f2f;
+      --bg-ai: #212121;
+      --bg-input: #2f2f2f;
+      --border: #383838;
+      --text: #ececec;
+      --text-secondary: #a0a0a0;
+      --primary: #10a37f;
+      --shadow: 0 1px 3px rgba(0,0,0,.3);
+    }
+  }
+
+  /* ========== 全局重置 ========== */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ========== 布局 ========== */
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  /* ========== 顶部栏 ========== */
+  .header {
+    height: var(--header-h);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    z-index: 10;
+    flex-shrink: 0;
+  }
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .logo {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #10a37f, #0d8a6f);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .logo svg { width: 16px; height: 16px; fill: #fff; }
+  .header-title {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .header-subtitle {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 1px;
+  }
+  .header-actions {
+    display: flex;
+    gap: 6px;
+  }
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: transparent;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--text-secondary);
+    transition: background .2s;
+  }
+  .icon-btn:active { background: var(--bg-user); }
+  .icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
+
+  /* ========== 聊天区域 ========== */
+  .chat-container {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+  }
+  .chat-inner {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 16px 12px 24px;
+  }
+
+  /* 欢迎页 */
+  .welcome {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 50vh;
+    text-align: center;
+    padding: 20px;
+  }
+  .welcome-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #10a37f, #0d8a6f);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+  .welcome-icon svg { width: 28px; height: 28px; fill: #fff; }
+  .welcome h1 {
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .welcome p {
+    font-size: 14px;
+    color: var(--text-secondary);
+    max-width: 320px;
+    line-height: 1.6;
+  }
+  .suggestions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 28px;
+    width: 100%;
+    max-width: 420px;
+  }
+  .suggestion {
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color .2s, transform .1s;
+    line-height: 1.4;
+  }
+  .suggestion:active { transform: scale(.97); border-color: var(--primary); }
+
+  /* 消息气泡 */
+  .message {
+    display: flex;
+    gap: 12px;
+    padding: 14px 0;
+    animation: fadeIn .3s ease;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .avatar.user { background: #6b7280; }
+  .avatar.ai   { background: linear-gradient(135deg, #10a37f, #0d8a6f); }
+  .msg-content {
+    flex: 1;
+    min-width: 0;
+    font-size: 15px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg-content p { margin-bottom: 8px; }
+  .msg-content p:last-child { margin-bottom: 0; }
+  .msg-content code {
+    background: var(--bg-user);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-family: "SF Mono", "Fira Code", monospace;
+  }
+
+  /* 思考中动画 */
+  .typing {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    padding: 4px 0;
+  }
+  .typing span {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--text-secondary);
+    animation: bounce 1.2s infinite ease-in-out;
+  }
+  .typing span:nth-child(2) { animation-delay: .15s; }
+  .typing span:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce {
+    0%, 80%, 100% { transform: scale(.6); opacity: .4; }
+    40%           { transform: scale(1);  opacity: 1; }
+  }
+
+  /* ========== 底部输入区 ========== */
+  .input-area {
+    flex-shrink: 0;
+    border-top: 1px solid var(--border);
+    background: var(--bg);
+    padding: 10px 12px;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .input-wrapper {
+    max-width: 760px;
+    margin: 0 auto;
+    position: relative;
+  }
+  .input-box {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 8px 8px 8px 16px;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .input-box:focus-within {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(16,163,127,.1);
+  }
+  .input-box textarea {
+    flex: 1;
+    border: none;
+    outline: none;
+    background: transparent;
+    resize: none;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--text);
+    max-height: 120px;
+    min-height: 24px;
+    padding: 4px 0;
+    font-family: inherit;
+  }
+  .input-box textarea::placeholder { color: var(--text-secondary); }
+
+  .send-btn {
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 10px;
+    background: var(--primary);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: opacity .2s, transform .1s;
+    flex-shrink: 0;
+  }
+  .send-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .send-btn:not(:disabled):active { transform: scale(.92); }
+  .send-btn svg { width: 18px; height: 18px; fill: #fff; }
+
+  .footer-hint {
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 6px;
+  }
+
+  /* ========== 模型选择器弹窗 ========== */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.4);
+    z-index: 100;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: var(--bg);
+    border-radius: 16px 16px 0 0;
+    width: 100%;
+    max-width: 500px;
+    padding: 20px 16px;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+    animation: slideUp .25s ease;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(100%); }
+    to   { transform: translateY(0); }
+  }
+  .modal-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .modal-sub {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+  }
+  .model-list { display: flex; flex-direction: column; gap: 8px; }
+  .model-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    background: var(--bg);
+  }
+  .model-item:active { transform: scale(.98); }
+  .model-item.active {
+    border-color: var(--primary);
+    background: rgba(16,163,127,.06);
+  }
+  .model-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--primary);
+    flex-shrink: 0;
+  }
+  .model-info { flex: 1; }
+  .model-name { font-size: 14px; font-weight: 600; }
+  .model-desc { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .model-check {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .model-item.active .model-check {
+    border-color: var(--primary);
+    background: var(--primary);
+  }
+  .model-item.active .model-check::after {
+    content: "✓";
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  /* ========== Toast ========== */
+  .toast {
+    position: fixed;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-20px);
+    background: #333;
+    color: #fff;
+    font-size: 13px;
+    padding: 10px 18px;
+    border-radius: 8px;
+    z-index: 200;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .3s, transform .3s;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ========== 代码块 ========== */
+  .code-block {
+    background: var(--bg-user);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    margin: 8px 0;
+    overflow-x: auto;
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  /* 代码块容器 */
+  .code-block-wrap {
+    position: relative;
+    margin: 8px 0;
+  }
+  .code-block-wrap .code-block { margin: 0; }
+  /* 复制按钮 */
+  .copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 10px;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  .copy-btn:active { background: var(--bg-user); }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- 顶部栏 -->
+  <header class="header">
+    <div class="header-left">
+      <div class="logo">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.18L19.82 9 12 12.82 4.18 9 12 4.18zM4 9.82l7 3.5v7.36l-7-3.5V9.82zm9 10.86v-7.36l7-3.5v7.36l-7 3.5z"/></svg>
+      </div>
+      <div>
+        <div class="header-title">AI 助手</div>
+        <div class="header-subtitle">
+          <span id="modelLabel">DeepSeek V4 Pro</span>
+          <span id="engineLabel" style="margin-left:6px">● 检测中…</span>
+        </div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" onclick="openModelPicker()" title="切换模型">
+        <svg viewBox="0 0 24 24"><path d="M12 5.83L15.17 9l1.41-1.41L12 3 7.41 7.59 8.83 9 12 5.83zm0 12.34L8.83 15l-1.41 1.41L12 21l4.59-4.59L15.17 15 12 18.17z"/></svg>
+      </button>
+      <button class="icon-btn" onclick="clearChat()" title="新建对话">
+        <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9l-6-6zM6 19V5h7v5h5v9H6z"/><path d="M8 11h8v2H8zm0 3h5v2H8z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 聊天区域 -->
+  <div class="chat-container" id="chatContainer">
+    <div class="chat-inner" id="chatInner">
+      <!-- 欢迎页 -->
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon">
+          <svg viewBox="0 0 24 24"><path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.18L19.82 9 12 12.82 4.18 9 12 4.18zM4 9.82l7 3.5v7.36l-7-3.5V9.82zm9 10.86v-7.36l7-3.5v7.36l-7 3.5z"/></svg>
+        </div>
+        <h1>你好，我是 AI 助手</h1>
+        <p>我可以回答问题、写代码、做翻译、聊天…随便问我点什么吧</p>
+        <div class="suggestions">
+          <button class="suggestion" onclick="sendSuggestion(this)">💡 帮我写一首关于夏天的诗</button>
+          <button class="suggestion" onclick="sendSuggestion(this)">🔍 解释一下什么是大语言模型</button>
+          <button class="suggestion" onclick="sendSuggestion(this)">💻 用 Python 写一个贪吃蛇游戏</button>
+          <button class="suggestion" onclick="sendSuggestion(this)">🌍 推荐 5 个冷门旅行目的地</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部输入 -->
+  <div class="input-area">
+    <div class="input-wrapper">
+      <div class="input-box">
+        <textarea id="input" placeholder="输入消息…" rows="1"
+          oninput="autoResize(this)" onkeydown="handleKey(event)"></textarea>
+        <button class="send-btn" id="sendBtn" onclick="send()" disabled>
+          <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </div>
+      <div class="footer-hint">AI 可能会犯错，请核实重要信息</div>
+    </div>
+  </div>
+</div>
+
+<!-- 模型选择弹窗 -->
+<div class="modal-overlay" id="modelModal" onclick="closeModelPicker(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-title">选择模型</div>
+    <div class="modal-sub">不同模型擅长不同任务，可随时切换</div>
+    <div class="model-list" id="modelList"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ========== 配置 ==========
+const MODELS = [
+  { id: "deepseek/deepseek-v4-pro",  name: "DeepSeek V4 Pro", desc: "综合能力强，中文首选" },
+  { id: "qwen/qwen3.7-max",         name: "Qwen 3.7 Max",    desc: "阿里通义千问，中文优化" },
+  { id: "google/gemini-3.6-flash",  name: "Gemini 3.6 Flash",desc: "Google 轻量快速" },
+  { id: "anthropic/claude-opus-5",  name: "Claude Opus 5",   desc: "写作与推理顶级" },
+  { id: "openai/gpt-4o",            name: "GPT-4o",          desc: "OpenAI 全能模型" },
+  { id: "meta-llama/llama-4-405b",  name: "Llama 4 405B",    desc: "Meta 开源旗舰" },
+];
+
+let currentModel = MODELS[0];
+let messages = []; // 多轮上下文
+let isStreaming = false;
+
+// ========== 初始化 ==========
+function init() {
+  renderModelList();
+  updateModelLabel();
+  // 恢复历史
+  try {
+    const saved = localStorage.getItem("chat_history");
+    const savedModel = localStorage.getItem("chat_model");
+    if (savedModel) {
+      const m = MODELS.find(x => x.id === savedModel);
+      if (m) currentModel = m;
+      updateModelLabel();
+    }
+    if (saved) {
+      messages = JSON.parse(saved);
+      if (messages.length > 0) {
+        document.getElementById("welcome").style.display = "none";
+        messages.forEach(m => appendMessage(m.role, m.content, false));
+      }
+    }
+  } catch(e) {}
+}
+init();
+detectEngine();
+
+// ========== 输入自适应 ==========
+function autoResize(el) {
+  el.style.height = "auto";
+  el.style.height = Math.min(el.scrollHeight, 120) + "px";
+  document.getElementById("sendBtn").disabled = el.value.trim() === "";
+}
+
+function handleKey(e) {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    send();
+  }
+}
+
+// ========== 引擎管理 ==========
+let engine = "detecting"; // 'chrome-ai' | 'pollinations' | 'none' | 'detecting'
+let chromeSession = null;
+
+async function detectEngine() {
+  // 优先检测 Chrome 内置 AI（chrome.ai / LanguageModel）
+  const lm = (window.LanguageModel) || (window.ai && window.ai.languageModel);
+  if (lm) {
+    try {
+      const avail = await lm.availability?.();
+      if (avail === "readily" || avail === "after-download") {
+        engine = "chrome-ai";
+        updateEngineLabel();
+        // 后台预创建会话
+        try {
+          chromeSession = await lm.create({
+            systemPrompt: "你是一个友好、专业的中文 AI 助手，回答简洁有条理。"
+          });
+        } catch(e) { /* 用户可能需先下载模型 */ }
+        return;
+      }
+    } catch(e) {}
+  }
+  // 降级：联网走 Pollinations
+  engine = "pollinations";
+  updateEngineLabel();
+}
+
+function updateEngineLabel() {
+  const el = document.getElementById("engineLabel");
+  if (!el) return;
+  if (engine === "chrome-ai") {
+    el.textContent = "● 本地离线 · Chrome AI";
+    el.style.color = "#10a37f";
+  } else if (engine === "pollinations") {
+    el.textContent = "● 联网 · Pollinations";
+    el.style.color = "#3b82f6";
+  } else {
+    el.textContent = "● 检测中…";
+    el.style.color = "var(--text-secondary)";
+  }
+}
+
+// ========== 发送 ==========
+async function send() {
+  const input = document.getElementById("input");
+  const text = input.value.trim();
+  if (!text || isStreaming) return;
+
+  const welcome = document.getElementById("welcome");
+  if (welcome) welcome.style.display = "none";
+
+  appendMessage("user", text, true);
+  messages.push({ role: "user", content: text });
+  saveHistory();
+
+  input.value = "";
+  autoResize(input);
+
+  const aiEl = appendMessage("assistant", "", true);
+  const contentEl = aiEl.querySelector(".msg-content");
+  contentEl.innerHTML = '<div class="typing"><span></span><span></span><span></span></div>';
+
+  isStreaming = true;
+
+  try {
+    let reply = "";
+    if (engine === "chrome-ai") {
+      reply = await callChromeAI(text, contentEl);
+    } else {
+      reply = await callPollinations(text, contentEl);
+    }
+    if (!reply) throw new Error("空回复");
+
+    await typewriter(contentEl, reply);
+    messages.push({ role: "assistant", content: reply });
+    saveHistory();
+  } catch (err) {
+    contentEl.innerHTML = "";
+    contentEl.innerHTML = `<p style="color:#ef4444">⚠️ 出错了：${err.message}</p><p style="color:var(--text-secondary);font-size:13px">提示：Chrome 内置 AI 需 Chrome 138+ 并在地址栏访问 <code>chrome://flags/#optimization-guide-on-device-model</code> 开启；或检查网络连接。</p>`;
+  }
+
+  isStreaming = false;
+}
+
+// ---- Chrome 内置 AI ----
+async function callChromeAI(text, contentEl) {
+  const lm = (window.LanguageModel) || (window.ai && window.ai.languageModel);
+  if (!lm) throw new Error("当前浏览器不支持内置 AI，建议使用最新版 Chrome");
+
+  // 构建上下文消息
+  const history = messages.slice(0, -1).map(m => ({
+    role: m.role === "user" ? "user" : "assistant",
+    content: m.content
+  }));
+
+  // 流式输出
+  const session = await lm.create({
+    systemPrompt: "你是一个友好、专业的中文 AI 助手，回答简洁有条理。",
+    initialMessages: history
+  });
+
+  const stream = session.promptStreaming(text);
+  contentEl.innerHTML = "";
+  let result = "";
+  for await (const chunk of stream) {
+    // chunk 可能是增量或全量，做去重
+    const text2 = typeof chunk === "string" ? chunk : (chunk.text || JSON.stringify(chunk));
+    // 取增量
+    const delta = text2.slice(result.length);
+    if (delta) {
+      result = text2;
+      contentEl.innerText = result;
+      scrollToBottom();
+    }
+  }
+  session.destroy?.();
+  return result.trim();
+}
+
+// ---- Pollinations 降级 ----
+async function callPollinations(text, contentEl) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 60000);
+  const contextPrompt = buildContextPrompt(text);
+  const resp = await fetch(
+    "https://pollinations.ai/prompt/" + encodeURIComponent(contextPrompt),
+    { method: "GET", headers: { "Accept": "text/plain" }, signal: controller.signal }
+  );
+  clearTimeout(timeoutId);
+  if (!resp.ok) throw new Error("HTTP " + resp.status);
+  return (await resp.text()).trim();
+}
+
+function sendSuggestion(el) {
+  const text = el.innerText.replace(/^[^\s]+\s/, ""); // 去掉 emoji
+  document.getElementById("input").value = text;
+  autoResize(document.getElementById("input"));
+  send();
+}
+
+// ========== 构建上下文 ==========
+function buildContextPrompt(currentText) {
+  // 取最近 6 轮对话做上下文
+  const recent = messages.slice(-12);
+  if (recent.length === 0) return currentText;
+
+  let prompt = "以下是之前的对话记录：\n\n";
+  recent.forEach(m => {
+    prompt += (m.role === "user" ? "用户" : "助手") + "：" + m.content + "\n\n";
+  });
+  prompt += "用户：" + currentText + "\n\n助手：";
+  return prompt;
+}
+
+// ========== 打字机效果 ==========
+async function typewriter(el, text) {
+  // 短文本：逐字输出后格式化
+  if (text.length < 300) {
+    el.innerHTML = "";
+    for (let i = 0; i < text.length; i++) {
+      el.innerText += text[i];
+      if (i % 15 === 0) scrollToBottom();
+      await sleep(6);
+    }
+    // 输出完后做 Markdown 格式化
+    const formatted = formatText(el.innerText);
+    el.innerHTML = formatted;
+    attachCopyButtons(el);
+    return;
+  }
+  // 长文本：先格式化，再逐段淡入
+  el.innerHTML = formatText(text);
+  attachCopyButtons(el);
+  // 简单的"渐显"效果
+  el.style.opacity = "0";
+  el.style.transition = "opacity .4s";
+  requestAnimationFrame(() => { el.style.opacity = "1"; });
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ========== 简单文本格式化 ==========
+function formatText(text) {
+  // 先提取代码块，避免内部被转义破坏
+  const codeBlocks = [];
+  text = text.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
+    codeBlocks.push({ lang, code });
+    return "\u0000CODE" + (codeBlocks.length - 1) + "\u0000";
+  });
+
+  // 转义其余 HTML
+  let t = text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+
+  // 行内代码
+  t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+
+  // 加粗 **text**
+  t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+
+  // 段落
+  t = t.split("\n\n").map(p => {
+    p = p.replace(/\n/g, "<br>");
+    return "<p>" + p + "</p>";
+  }).join("");
+
+  // 还原代码块（带复制按钮）
+  t = t.replace(/\u0000CODE(\d+)\u0000/g, (_, i) => {
+    const cb = codeBlocks[+i];
+    const lang = cb.lang ? `<div style="font-size:11px;color:var(--text-secondary);margin-bottom:6px">${cb.lang}</div>` : "";
+    return `<div class="code-block-wrap"><div class="code-block">${lang}${escapeHtml(cb.code)}</div><button class="copy-btn" onclick="copyCode(this)">复制</button></div>`;
+  });
+
+  return t;
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function copyCode(btn) {
+  const code = btn.previousElementSibling.innerText;
+  navigator.clipboard.writeText(code).then(() => {
+    btn.textContent = "已复制";
+    setTimeout(() => btn.textContent = "复制", 1500);
+  }).catch(() => {
+    showToast("复制失败，请手动复制");
+  });
+}
+
+function attachCopyButtons(el) {
+  el.querySelectorAll(".copy-btn").forEach(btn => {
+    btn.addEventListener("click", () => copyCode(btn));
+  });
+}
+
+// ========== 追加消息到界面 ==========
+function appendMessage(role, content, animate) {
+  const inner = document.getElementById("chatInner");
+  const welcome = document.getElementById("welcome");
+  if (welcome && role === "user") welcome.style.display = "none";
+
+  const div = document.createElement("div");
+  div.className = "message";
+
+  const avatar = document.createElement("div");
+  avatar.className = "avatar " + (role === "user" ? "user" : "ai");
+  avatar.textContent = role === "user" ? "我" : "AI";
+
+  const contentDiv = document.createElement("div");
+  contentDiv.className = "msg-content";
+  contentDiv.innerText = content;
+
+  div.appendChild(avatar);
+  div.appendChild(contentDiv);
+  inner.appendChild(div);
+
+  scrollToBottom();
+  return div;
+}
+
+function scrollToBottom() {
+  const c = document.getElementById("chatContainer");
+  c.scrollTop = c.scrollHeight;
+}
+
+// ========== 模型选择 ==========
+function openModelPicker() {
+  document.getElementById("modelModal").classList.add("show");
+}
+function closeModelPicker(e) {
+  if (!e || e.target === document.getElementById("modelModal")) {
+    document.getElementById("modelModal").classList.remove("show");
+  }
+}
+function renderModelList() {
+  const list = document.getElementById("modelList");
+  list.innerHTML = MODELS.map(m => `
+    <div class="model-item ${m.id === currentModel.id ? "active" : ""}" onclick="selectModel('${m.id}')">
+      <div class="model-dot"></div>
+      <div class="model-info">
+        <div class="model-name">${m.name}</div>
+        <div class="model-desc">${m.desc}</div>
+      </div>
+      <div class="model-check"></div>
+    </div>
+  `).join("");
+}
+function selectModel(id) {
+  if (engine === "chrome-ai") {
+    showToast("本地模式无需切换模型");
+    closeModelPicker();
+    return;
+  }
+  const m = MODELS.find(x => x.id === id);
+  if (!m) return;
+  currentModel = m;
+  updateModelLabel();
+  saveHistory();
+  renderModelList();
+  closeModelPicker();
+  showToast("已切换到 " + m.name);
+}
+function updateModelLabel() {
+  document.getElementById("modelLabel").textContent = currentModel.name;
+}
+
+// ========== 新建对话 ==========
+function clearChat() {
+  messages = [];
+  saveHistory();
+  const inner = document.getElementById("chatInner");
+  inner.innerHTML = `
+    <div class="welcome" id="welcome">
+      <div class="welcome-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.18L19.82 9 12 12.82 4.18 9 12 4.18zM4 9.82l7 3.5v7.36l-7-3.5V9.82zm9 10.86v-7.36l7-3.5v7.36l-7 3.5z"/></svg>
+      </div>
+      <h1>你好，我是 AI 助手</h1>
+      <p>我可以回答问题、写代码、做翻译、聊天…随便问我点什么吧</p>
+      <div class="suggestions">
+        <button class="suggestion" onclick="sendSuggestion(this)">💡 帮我写一首关于夏天的诗</button>
+        <button class="suggestion" onclick="sendSuggestion(this)">🔍 解释一下什么是大语言模型</button>
+        <button class="suggestion" onclick="sendSuggestion(this)">💻 用 Python 写一个贪吃蛇游戏</button>
+        <button class="suggestion" onclick="sendSuggestion(this)">🌍 推荐 5 个冷门旅行目的地</button>
+      </div>
+    </div>
+  `;
+  showToast("已开启新对话");
+}
+
+// ========== 本地存储 ==========
+function saveHistory() {
+  try {
+    localStorage.setItem("chat_history", JSON.stringify(messages));
+    localStorage.setItem("chat_model", currentModel.id);
+  } catch(e) {}
+}
+
+// ========== Toast ==========
+function showToast(text) {
+  const t = document.getElementById("toast");
+  t.textContent = text;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2000);
+}
+
+// ========== 全局快捷键 ==========
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeModelPicker();
+});
+</script>
+</body>
+</html>

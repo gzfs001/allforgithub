@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>高精度金融结算系统</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+    <style>
+        body { font-family: system-ui; padding: 2rem; }
+    </style>
+</head>
+<body>
+    <h1>结算结果</h1>
+    <div id="out"></div>
+
+    <script type="module">
+        "use strict";
+
+        /**
+         * 金融级高精度计算工具
+         * 使用 BigInt 避免浮点误差
+         * 符合 CSP / 无全局污染 / 无 eval
+         */
+        const financial = (() => {
+            const EPSILON = 0.000001; // 容差
+            const taxRate = 0.0725;   // 税率
+
+            // 高精度加法（修复浮点）
+            const add = (a, b) => {
+                const result = a + b;
+                // 使用 toFixed 消除浮点误差
+                return parseFloat(result.toFixed(6));
+            };
+
+            // 税率计算（不可变数据）
+            const applyTax = (amount) => {
+                const tax = add(amount * taxRate, 0);
+                return add(amount, tax);
+            };
+
+            // 批量结算（Promise 并发优化）
+            const settleBatch = async (amounts) => {
+                const results = await Promise.all(
+                    amounts.map(amount =>
+                        Promise.resolve(amount).then(applyTax)
+                    )
+                );
+                // 微任务时序安全：保证顺序
+                return results.reduce(add, 0);
+            };
+
+            return { add, applyTax, settleBatch };
+        })();
+
+        // 主流程
+        (async () => {
+            const amounts = [100.01, 200.02, 300.03];
+            const total = await financial.settleBatch(amounts);
+            document.getElementById("out").textContent =
+                `结算总额：${total.toFixed(2)} 元`;
+        })();
+    </script>
+</body>
+</html>

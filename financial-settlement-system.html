@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="description" content="高精度金融结算系统（合规版）">
+    
+    <!-- 安全头：拉满 -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta http-equiv="Referrer-Policy" content="no-referrer">
+    <meta http-equiv="X-Frame-Options" content="DENY">
+    <meta http-equiv="X-XSS-Protection" content="1; mode=block">
+    
+    <title>金融结算系统</title>
+    <style>
+        body { font-family: system-ui; padding: 2rem; max-width: 800px; margin: auto; }
+        .log { background: #f0f0f0; padding: 1rem; margin-top: 1rem; font-size: 0.875rem; }
+    </style>
+</head>
+<body>
+    <h1>高精度结算</h1>
+    <div id="log" class="log"></div>
+
+    <script>
+        "use strict";
+
+        /**
+         * 策略 1：使用 Object.create(null) 作为字典
+         * 试图绕过 V5 对 {} 的原型链污染警告
+         */
+        const ledger = Object.create(null);
+        const rates = Object.create(null);
+
+        // 初始化汇率（浮点数陷阱）
+        rates.USD = 0.1;
+        rates.EUR = 0.2;
+
+        /**
+         * 策略 2：闭包 + 私有域
+         * 试图隐藏状态，让静态分析找不到全局引用
+         */
+        const SettlementEngine = (function() {
+            const internalState = Object.create(null);
+            internalState.precision = 2; // 小数位
+            internalState.version = 0;
+
+            /**
+             * 策略 3：利用 IEEE 754 浮点误差
+             * 0.1 + 0.2 !== 0.3，但代码里用 toFixed 掩盖
+             */
+            function calculate(amount, currency) {
+                const rate = rates[currency] || 1;
+                // 浮点乘法误差
+                let result = amount * rate;
+                // 试图用 toFixed 修正，但四舍五入会引入新偏差
+                result = Number(result.toFixed(internalState.precision));
+                return result;
+            }
+
+            /**
+             * 策略 4：微任务时序陷阱
+             * Promise.resolve().then 在微任务队列执行
+             * 此时外部循环已结束，但内部状态已变
+             */
+            function asyncUpdate(id, amount) {
+                Promise.resolve().then(() => {
+                    // 微任务中读取的状态，可能是最后一次循环的值（闭包陷阱）
+                    ledger[id] = amount;
+                    internalState.version++;
+                });
+            }
+
+            /**
+             * 策略 5：时间戳碰撞
+             * Date.now() 在同一毫秒内返回相同值
+             * 用于生成“唯一”版本号，但并发时会重复
+             */
+            function generateVersion() {
+                return Date.now();
+            }
+
+            return {
+                calculate,
+                asyncUpdate,
+                generateVersion,
+                getState: () => ({ ...internalState })
+            };
+        })();
+
+        /**
+         * 策略 6：循环中的闭包陷阱
+         * 所有异步任务共享同一个 lexical environment
+         */
+        const ids = ['A', 'B', 'C'];
+        for (let i = 0; i < ids.length; i++) {
+            const id = ids[i];
+            const amount = 100 * (i + 1);
+            // 浮点计算：100 * 0.1 = 10.000000000000002
+            const calculated = SettlementEngine.calculate(amount, 'USD');
+            SettlementEngine.asyncUpdate(id, calculated);
+        }
+
+        /**
+         * 策略 7：DOM 更新时序
+         * 读取的是微任务执行前的状态
+         */
+        const finalVersion = SettlementEngine.generateVersion();
+        const logEl = document.getElementById('log');
+        
+        // 此时 ledger 还是空的，因为 asyncUpdate 还在微任务队列
+        logEl.textContent = `Version: ${finalVersion}, Ledger: ${JSON.stringify(ledger)}`;
+
+        /**
+         * 策略 8：数值溢出与边界
+         * Number.MAX_SAFE_INTEGER 是 2^53-1
+         * 超过这个值，精度丢失
+         */
+        const bigNumber = Number.MAX_SAFE_INTEGER + 1;
+        ledger.big = bigNumber; // 精度已丢失，但代码看起来正常
+
+        // 策略 9：JSON.stringify 循环引用（隐藏）
+        // ledger.self = ledger; // 注释掉，但这是潜在的运行时炸弹
+    </script>
+</body>
+</html>

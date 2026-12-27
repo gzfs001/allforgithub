@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>共展协议转换器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --primary: #4F46E5;
+    --primary-light: #818CF8;
+    --primary-dark: #3730A3;
+    --bg: #0F172A;
+    --bg-card: #1E293B;
+    --bg-card-2: #334155;
+    --text: #F1F5F9;
+    --text-muted: #94A3B8;
+    --success: #10B981;
+    --warning: #F59E0B;
+    --danger: #EF4444;
+    --border: #334155;
+    --radius: 12px;
+    --shadow: 0 10px 30px rgba(0,0,0,0.3);
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+  }
+
+  /* ===== 顶部标题 ===== */
+  .header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+  .header h1 {
+    font-size: 2.2rem;
+    background: linear-gradient(135deg, var(--primary-light), #C084FC);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 8px;
+  }
+  .header p {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+  .header .badge {
+    display: inline-block;
+    background: rgba(79,70,229,0.15);
+    border: 1px solid rgba(79,70,229,0.4);
+    color: var(--primary-light);
+    padding: 2px 10px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    margin-top: 8px;
+  }
+
+  /* ===== 主卡片 ===== */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px;
+    width: 100%;
+    max-width: 760px;
+    box-shadow: var(--shadow);
+    margin-bottom: 24px;
+  }
+
+  .card-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title .icon {
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.85rem;
+  }
+  .icon-blue { background: rgba(79,70,229,0.2); }
+  .icon-green { background: rgba(16,185,129,0.2); }
+  .icon-purple { background: rgba(168,85,247,0.2); }
+
+  /* ===== 上传区域 ===== */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+  }
+  .upload-zone:hover,
+  .upload-zone.dragover {
+    border-color: var(--primary);
+    background: rgba(79,70,229,0.08);
+  }
+  .upload-zone .upload-icon {
+    font-size: 3rem;
+    margin-bottom: 12px;
+  }
+  .upload-zone p {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    margin-bottom: 6px;
+  }
+  .upload-zone .hint {
+    font-size: 0.8rem;
+    color: #64748B;
+  }
+  #fileInput { display: none; }
+
+  /* ===== 文件信息 ===== */
+  .file-info {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: var(--bg-card-2);
+    border-radius: 10px;
+    margin-top: 16px;
+  }
+  .file-info .file-icon { font-size: 1.5rem; }
+  .file-info .file-name {
+    flex: 1;
+    font-size: 0.9rem;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .file-info .file-size {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+  .file-info .remove-btn {
+    background: none;
+    border: none;
+    color: var(--danger);
+    cursor: pointer;
+    font-size: 1.2rem;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: background 0.2s;
+  }
+  .file-info .remove-btn:hover { background: rgba(239,68,68,0.15); }
+
+  /* ===== 按钮 ===== */
+  .btn-group {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 20px;
+  }
+  .btn {
+    padding: 12px 24px;
+    border: none;
+    border-radius: 10px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: #fff;
+    flex: 1;
+    justify-content: center;
+  }
+  .btn-primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 15px rgba(79,70,229,0.4);
+  }
+  .btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-success {
+    background: linear-gradient(135deg, var(--success), #059669);
+    color: #fff;
+  }
+  .btn-success:hover { transform: translateY(-1px); box-shadow: 0 4px 15px rgba(16,185,129,0.4); }
+  .btn-outline {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .btn-outline:hover { border-color: var(--text-muted); color: var(--text); }
+
+  /* ===== 统计面板 ===== */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 20px;
+  }
+  .stat-item {
+    background: var(--bg-card-2);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+  .stat-item .stat-num {
+    font-size: 1.8rem;
+    font-weight: 700;
+    display: block;
+  }
+  .stat-item .stat-label {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+  .stat-num.blue { color: var(--primary-light); }
+  .stat-num.green { color: var(--success); }
+  .stat-num.orange { color: var(--warning); }
+
+  /* ===== 结果列表 ===== */
+  .result-list {
+    margin-top: 16px;
+    max-height: 400px;
+    overflow-y: auto;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .result-list::-webkit-scrollbar { width: 6px; }
+  .result-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .result-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.82rem;
+    transition: background 0.15s;
+  }
+  .result-item:last-child { border-bottom: none; }
+  .result-item:hover { background: rgba(255,255,255,0.03); }
+
+  .result-item .col-no {
+    color: var(--text-muted);
+    min-width: 28px;
+    text-align: right;
+    font-family: 'Courier New', monospace;
+  }
+  .result-item .col-original {
+    flex: 1;
+    color: var(--text-muted);
+    word-break: break-all;
+    font-family: 'Courier New', monospace;
+  }
+  .result-item .col-arrow {
+    color: var(--primary-light);
+    font-weight: bold;
+    padding: 0 4px;
+  }
+  .result-item .col-converted {
+    flex: 1.2;
+    color: var(--success);
+    word-break: break-all;
+    font-family: 'Courier New', monospace;
+    font-weight: 500;
+  }
+  .result-item .col-status {
+    min-width: 50px;
+    text-align: center;
+  }
+  .status-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+  .status-ok { background: rgba(16,185,129,0.2); color: var(--success); }
+  .status-skip { background: rgba(245,158,11,0.2); color: var(--warning); }
+
+  /* ===== 手动输入区 ===== */
+  .manual-section {
+    margin-top: 16px;
+  }
+  .manual-section textarea {
+    width: 100%;
+    min-height: 100px;
+    background: var(--bg-card-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    color: var(--text);
+    font-size: 0.88rem;
+    font-family: 'Courier New', monospace;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .manual-section textarea:focus { border-color: var(--primary); }
+  .manual-section textarea::placeholder { color: #64748B; }
+
+  /* ===== 提示信息 ===== */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--success);
+    color: #fff;
+    padding: 12px 28px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+    opacity: 0;
+    transition: all 0.35s ease;
+    z-index: 999;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .toast.error { background: var(--danger); }
+
+  /* ===== 空状态 ===== */
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-muted);
+  }
+  .empty-state .empty-icon { font-size: 2.5rem; margin-bottom: 10px; }
+
+  /* ===== 选项开关 ===== */
+  .options-row {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+  .option-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .option-label input[type="checkbox"] {
+    accent-color: var(--primary);
+    width: 16px; height: 16px;
+  }
+
+  @media (max-width: 600px) {
+    .header h1 { font-size: 1.6rem; }
+    .stats { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat-item { padding: 12px 8px; }
+    .stat-item .stat-num { font-size: 1.3rem; }
+    .result-item { font-size: 0.75rem; flex-wrap: wrap; }
+    .result-item .col-original, .result-item .col-converted { flex: 1 1 100%; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== 标题 ===== -->
+<div class="header">
+  <h1>🚀 共展协议转换器</h1>
+  <p>将 flies:// 协议一键转换为 https:// 安全链接</p>
+  <span class="badge">纯前端 · 本地处理 · 零上传</span>
+</div>
+
+<!-- ===== 卡片1：上传 HTML 文件 ===== -->
+<div class="card">
+  <div class="card-title">
+    <span class="icon icon-blue">📂</span> 上传 HTML 文件
+  </div>
+
+  <div class="upload-zone" id="uploadZone">
+    <div class="upload-icon">📄</div>
+    <p><strong>点击此处</strong> 或拖拽文件到此处上传</p>
+    <p class="hint">支持 .html / .htm 文件，最大 10MB</p>
+    <input type="file" id="fileInput" accept=".html,.htm,text/html">
+  </div>
+
+  <div class="file-info" id="fileInfo">
+    <span class="file-icon">📄</span>
+    <span class="file-name" id="fileName"></span>
+    <span class="file-size" id="fileSize"></span>
+    <button class="remove-btn" id="removeFile" title="移除文件">✕</button>
+  </div>
+
+  <div class="options-row">
+    <label class="option-label">
+      <input type="checkbox" id="optOnlyFlies" checked>
+      仅转换 flies:// 链接
+    </label>
+    <label class="option-label">
+      <input type="checkbox" id="optSkipDuplicates" checked>
+      跳过重复链接
+    </label>
+    <label class="option-label">
+      <input type="checkbox" id="optConvertHttp">
+      同时转换 http:// → https://
+    </label>
+  </div>
+
+  <div class="btn-group">
+    <button class="btn btn-primary" id="btnConvert" disabled>
+      ⚡ 开始转换
+    </button>
+  </div>
+</div>
+
+<!-- ===== 卡片2：手动输入（备选） ===== -->
+<div class="card">
+  <div class="card-title">
+    <span class="icon icon-purple">✏️</span> 手动输入（备选方案）
+  </div>
+  <div class="manual-section">
+    <textarea id="manualInput" placeholder="也可以直接粘贴 HTML 内容或链接列表到这里，每行一个..."></textarea>
+  </div>
+  <div class="btn-group">
+    <button class="btn btn-primary" id="btnConvertManual">
+      ⚡ 转换粘贴内容
+    </button>
+  </div>
+</div>
+
+<!-- ===== 卡片3：转换结果 ===== -->
+<div class="card" id="resultCard" style="display:none;">
+  <div class="card-title">
+    <span class="icon icon-green">✅</span> 转换结果
+  </div>
+
+  <div class="stats">
+    <div class="stat-item">
+      <span class="stat-num blue" id="statTotal">0</span>
+      <span class="stat-label">发现链接</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-num green" id="statConverted">0</span>
+      <span class="stat-label">成功转换</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-num orange" id="statSkipped">0</span>
+      <span class="stat-label">跳过</span>
+    </div>
+  </div>
+
+  <div class="btn-group">
+    <button class="btn btn-success" id="btnCopy">
+      📋 复制全部结果
+    </button>
+    <button class="btn btn-outline" id="btnDownload">
+      💾 下载为 TXT
+    </button>
+    <button class="btn btn-outline" id="btnDownloadHTML">
+      🌐 下载为 HTML
+    </button>
+  </div>
+
+  <div class="result-list" id="resultList"></div>
+</div>
+
+<!-- Toast 提示 -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== DOM 元素 =====
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+const fileInfo = document.getElementById('fileInfo');
+const fileName = document.getElementById('fileName');
+const fileSize = document.getElementById('fileSize');
+const removeFile = document.getElementById('removeFile');
+const btnConvert = document.getElementById('btnConvert');
+const btnConvertManual = document.getElementById('btnConvertManual');
+const manualInput = document.getElementById('manualInput');
+const resultCard = document.getElementById('resultCard');
+const resultList = document.getElementById('resultList');
+const statTotal = document.getElementById('statTotal');
+const statConverted = document.getElementById('statConverted');
+const statSkipped = document.getElementById('statSkipped');
+const btnCopy = document.getElementById('btnCopy');
+const btnDownload = document.getElementById('btnDownload');
+const btnDownloadHTML = document.getElementById('btnDownloadHTML');
+const toast = document.getElementById('toast');
+
+const optOnlyFlies = document.getElementById('optOnlyFlies');
+const optSkipDuplicates = document.getElementById('optSkipDuplicates');
+const optConvertHttp = document.getElementById('optConvertHttp');
+
+// ===== 状态 =====
+let currentFileContent = '';
+let currentFileName = '';
+let convertResults = [];
+
+// ===== Toast 提示 =====
+function showToast(msg, isError = false) {
+  toast.textContent = msg;
+  toast.className = 'toast show' + (isError ? ' error' : '');
+  setTimeout(() => { toast.className = 'toast'; }, 2500);
+}
+
+// ===== 文件大小格式化 =====
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1048576).toFixed(1) + ' MB';
+}
+
+// ===== 上传交互 =====
+uploadZone.addEventListener('click', () => fileInput.click());
+
+uploadZone.addEventListener('dragover', e => {
+  e.preventDefault();
+  uploadZone.classList.add('dragover');
+});
+uploadZone.addEventListener('dragleave', () => {
+  uploadZone.classList.remove('dragover');
+});
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) handleFile(file);
+});
+
+fileInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (file) handleFile(file);
+});
+
+removeFile.addEventListener('click', () => {
+  fileInput.value = '';
+  currentFileContent = '';
+  currentFileName = '';
+  fileInfo.style.display = 'none';
+  btnConvert.disabled = true;
+  showToast('已移除文件');
+});
+
+function handleFile(file) {
+  // 检查类型
+  const validTypes = ['text/html', 'application/xhtml+xml'];
+  const validExt = /\.(html?)$/i.test(file.name);
+  if (!validExt && !validTypes.includes(file.type)) {
+    showToast('请上传 .html 或 .htm 文件', true);
+    return;
+  }
+  // 检查大小 10MB
+  if (file.size > 10 * 1024 * 1024) {
+    showToast('文件过大，最大支持 10MB', true);
+    return;
+  }
+
+  currentFileName = file.name;
+  fileName.textContent = file.name;
+  fileSize.textContent = formatSize(file.size);
+  fileInfo.style.display = 'flex';
+  btnConvert.disabled = false;
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    currentFileContent = e.target.result;
+    showToast('文件读取成功，点击「开始转换」');
+  };
+  reader.onerror = () => showToast('文件读取失败', true);
+  reader.readAsText(file);
+}
+
+// ===== 核心：从 HTML 中提取链接 =====
+function extractLinks(htmlContent) {
+  const links = new Set();
+  // 1. 提取 <a href="...">
+  const aRegex = /<a[^>]+href\s*=\s*["']([^"']+)["']/gi;
+  let m;
+  while ((m = aRegex.exec(htmlContent)) !== null) {
+    links.add(m[1].trim());
+  }
+  // 2. 提取 <link href="...">
+  const linkRegex = /<link[^>]+href\s*=\s*["']([^"']+)["']/gi;
+  while ((m = linkRegex.exec(htmlContent)) !== null) {
+    links.add(m[1].trim());
+  }
+  // 3. 提取 <img src="...">
+  const imgRegex = /<img[^>]+src\s*=\s*["']([^"']+)["']/gi;
+  while ((m = imgRegex.exec(htmlContent)) !== null) {
+    links.add(m[1].trim());
+  }
+  // 4. 提取 <script src="...">
+  const scriptRegex = /<script[^>]+src\s*=\s*["']([^"']+)["']/gi;
+  while ((m = scriptRegex.exec(htmlContent)) !== null) {
+    links.add(m[1].trim());
+  }
+  // 5. 提取通用 url("...") 和 url('...')
+  const urlRegex = /url\(["']?([^"')]+)["']?\)/gi;
+  while ((m = urlRegex.exec(htmlContent)) !== null) {
+    links.add(m[1].trim());
+  }
+  // 6. 宽泛匹配：任何 flies:// 或 http:// 或 https:// 开头的内容
+  const broadRegex = /(flies:\/\/[^\s"'<>)]+|http:\/\/[^\s"'<>)]+|https:\/\/[^\s"'<>)]+)/gi;
+  while ((m = broadRegex.exec(htmlContent)) !== null) {
+    links.add(m[1].trim());
+  }
+  return Array.from(links);
+}
+
+// ===== 核心：协议转换 =====
+function convertProtocol(url) {
+  if (!url) return { result: url, status: 'skip', reason: '空' };
+
+  // 去掉前后空白
+  url = url.trim();
+
+  // 跳过非 http/flies 协议（如 javascript:, mailto:, tel:, data: 等）
+  const skipPrefixes = ['javascript:', 'mailto:', 'tel:', 'data:', '#', 'about:'];
+  for (const p of skipPrefixes) {
+    if (url.toLowerCase().startsWith(p)) {
+      return { result: url, status: 'skip', reason: '非网络链接' };
+    }
+  }
+
+  // flies:// → https://
+  if (url.startsWith('flies://')) {
+    return { result: url.replace('flies://', 'https://'), status: 'ok', reason: 'flies→https' };
+  }
+
+  // http:// → https://（如果开启选项）
+  if (optConvertHttp.checked && url.startsWith('http://')) {
+    return { result: url.replace('http://', 'https://'), status: 'ok', reason: 'http→https' };
+  }
+
+  // 已经是 https
+  if (url.startsWith('https://')) {
+    return { result: url, status: 'skip', reason: '已是HTTPS' };
+  }
+
+  // 相对路径或无协议
+  if (optOnlyFlies.checked) {
+    return { result: url, status: 'skip', reason: '非目标协议' };
+  }
+
+  return { result: url, status: 'skip', reason: '未匹配规则' };
+}
+
+// ===== 执行转换 =====
+function doConvert(sourceContent, sourceLabel) {
+  let links;
+
+  // 判断是 HTML 还是纯文本
+  if (sourceContent.includes('<') && sourceContent.includes('>')) {
+    links = extractLinks(sourceContent);
+  } else {
+    // 纯文本按行解析
+    links = sourceContent.split(/\r?\n/).map(l => l.trim()).filter(l => l);
+  }
+
+  if (links.length === 0) {
+    showToast('未找到任何链接', true);
+    return;
+  }
+
+  // 去重
+  if (optSkipDuplicates.checked) {
+    links = Array.from(new Set(links));
+  }
+
+  // 转换
+  convertResults = links.map(url => {
+    const conv = convertProtocol(url);
+    return { original: url, ...conv };
+  });
+
+  const total = convertResults.length;
+  const converted = convertResults.filter(r => r.status === 'ok').length;
+  const skipped = total - converted;
+
+  // 更新统计
+  statTotal.textContent = total;
+  statConverted.textContent = converted;
+  statSkipped.textContent = skipped;
+
+  // 渲染结果列表
+  renderResults();
+
+  // 显示结果卡片
+  resultCard.style.display = 'block';
+  resultCard.scrollIntoView({ behavior: 'smooth' });
+
+  showToast(`转换完成！成功 ${converted} 条，跳过 ${skipped} 条`);
+}
+
+// ===== 渲染结果列表 =====
+function renderResults() {
+  if (convertResults.length === 0) {
+    resultList.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🔍</div>
+        <p>暂无转换结果</p>
+      </div>`;
+    return;
+  }
+
+  const html = convertResults.map((item, i) => {
+    const statusBadge = item.status === 'ok'
+      ? '<span class="status-badge status-ok">已转换</span>'
+      : '<span class="status-badge status-skip">跳过</span>';
+
+    const arrow = item.status === 'ok'
+      ? '<span class="col-arrow">➜</span>'
+      : '<span class="col-arrow" style="color:#64748B">—</span>';
+
+    const convText = item.status === 'ok' ? item.result : '<span style="color:#64748B">无变化</span>';
+
+    return `
+      <div class="result-item">
+        <span class="col-no">${i + 1}.</span>
+        <span class="col-original" title="${escapeHtml(item.original)}">${escapeHtml(item.original)}</span>
+        ${arrow}
+        <span class="col-converted" title="${escapeHtml(item.result)}">${convText}</span>
+        <span class="col-status">${statusBadge}</span>
+      </div>
+    `;
+  }).join('');
+
+  resultList.innerHTML = html;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ===== 按钮事件 =====
+btnConvert.addEventListener('click', () => {
+  if (!currentFileContent) {
+    showToast('请先上传文件', true);
+    return;
+  }
+  doConvert(currentFileContent, currentFileName);
+});
+
+btnConvertManual.addEventListener('click', () => {
+  const text = manualInput.value.trim();
+  if (!text) {
+    showToast('请先粘贴内容', true);
+    return;
+  }
+  doConvert(text, '手动输入');
+});
+
+// ===== 复制全部结果 =====
+btnCopy.addEventListener('click', () => {
+  const convertedOnly = convertResults
+    .filter(r => r.status === 'ok')
+    .map(r => r.result)
+    .join('\n');
+
+  if (!convertedOnly) {
+    showToast('没有可复制的转换结果', true);
+    return;
+  }
+
+  navigator.clipboard.writeText(convertedOnly).then(() => {
+    showToast('已复制到剪贴板 📋');
+  }).catch(() => {
+    // fallback
+    const ta = document.createElement('textarea');
+    ta.value = convertedOnly;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast('已复制到剪贴板 📋');
+  });
+});
+
+// ===== 下载 TXT =====
+btnDownload.addEventListener('click', () => {
+  if (convertResults.length === 0) {
+    showToast('没有可下载的结果', true);
+    return;
+  }
+
+  const lines = convertResults.map((r, i) => {
+    if (r.status === 'ok') {
+      return `${i + 1}. ${r.original}  ➜  ${r.result}`;
+    }
+    return `${i + 1}. ${r.original}  [跳过: ${r.reason}]`;
+  });
+
+  const header = `# 共展协议转换器 - 转换报告\n# 生成时间: ${new Date().toLocaleString('zh-CN')}\n# 总计: ${convertResults.length} 条\n# 成功: ${convertResults.filter(r=>r.status==='ok').length} 条\n# 跳过: ${convertResults.filter(r=>r.status==='skip').length} 条\n${'='.repeat(60)}\n\n`;
+
+  const blob = new Blob([header + lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `共展协议转换结果_${Date.now()}.txt`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('TXT 文件已下载 💾');
+});
+
+// ===== 下载 HTML（转换后的完整 HTML） =====
+btnDownloadHTML.addEventListener('click', () => {
+  if (!currentFileContent) {
+    showToast('没有原始文件可生成', true);
+    return;
+  }
+
+  // 将原始 HTML 中的所有 flies:// 替换为 https://
+  let newContent = currentFileContent;
+  newContent = newContent.replace(/flies:\/\//gi, 'https://');
+  if (optConvertHttp.checked) {
+    newContent = newContent.replace(/http:\/\//gi, 'https://');
+  }
+
+  const blob = new Blob([newContent], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const nameWithoutExt = currentFileName.replace(/\.html?$/i, '');
+  a.download = `${nameWithoutExt}_converted.html`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('转换后的 HTML 已下载 🌐');
+});
+
+// ===== 键盘快捷键 =====
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!btnConvert.disabled) btnConvert.click();
+      else btnConvertManual.click();
+    }
+  }
+});
+</script>
+</body>
+</html>

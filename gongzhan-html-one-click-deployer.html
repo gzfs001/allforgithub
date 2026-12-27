@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>共展 HTML 一键部署器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    background: linear-gradient(135deg, #0f0c29 0%, #1a1a3e 40%, #24243e 100%);
+    min-height: 100vh;
+    color: #e0e0e0;
+    padding: 20px;
+  }
+
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 40px;
+    padding: 30px 0;
+  }
+  .header h1 {
+    font-size: 2.4em;
+    background: linear-gradient(135deg, #667eea, #764ba2, #f093fb);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 10px;
+  }
+  .header p {
+    color: #999;
+    font-size: 1.05em;
+  }
+  .header .badge {
+    display: inline-block;
+    background: rgba(102,126,234,0.2);
+    border: 1px solid rgba(102,126,234,0.4);
+    color: #aab4f0;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 0.85em;
+    margin-top: 10px;
+  }
+
+  /* Upload Area */
+  .upload-zone {
+    border: 2px dashed rgba(102,126,234,0.5);
+    border-radius: 16px;
+    padding: 50px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: rgba(255,255,255,0.02);
+    margin-bottom: 30px;
+    position: relative;
+  }
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: #667eea;
+    background: rgba(102,126,234,0.08);
+    transform: scale(1.01);
+  }
+  .upload-zone .icon { font-size: 3.5em; margin-bottom: 15px; }
+  .upload-zone h3 { font-size: 1.3em; color: #ccc; margin-bottom: 8px; }
+  .upload-zone p { color: #777; font-size: 0.95em; }
+  .upload-zone input[type="file"] {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    opacity: 0; cursor: pointer;
+  }
+
+  /* File Info */
+  .file-info {
+    display: none;
+    background: rgba(255,255,255,0.05);
+    border-radius: 12px;
+    padding: 18px 22px;
+    margin-bottom: 25px;
+    align-items: center;
+    gap: 15px;
+  }
+  .file-info.show { display: flex; }
+  .file-info .file-icon { font-size: 2em; }
+  .file-info .file-details { flex: 1; }
+  .file-info .file-details .name { color: #fff; font-weight: 600; font-size: 1.05em; }
+  .file-info .file-details .meta { color: #888; font-size: 0.85em; margin-top: 3px; }
+  .file-info .clear-btn {
+    background: rgba(255,80,80,0.15);
+    border: 1px solid rgba(255,80,80,0.3);
+    color: #ff6b6b;
+    padding: 6px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: all 0.2s;
+  }
+  .file-info .clear-btn:hover { background: rgba(255,80,80,0.25); }
+
+  /* Preview */
+  .preview-section {
+    display: none;
+    margin-bottom: 25px;
+  }
+  .preview-section.show { display: block; }
+  .preview-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .preview-header h3 { color: #ccc; font-size: 1.1em; }
+  .preview-header .toggle-btn {
+    background: rgba(102,126,234,0.15);
+    border: 1px solid rgba(102,126,234,0.3);
+    color: #aab4f0;
+    padding: 5px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.85em;
+  }
+  .preview-frame {
+    width: 100%;
+    height: 300px;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    background: #fff;
+  }
+
+  /* Platform Cards */
+  .section-title {
+    font-size: 1.3em;
+    color: #ccc;
+    margin-bottom: 18px;
+    padding-left: 5px;
+    border-left: 4px solid #667eea;
+    padding-left: 14px;
+  }
+
+  .platform-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 18px;
+    margin-bottom: 35px;
+  }
+
+  .platform-card {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    padding: 22px;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .platform-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(102,126,234,0.4);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+  }
+  .platform-card .card-header {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
+  }
+  .platform-card .logo {
+    width: 42px; height: 42px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4em; font-weight: 700;
+  }
+  .platform-card h4 { color: #fff; font-size: 1.1em; }
+  .platform-card .tag {
+    display: inline-block;
+    font-size: 0.72em;
+    padding: 2px 8px;
+    border-radius: 10px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .tag-free { background: rgba(76,217,100,0.2); color: #4cd964; }
+  .tag-fast { background: rgba(255,159,10,0.2); color: #ff9f0a; }
+  .tag-perm { background: rgba(0,122,255,0.2); color: #0a84ff; }
+
+  .platform-card p.desc {
+    color: #999; font-size: 0.88em; line-height: 1.6; margin-bottom: 14px;
+  }
+  .platform-card .features {
+    list-style: none; margin-bottom: 16px;
+  }
+  .platform-card .features li {
+    color: #888; font-size: 0.82em; padding: 3px 0;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .platform-card .features li::before { content: "✓"; color: #4cd964; font-weight: bold; }
+
+  .platform-card .deploy-btn {
+    display: block; width: 100%;
+    padding: 11px;
+    border: none; border-radius: 10px;
+    font-size: 0.95em; font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    text-decoration: none;
+    transition: all 0.25s;
+  }
+
+  /* Specific card styles */
+  .card-github .logo { background: linear-gradient(135deg, #24292e, #444); color: #fff; }
+  .card-github .deploy-btn { background: linear-gradient(135deg, #24292e, #444); color: #fff; }
+  .card-github .deploy-btn:hover { filter: brightness(1.2); }
+
+  .card-netlify .logo { background: linear-gradient(135deg, #00c7b7, #0099ff); color: #fff; }
+  .card-netlify .deploy-btn { background: linear-gradient(135deg, #00c7b7, #0099ff); color: #fff; }
+  .card-netlify .deploy-btn:hover { filter: brightness(1.15); }
+
+  .card-cloudflare .logo { background: linear-gradient(135deg, #f38020, #f99b1d); color: #fff; }
+  .card-cloudflare .deploy-btn { background: linear-gradient(135deg, #f38020, #f99b1d); color: #fff; }
+  .card-cloudflare .deploy-btn:hover { filter: brightness(1.15); }
+
+  .card-vercel .logo { background: linear-gradient(135deg, #000, #333); color: #fff; border: 1px solid #555; }
+  .card-vercel .deploy-btn { background: linear-gradient(135deg, #000, #333); color: #fff; border: 1px solid #555; }
+  .card-vercel .deploy-btn:hover { filter: brightness(1.3); }
+
+  .card-tiiny .logo { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; }
+  .card-tiiny .deploy-btn { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; }
+  .card-tiiny .deploy-btn:hover { filter: brightness(1.15); }
+
+  .card-onelick .logo { background: linear-gradient(135deg, #ec4899, #f43f5e); color: #fff; }
+  .card-onelick .deploy-btn { background: linear-gradient(135deg, #ec4899, #f43f5e); color: #fff; }
+  .card-onelick .deploy-btn:hover { filter: brightness(1.15); }
+
+  /* Steps Modal */
+  .modal-overlay {
+    display: none;
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.7);
+    z-index: 1000;
+    align-items: center; justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: #1e1e3a;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    padding: 30px;
+    max-width: 520px;
+    width: 90%;
+    max-height: 80vh;
+    overflow-y: auto;
+  }
+  .modal h3 { color: #fff; font-size: 1.3em; margin-bottom: 18px; }
+  .modal .step {
+    display: flex; gap: 14px; margin-bottom: 16px;
+    align-items: flex-start;
+  }
+  .modal .step-num {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.85em; font-weight: 700;
+    flex-shrink: 0;
+  }
+  .modal .step-content { flex: 1; }
+  .modal .step-content p { color: #ccc; font-size: 0.92em; line-height: 1.6; }
+  .modal .step-content a {
+    color: #667eea; text-decoration: none; word-break: break-all;
+  }
+  .modal .step-content a:hover { text-decoration: underline; }
+  .modal .step-content code {
+    background: rgba(102,126,234,0.15);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.88em;
+    color: #aab4f0;
+  }
+  .modal .close-btn {
+    margin-top: 20px;
+    width: 100%;
+    padding: 11px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    color: #ccc;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 0.95em;
+  }
+  .modal .close-btn:hover { background: rgba(255,255,255,0.12); }
+
+  /* Download Section */
+  .download-section {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    padding: 25px;
+    margin-bottom: 30px;
+  }
+  .download-section h3 {
+    color: #ccc; font-size: 1.1em; margin-bottom: 12px;
+  }
+  .download-section p {
+    color: #888; font-size: 0.88em; line-height: 1.6; margin-bottom: 15px;
+  }
+  .download-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 20px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-size: 0.95em;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.25s;
+  }
+  .download-btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
+  .download-btn:disabled {
+    opacity: 0.4; cursor: not-allowed; transform: none;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 30px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: rgba(76,217,100,0.95);
+    color: #fff;
+    padding: 12px 28px;
+    border-radius: 10px;
+    font-size: 0.95em;
+    font-weight: 600;
+    z-index: 2000;
+    opacity: 0;
+    transition: all 0.35s ease;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    padding: 25px 0;
+    color: #555;
+    font-size: 0.82em;
+    border-top: 1px solid rgba(255,255,255,0.05);
+    margin-top: 20px;
+  }
+
+  /* Responsive */
+  @media (max-width: 640px) {
+    .header h1 { font-size: 1.8em; }
+    .platform-grid { grid-template-columns: 1fr; }
+    .upload-zone { padding: 35px 15px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <h1>🚀 共展 HTML 一键部署器</h1>
+    <p>上传 HTML 文件 → 选择平台 → 获得可分享的 HTTPS 链接</p>
+    <span class="badge">纯前端 · 零安装 · 永久免费</span>
+  </div>
+
+  <!-- Upload Zone -->
+  <div class="upload-zone" id="uploadZone">
+    <div class="icon">📂</div>
+    <h3>点击或拖拽 HTML 文件到此区域</h3>
+    <p>支持 .html / .htm 文件，最大 10MB</p>
+    <input type="file" id="fileInput" accept=".html,.htm,text/html">
+  </div>
+
+  <!-- File Info -->
+  <div class="file-info" id="fileInfo">
+    <div class="file-icon">📄</div>
+    <div class="file-details">
+      <div class="name" id="fileName">-</div>
+      <div class="meta" id="fileMeta">-</div>
+    </div>
+    <button class="clear-btn" onclick="clearFile()">✕ 移除</button>
+  </div>
+
+  <!-- Preview -->
+  <div class="preview-section" id="previewSection">
+    <div class="preview-header">
+      <h3>👁️ 文件预览</h3>
+      <button class="toggle-btn" onclick="togglePreview()" id="toggleBtn">隐藏预览</button>
+    </div>
+    <iframe class="preview-frame" id="previewFrame"></iframe>
+  </div>
+
+  <!-- Download -->
+  <div class="download-section" id="downloadSection" style="display:none;">
+    <h3>📦 准备部署包</h3>
+    <p>下载你的 HTML 文件（已重命名为 index.html），然后上传到下方任意平台即可获得公开 HTTPS 链接。</p>
+    <button class="download-btn" id="downloadBtn" onclick="downloadFile()">
+      ⬇️ 下载 index.html
+    </button>
+  </div>
+
+  <!-- Platform Selection -->
+  <h2 class="section-title">选择部署平台</h2>
+  <div class="platform-grid">
+
+    <!-- GitHub Pages -->
+    <div class="platform-card card-github">
+      <div class="card-header">
+        <div class="logo">GH</div>
+        <div>
+          <h4>GitHub Pages <span class="tag tag-free">免费</span><span class="tag tag-perm">永久</span></h4>
+        </div>
+      </div>
+      <p class="desc">最经典的免费静态托管方案，绑定 GitHub 仓库，自动部署，支持自定义域名。</p>
+      <ul class="features">
+        <li>完全免费，无流量限制</li>
+        <li>自动 HTTPS + 自定义域名</li>
+        <li>每次推送自动更新</li>
+        <li>适合长期稳定托管</li>
+      </ul>
+      <a class="deploy-btn" href="#" onclick="showSteps('github');return false;">查看部署步骤 →</a>
+    </div>
+
+    <!-- Netlify Drop -->
+    <div class="platform-card card-netlify">
+      <div class="card-header">
+        <div class="logo">▲</div>
+        <div>
+          <h4>Netlify Drop <span class="tag tag-fast">最快</span><span class="tag tag-free">免费</span></h4>
+        </div>
+      </div>
+      <p class="desc">拖拽文件夹即可部署，无需注册账号（临时链接），注册后永久保存。</p>
+      <ul class="features">
+        <li>拖拽上传，3 秒出链接</li>
+        <li>全球 CDN 加速</li>
+        <li>支持多文件项目</li>
+        <li>注册后链接永久有效</li>
+      </ul>
+      <a class="deploy-btn" href="https://app.netlify.com/drop" target="_blank" rel="noopener">前往 Netlify Drop →</a>
+    </div>
+
+    <!-- Cloudflare Pages -->
+    <div class="platform-card card-cloudflare">
+      <div class="card-header">
+        <div class="logo">☁</div>
+        <div>
+          <h4>Cloudflare Pages <span class="tag tag-perm">无限流量</span><span class="tag tag-free">免费</span></h4>
+        </div>
+      </div>
+      <p class="desc">Cloudflare 全球边缘网络，速度极快，免费额度非常慷慨。</p>
+      <ul class="features">
+        <li>无限带宽，无限站点</li>
+        <li>全球 CDN，访问飞快</li>
+        <li>自动 HTTPS</li>
+        <li>绑定 Git 自动部署</li>
+      </ul>
+      <a class="deploy-btn" href="https://pages.cloudflare.com" target="_blank" rel="noopener">前往 Cloudflare Pages →</a>
+    </div>
+
+    <!-- Vercel -->
+    <div class="platform-card card-vercel">
+      <div class="card-header">
+        <div class="logo">V</div>
+        <div>
+          <h4>Vercel <span class="tag tag-fast">极速</span><span class="tag tag-free">免费</span></h4>
+        </div>
+      </div>
+      <p class="desc">前端开发者首选，支持框架项目，边缘网络部署，每次推送自动预览。</p>
+      <ul class="features">
+        <li>部署速度极快</li>
+        <li>支持 Next.js / React / Vue</li>
+        <li>自动预览链接</li>
+        <li>100GB 月流量免费</li>
+      </ul>
+      <a class="deploy-btn" href="https://vercel.com/new" target="_blank" rel="noopener">前往 Vercel →</a>
+    </div>
+
+    <!-- Tiiny Host -->
+    <div class="platform-card card-tiiny">
+      <div class="card-header">
+        <div class="logo">T</div>
+        <div>
+          <h4>Tiiny Host <span class="tag tag-fast">最简单</span></div>
+        </div>
+      </div>
+      <p class="desc">专为单文件 HTML 托管设计，上传即得链接，零技术门槛。</p>
+      <ul class="features">
+        <li>最简单的上传体验</li>
+        <li>自定义子域名</li>
+        <li>自动 HTTPS</li>
+        <li>免费 7 天，付费永久</li>
+      </ul>
+      <a class="deploy-btn" href="https://tiiny.host" target="_blank" rel="noopener">前往 Tiiny Host →</a>
+    </div>
+
+    <!-- OneClickLive -->
+    <div class="platform-card card-onelick">
+      <div class="card-header">
+        <div class="logo">⚡</div>
+        <div>
+          <h4>OneClickLive <span class="tag tag-fast">10秒</span><span class="tag tag-free">免注册</span></h4>
+        </div>
+      </div>
+      <p class="desc">粘贴 HTML 代码 → 点一下 → 获得公开链接。无需注册，10 秒上线。</p>
+      <ul class="features">
+        <li>免注册，直接粘贴</li>
+        <li>10 秒获得 HTTPS 链接</li>
+        <li>支持 React / Vue 组件</li>
+        <li>7 天免费，Pro 永久</li>
+      </ul>
+      <a class="deploy-btn" href="https://oneclicklive.app" target="_blank" rel="noopener">前往 OneClickLive →</a>
+    </div>
+
+  </div>
+
+  <!-- Quick Paste Section -->
+  <div class="download-section" id="pasteSection" style="display:none;">
+    <h3>⚡ 一键粘贴部署（OneClickLive 流程）</h3>
+    <p>点击下方按钮，复制你的 HTML 内容，然后粘贴到 OneClickLive 即可获得公开链接。</p>
+    <button class="download-btn" onclick="copyForPaste()">
+      📋 复制 HTML 内容
+    </button>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    共展 HTML 一键部署器 · 纯前端工具 · 文件不会上传到任何服务器<br>
+    选择一个平台 → 上传你的 index.html → 获得 HTTPS 链接 → 分享给任何人
+  </div>
+</div>
+
+<!-- Steps Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3 id="modalTitle">📖 部署步骤</h3>
+    <div id="modalSteps"></div>
+    <button class="close-btn" onclick="closeModal()">关闭</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  // ===== File Handling =====
+  const fileInput = document.getElementById('fileInput');
+  const uploadZone = document.getElementById('uploadZone');
+  const fileInfo = document.getElementById('fileInfo');
+  const previewSection = document.getElementById('previewSection');
+  const downloadSection = document.getElementById('downloadSection');
+  const pasteSection = document.getElementById('pasteSection');
+  let currentFile = null;
+  let fileContent = '';
+
+  // Drag & Drop
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('dragover');
+    if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files.length > 0) handleFile(fileInput.files[0]);
+  });
+
+  function handleFile(file) {
+    if (!file.name.match(/\.(html|htm)$/i) && file.type !== 'text/html') {
+      showToast('❌ 请选择 .html 或 .htm 文件', true);
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('❌ 文件不能超过 10MB', true);
+      return;
+    }
+
+    currentFile = file;
+    const reader = new FileReader();
+    reader.onload = e => {
+      fileContent = e.target.result;
+      displayFileInfo(file);
+      showPreview(fileContent);
+      downloadSection.style.display = 'block';
+      pasteSection.style.display = 'block';
+    };
+    reader.readAsText(file, 'UTF-8');
+  }
+
+  function displayFileInfo(file) {
+    document.getElementById('fileName').textContent = file.name;
+    document.getElementById('fileMeta').textContent =
+      `${(file.size / 1024).toFixed(1)} KB · ${file.type || 'text/html'}`;
+    fileInfo.classList.add('show');
+  }
+
+  function showPreview(content) {
+    const blob = new Blob([content], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    document.getElementById('previewFrame').src = url;
+    previewSection.classList.add('show');
+  }
+
+  function togglePreview() {
+    const frame = document.getElementById('previewFrame');
+    const btn = document.getElementById('toggleBtn');
+    if (frame.style.display === 'none') {
+      frame.style.display = 'block';
+      btn.textContent = '隐藏预览';
+    } else {
+      frame.style.display = 'none';
+      btn.textContent = '显示预览';
+    }
+  }
+
+  function clearFile() {
+    currentFile = null;
+    fileContent = '';
+    fileInput.value = '';
+    fileInfo.classList.remove('show');
+    previewSection.classList.remove('show');
+    downloadSection.style.display = 'none';
+    pasteSection.style.display = 'none';
+  }
+
+  function downloadFile() {
+    if (!fileContent) return;
+    const blob = new Blob([fileContent], { type: 'text/html' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'index.html';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('✅ 已下载 index.html，请上传到部署平台');
+  }
+
+  function copyForPaste() {
+    if (!fileContent) return;
+    navigator.clipboard.writeText(fileContent).then(() => {
+      showToast('✅ HTML 内容已复制到剪贴板，前往 OneClickLive 粘贴即可');
+      setTimeout(() => {
+        window.open('https://oneclicklive.app', '_blank', 'noopener');
+      }, 1500);
+    }).catch(() => {
+      showToast('❌ 复制失败，请手动复制', true);
+    });
+  }
+
+  // ===== Modal =====
+  const stepsData = {
+    github: {
+      title: '🐙 GitHub Pages 部署步骤',
+      steps: [
+        { text: '访问 <a href="https://github.com" target="_blank">github.com</a> 并注册/登录账号' },
+        { text: '点击右上角 "+" → "New repository" 创建新仓库' },
+        { text: '仓库名随意（如 "my-site"），选择 <code>Public</code>，点击 Create' },
+        { text: '将下载好的 <code>index.html</code> 上传到仓库（拖拽或点 Upload files）' },
+        { text: '进入 Settings → Pages → Source 选 "Deploy from a branch"' },
+        { text: 'Branch 选 <code>main</code>，文件夹选 <code>/ (root)</code>，点 Save' },
+        { text: '等待 1-3 分钟，访问 <code>https://你的用户名.github.io/仓库名/</code> 即可！' },
+      ]
+    }
+  };
+
+  function showSteps(platform) {
+    const data = stepsData[platform];
+    if (!data) return;
+    document.getElementById('modalTitle').textContent = data.title;
+    const container = document.getElementById('modalSteps');
+    container.innerHTML = data.steps.map((s, i) => `
+      <div class="step">
+        <div class="step-num">${i + 1}</div>
+        <div class="step-content"><p>${s.text}</p></div>
+      </div>
+    `).join('');
+    document.getElementById('modal').classList.add('show');
+  }
+
+  function closeModal() {
+    document.getElementById('modal').classList.remove('show');
+  }
+
+  // Close modal on overlay click
+  document.getElementById('modal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeModal();
+  });
+
+  // ===== Toast =====
+  function showToast(msg, isError) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.style.background = isError ? 'rgba(255,80,80,0.95)' : 'rgba(76,217,100,0.95)';
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3000);
+  }
+
+  // ===== Keyboard =====
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeModal();
+  });
+</script>
+
+</body>
+</html>

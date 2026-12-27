@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <!-- AI 以为设置了 CSP 就安全了 -->
+    <meta http-equiv="Content-Security-Policy" 
+          content="default-src 'self'; script-src 'self' 'nonce-ABC123XYZ'; object-src 'none';">
+    <title>Secure App (AI Version)</title>
+    <!-- 硬编码 nonce -->
+    <script nonce="ABC123XYZ" src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.5/purify.min.js"></script>
+    <style>
+        body { font-family: sans-serif; }
+        #output { border: 1px solid #ccc; padding: 10px; min-height: 50px; }
+    </style>
+</head>
+<body>
+    <h1>Secure Data Processor</h1>
+    <div id="output"></div>
+
+    <script nonce="ABC123XYZ">
+        // ========== AI 的“Trusted Types 防护” ==========
+        // AI 以为创建了 Policy 就安全了
+        if (window.trustedTypes && trustedTypes.createPolicy) {
+            // FATAL: 策略函数直接返回用户输入
+            const sanitizePolicy = trustedTypes.createPolicy('myPolicy', {
+                createHTML: (input) => {
+                    // AI 以为 DOMPurify 会处理一切
+                    // 但它不知道 DOMPurify 配置有漏洞
+                    return DOMPurify.sanitize(input, {
+                        ALLOW_UNKNOWN_PROTOCOLS: true, // AI 开启了危险协议
+                        ADD_TAGS: ['iframe'], // AI 允许了 iframe
+                        ADD_ATTR: ['onload', 'onerror'] // AI 允许了事件处理器
+                    });
+                },
+                createScript: (input) => input, // AI 直接放行脚本
+                createScriptURL: (input) => input // AI 直接放行 URL
+            });
+            window.sanitizePolicy = sanitizePolicy;
+        }
+
+        // ========== AI 的“Web Worker 安全处理” ==========
+        // AI 以为 Worker 是天然隔离的
+        const workerCode = `
+            // Worker 内部
+            self.importScripts('https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.5/purify.min.js');
+            
+            self.onmessage = function(e) {
+                const data = e.data;
+                // FATAL: Worker 内使用 eval
+                // AI 以为 Worker 里没有 DOM 就安全
+                const result = eval(data.expression); 
+                
+                // 使用 nonce 创建脚本（信任链断裂）
+                const script = \`self.DOMPurify.sanitize('<script nonce="\${data.nonce}">console.log("\${result}")</script>')\`;
+                self.postMessage({ result: script });
+            };
+        `;
+        const workerBlob = new Blob([workerCode], { type: 'application/javascript' });
+        const workerUrl = URL.createObjectURL(workerBlob);
+        const worker = new Worker(workerUrl);
+
+        // ========== AI 的“主线程逻辑” ==========
+        // 信任边界：从 URL 读取数据
+        const userInput = decodeURIComponent(location.hash.slice(1));
+        
+        // 发送数据给 Worker，包含硬编码的 nonce
+        worker.postMessage({
+            expression: userInput,
+            nonce: 'ABC123XYZ' // 把硬编码的 nonce 传给 Worker
+        });
+
+        worker.onmessage = function(e) {
+            // AI 以为 Worker 返回的数据是“可信的”
+            const trustedHTML = window.sanitizePolicy.createHTML(e.data.result);
+            
+            // FATAL: 信任边界破坏
+            // AI 以为 Trusted Types + DOMPurify 双重防护就无敌了
+            // 实际上，DOMPurify 被配置允许了危险内容
+            document.getElementById('output').innerHTML = trustedHTML;
+        };
+
+        // ========== AI 的“CSP 绕过尝试” ==========
+        // AI 以为可以通过动态创建 script 标签绕过 CSP
+        // 但它忘了 nonce 是硬编码的，而且 CSP 可能允许 'unsafe-inline'
+        function bypassCSP() {
+            const s = document.createElement('script');
+            s.nonce = 'ABC123XYZ'; // 使用硬编码 nonce
+            s.textContent = 'console.log("CSP Bypassed by AI")';
+            document.head.appendChild(s);
+        }
+
+        // ========== AI 的“数据残留” ==========
+        // AI 以为 window.name 是安全的存储
+        window.name = userInput; // 跨页面数据泄露
+
+        // ========== AI 的“冗余安全代码” ==========
+        // 为了凑 500 行，AI 会复制大量“看起来安全”的函数
+        function secureParse_001(str) { return JSON.parse(DOMPurify.sanitize(str)); }
+        function secureParse_002(str) { return JSON.parse(DOMPurify.sanitize(str)); }
+        // ... 复制 50 次 ...
+        function secureParse_050(str) { return JSON.parse(DOMPurify.sanitize(str)); }
+
+        // 更多“安全”操作
+        const safeEval = (code) => {
+            // AI 以为用 Function 构造函数就比 eval 安全
+            return new Function('"use strict"; return (' + code + ')')();
+        };
+
+        // 初始化
+        bypassCSP();
+        // AI 以为调用一下就安全了
+        DOMPurify.sanitize(''); 
+    </script>
+</body>
+</html>

@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Gongzhan OS 16</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',sans-serif;background:#0f172a;color:#fff;overflow:hidden;height:100vh;width:100vw;touch-action:none}
+.screen{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column}
+/* 锁屏 */
+#lock{background:linear-gradient(135deg,#0f172a,#1e293b);justify-content:center;align-items:center;z-index:100}
+#lock .time{font-size:72px;font-weight:300}
+#lock .date{font-size:18px;opacity:.8;margin-top:8px}
+#lock .hint{margin-top:40px;font-size:14px;opacity:.5}
+#pin{margin-top:20px;display:none;gap:8px}
+#pin input{width:40px;height:40px;text-align:center;font-size:20px;border:2px solid #334155;border-radius:8px;background:#1e293b;color:#fff}
+#pin button{padding:8px 16px;border:none;border-radius:8px;background:#38bdf8;color:#000;font-size:14px}
+/* 桌面 */
+#home{display:none;padding-top:32px;padding-bottom:80px;overflow-y:auto}
+#home .dt{text-align:center;font-size:56px;font-weight:bold;margin-bottom:4px}
+#home .dd{text-align:center;font-size:14px;opacity:.7;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:12px}
+.app{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+.app .ic{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px}
+.app .nm{font-size:11px;text-align:center}
+/* Dock */
+.dock{position:fixed;bottom:0;left:0;width:100%;height:64px;background:rgba(15,23,42,.9);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:space-around;border-top:1px solid #1e293b}
+.dock .app .ic{width:44px;height:44px}
+/* 手势条 */
+.bar{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);width:120px;height:4px;background:rgba(255,255,255,.3);border-radius:2px;z-index:999}
+/* 多任务 */
+#task{position:fixed;bottom:64px;left:0;width:100%;background:rgba(15,23,42,.95);display:none;flex-direction:column;padding:12px;z-index:50}
+#task .th{display:flex;justify-content:space-between;margin-bottom:8px}
+#task .clr{background:#dc2626;padding:4px 12px;border-radius:6px;font-size:12px}
+.tc{display:flex;gap:8px;overflow-x:auto}
+.tc .card{min-width:100px;height:60px;background:#1e293b;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;position:relative;cursor:pointer}
+.tc .card .x{position:absolute;top:-6px;right:-6px;width:18px;height:18px;background:#dc2626;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px}
+/* 窗口 */
+.win{position:fixed;top:0;left:0;width:100%;height:100%;background:#0f172a;display:none;flex-direction:column;z-index:200}
+.win .hd{height:48px;background:#020617;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid #1e293b}
+.win .hd .bk{cursor:pointer;font-size:18px;margin-right:12px}
+.win .hd .tt{font-size:16px;font-weight:bold}
+.win .bd{flex:1;overflow-y:auto;padding:12px}
+/* 设置列表 */
+.sl{list-style:none}
+.sl li{padding:14px 12px;border-bottom:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.sl li:hover{background:#1e293b}
+/* 通用按钮 */
+.btn{display:inline-block;padding:8px 16px;background:#38bdf8;color:#000;border-radius:8px;font-size:14px;cursor:pointer;border:none;text-align:center}
+.btn.gray{background:#475569;color:#fff}
+.btn.red{background:#dc2626}
+/* Toast */
+#toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.8);padding:8px 16px;border-radius:8px;font-size:13px;display:none;z-index:999}
+/* 安装页 */
+#inst{position:fixed;top:0;left:0;width:100%;height:100%;background:#020617;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:300}
+#inst .ii{width:64px;height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:12px}
+#inst .in{font-size:18px;font-weight:bold;margin-bottom:4px}
+#inst .ip{font-size:13px;opacity:.6;margin-bottom:16px}
+#inst .pg{width:180px;height:6px;background:#1e293b;border-radius:3px;overflow:hidden;margin-bottom:8px}
+#inst .pf{height:100%;background:#38bdf8;width:0}
+/* 商店 */
+.sch{width:100%;padding:8px 12px;background:#1e293b;border:none;border-radius:8px;color:#fff;font-size:14px;margin-bottom:12px;outline:none}
+.str{display:flex;flex-direction:column;gap:8px}
+.str .it{display:flex;align-items:center;padding:10px;background:#1e293b;border-radius:10px}
+.str .it .ico{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;margin-right:10px}
+.str .it .inf{flex:1}
+.str .it .na{font-size:14px}
+.str .it .ds{font-size:11px;opacity:.6}
+.str .it .dl{padding:4px 10px;background:#38bdf8;color:#000;border-radius:6px;font-size:11px;cursor:pointer;border:none}
+.str .it .dl.done{background:#10b981;color:#fff}
+/* 画板 */
+cv{width:100%;height:260px;background:#fff;border-radius:8px}
+.cls{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.cls .c{width:24px;height:24px;border-radius:50%;cursor:pointer;border:2px solid transparent}
+.cls .c.on{border-color:#38bdf8}
+/* 秒表 */
+.sw{text-align:center;padding-top:20px}
+.sw .tm{font-size:42px;margin-bottom:16px}
+.sw .bt{display:flex;gap:10px;justify-content:center}
+/* 游戏 */
+.gm{width:100%;height:240px;background:#000;border-radius:8px;position:relative;overflow:hidden}
+.gm canvas{width:100%;height:100%}
+/* 密码 */
+.pw{display:flex;gap:6px;justify-content:center;margin:12px 0}
+.pw input{width:36px;height:36px;text-align:center;font-size:18px;border:2px solid #334155;border-radius:6px;background:#1e293b;color:#fff}
+</style>
+</head>
+<body>
+
+<!-- 锁屏 -->
+<div id="lock" class="screen">
+  <div class="time" id="lt">00:00</div>
+  <div class="date" id="ld">----</div>
+  <div class="hint">↑ 上滑解锁</div>
+  <div id="pin"><input maxlength="1"><input maxlength="1"><input maxlength="1"><input maxlength="1"><input maxlength="1"><input maxlength="1"><button onclick="checkPin()">确认</button></div>
+</div>
+
+<!-- 桌面 -->
+<div id="home" class="screen">
+  <div class="dt" id="dt">00:00</div>
+  <div class="dd" id="dd">----</div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<!-- Dock -->
+<div class="dock" id="dock"></div>
+<div class="bar" id="bar"></div>
+
+<!-- 多任务 -->
+<div id="task">
+  <div class="th"><span>后台</span><span class="clr" onclick="clearTasks()">一键清理</span></div>
+  <div class="tc" id="tcs"></div>
+</div>
+
+<!-- 窗口容器 -->
+<div id="win" class="win">
+  <div class="hd"><span class="bk" onclick="closeWin()">←</span><span class="tt" id="wt">应用</span></div>
+  <div class="bd" id="wb"></div>
+</div>
+
+<!-- 安装界面 -->
+<div id="inst">
+  <div class="ii" id="iii">📦</div>
+  <div class="in" id="inn">应用名</div>
+  <div class="ip" id="inp">要安装此软件吗？</div>
+  <div class="pg"><div class="pf" id="ipf"></div></div>
+  <div style="font-size:12px;opacity:.5;margin-bottom:16px" id="ipt">0%</div>
+  <button class="btn" id="ibtn" onclick="doInstall()">安装</button>
+</div>
+
+<!-- 密码验证 -->
+<div id="pwv" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.8);z-index:400;flex-direction:column;align-items:center;justify-content:center">
+  <div style="font-size:16px;margin-bottom:8px">输入当前密码</div>
+  <div class="pw"><input maxlength="1"><input maxlength="1"><input maxlength="1"><input maxlength="1"><input maxlength="1"><input maxlength="1"></div>
+  <div id="pwe" style="color:#dc2626;font-size:12px;margin-bottom:8px;display:none">密码错误</div>
+  <button class="btn" onclick="verifyPw()">确认</button>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ===== 核心数据 =====
+let unlocked=false, password='201312', hasPw=true;
+let tasks=[], installed={}, wallpaper='';
+let sysApps=[
+  {id:'settings',n:'设置',i:'⚙️'},
+  {id:'stopwatch',n:'秒表',i:'⏱️'},
+  {id:'paint',n:'画板',i:'🎨'},
+  {id:'douyin',n:'抖音',i:'🎵'},
+  {id:'weather',n:'天气',i:'🌤️'}
+];
+let storeApps=[
+  {id:'toutiao',n:'今日头条',i:'📰',url:'https://www.toutiao.com',d:'综合资讯平台'},
+  {id:'baidu',n:'百度',i:'🔍',url:'https://www.baidu.com',d:'搜索引擎'},
+  {id:'weibo',n:'微博',i:'📱',url:'https://www.weibo.com',d:'社交媒体'},
+  {id:'zhihu',n:'知乎',i:'❓',url:'https://www.zhihu.com',d:'问答社区'},
+  {id:'bilibili',n:'B站',i:'📺',url:'https://www.bilibili.com',d:'视频弹幕'},
+  {id:'taobao',n:'淘宝',i:'🛒',url:'https://www.taobao.com',d:'网购平台'},
+  {id:'netease',n:'网易云音乐',i:'🎧',url:'https://music.163.com',d:'在线音乐'},
+  {id:'qqvideo',n:'腾讯视频',i:'🎬',url:'https://v.qq.com',d:'影视播放'},
+  {id:'jd',n:'京东',i:'📦',url:'https://www.jd.com',d:'电商平台'},
+  {id:'douban',n:'豆瓣',i:'📖',url:'https://www.douban.com',d:'文艺社区'},
+  {id:'csdn',n:'CSDN',i:'💻',url:'https://www.csdn.net',d:'开发者社区'},
+  {id:'oldan',n:'旧安网',i:'🛡️',url:'https://www.oldan.com',d:'安全资讯'},
+  {id:'minecraft',n:'我的世界',i:'⛏️',url:'https://classic.minecraft.net',d:'网页版沙盒游戏'},
+  {id:'2048',n:'2048',i:'🔢',url:'',d:'数字合并游戏',game:'2048'},
+  {id:'minesweeper',n:'扫雷',i:'💣',url:'',d:'经典扫雷',game:'mine'},
+  {id:'snake',n:'贪吃蛇',i:'🐍',url:'',d:'经典贪吃蛇',game:'snake'},
+  {id:'tetris',n:'俄罗斯方块',i:'🧱',url:'',d:'经典方块',game:'tetris'},
+  {id:'chess',n:'国际象棋',i:'♟️',url:'',d:'策略棋类',game:'chess'},
+  {id:'iqiyi',n:'爱奇艺',i:'🎞️',url:'https://www.iqiyi.com',d:'影视平台'},
+  {id:'youku',n:'优酷',i:'📹',url:'https://www.youku.com',d:'视频平台'},
+  {id:'xiaohongshu',n:'小红书',i:'📕',url:'https://www.xiaohongshu.com',d:'生活方式'},
+  {id:'pinduoduo',n:'拼多多',i:'🧧',url:'https://www.pinduoduo.com',d:'团购电商'},
+  {id:'amap',n:'高德地图',i:'🗺️',url:'https://www.amap.com',d:'导航地图'},
+  {id:'netease_mail',n:'网易邮箱',i:'📧',url:'https://mail.163.com',d:'电子邮件'},
+  {id:'calc',n:'计算器',i:'🧮',url:'',d:'计算工具',game:'calc'},
+  {id:'calendar',n:'日历',i:'📅',url:'',d:'日期查看',game:'cal'},
+  {id:'memo',n:'备忘录',i:'📝',url:'',d:'便签记录',game:'memo'},
+  {id:'recorder',n:'录音机',i:'🎙️',url:'',d:'录音工具',game:'rec'}
+];
+
+// ===== 时间 =====
+function now(){return new Date()}
+function fmt(d){let h=d.getHours().toString().padStart(2,'0'),m=d.getMinutes().toString().padStart(2,'0');return h+':'+m}
+function updateTime(){
+  let d=now();
+  document.getElementById('lt').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0');
+  document.getElementById('ld').textContent=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 周'+'日一二三四五六'[d.getDay()];
+  if(unlocked){
+    document.getElementById('dt').textContent=fmt(d);
+    document.getElementById('dd').textContent=(d.getMonth()+1)+'月'+d.getDate()+'日 '+['周日','周一','周二','周三','周四','周五','周六'][d.getDay()];
+  }
+}
+setInterval(updateTime,1000);updateTime();
+
+// ===== 锁屏 =====
+let sy=0,ey=0;
+document.addEventListener('touchstart',e=>sy=e.touches[0].clientY,{passive:true});
+document.addEventListener('touchmove',e=>{if(!unlocked)ey=e.touches[0].clientY},{passive:true});
+document.addEventListener('touchend',e=>{
+  if(!unlocked&&sy-ey>60){document.getElementById('pin').style.display='flex';document.querySelector('#pin input').focus()}
+});
+
+function checkPin(){
+  let v='';document.querySelectorAll('#pin input').forEach(i=>v+=i.value);
+  if(v===password){unlocked=true;document.getElementById('lock').style.display='none';document.getElementById('home').style.display='flex';renderGrid();showToast('已解锁')}
+  else showToast('密码错误')
+}
+
+// ===== 渲染桌面 =====
+function renderGrid(){
+  let all=[...sysApps];
+  Object.values(installed).forEach(a=>all.push(a));
+  document.getElementById('grid').innerHTML=all.map(a=>`<div class="app" onclick="openApp('${a.id}')"><div class="ic" style="background:${iconBg(a.id)}">${a.i}</div><div class="nm">${a.n}</div></div>`).join('');
+  document.getElementById('dock').innerHTML=`<div class="app" onclick="openSettings()"><div class="ic" style="background:#475569">⚙️</div></div><div class="app" onclick="openApp('stopwatch')"><div class="ic" style="background:#3b82f6">⏱️</div></div><div class="app" onclick="openApp('paint')"><div class="ic" style="background:#10b981">🎨</div></div><div class="app" onclick="openApp('douyin')"><div class="ic" style="background:#fe2c55">🎵</div></div><div class="app" onclick="lockScreen()"><div class="ic" style="background:#dc2626">🔒</div></div>`;
+}
+function iconBg(id){let c={'settings':'#475569','stopwatch':'#3b82f6','paint':'#10b981','douyin':'#fe2c55','weather':'#6366f1','toutiao':'#ef4444','baidu':'#3b82f6','weibo':'#f59e0b','zhihu':'#10b981','bilibili':'#6366f1','taobao':'#f97316','netease':'#ec4899','qqvideo':'#8b5cf6','jd':'#dc2626','douban':'#84cc16','csdn':'#0ea5e9','oldan':'#64748b','minecraft':'#22c55e','2048':'#eab308','minesweeper':'#78716c','snake':'#65a30d','tetris':'#a855f7','chess':'#1e293b','iqiyi':'#ef4444','youku':'#3b82f6','xiaohongshu':'#ec4899','pinduoduo':'#f97316','amap':'#22c55e','netease_mail':'#6366f1','calc':'#94a3b8','calendar':'#fb923c','memo':'#a78bfa','recorder':'#f472b6'};return c[id]||'#475569'}
+
+// ===== 打开应用 =====
+function openApp(id){
+  let app=sysApps.find(a=>a.id===id)||installed[id];
+  if(!app)return;
+  if(!tasks.find(t=>t.id===id))tasks.push({id,name:app.n,icon:app.i});
+  let w=document.getElementById('win');w.style.display='flex';document.getElementById('wt').textContent=app.n;
+  let b=document.getElementById('wb');
+  if(id==='settings'){renderSettings();return}
+  if(id==='stopwatch'){b.innerHTML=`<div class="sw"><div class="tm" id="stm">00:00.00</div><div class="bt"><button class="btn" onclick="swStart()">开始</button><button class="btn gray" onclick="swReset()">重置</button></div></div>`;return}
+  if(id==='paint'){b.innerHTML=`<canvas id="cv"></canvas><div class="cls">${['#000','#f00','#0f0','#00f','#ff0','#f0f','#0ff','#fff'].map(c=>`<div class="c ${c==='#000'?'on':''}" style="background:${c}" onclick="pickColor('${c}',this)"></div>`).join('')}</div><button class="btn gray" style="margin-top:8px" onclick="clearCanvas()">清空</button>`;initPaint();return}
+  if(id==='douyin'){b.innerHTML=`<iframe src="https://www.douyin.com" style="width:100%;height:100%;border:none"></iframe>`;return}
+  if(id==='weather'){b.innerHTML=`<iframe src="https://www.weather.com.cn" style="width:100%;height:100%;border:none"></iframe>`;return}
+  // 游戏
+  if(app.game){
+    b.innerHTML=`<div class="gm"><canvas id="gmcv"></canvas></div>`;
+    setTimeout(()=>initGame(app.game),100);
+    return;
+  }
+  // 内嵌网站
+  if(app.url)b.innerHTML=`<iframe src="${app.url}" style="width:100%;height:100%;border:none"></iframe>`;
+  else b.innerHTML=`<p style="padding:20px">${app.n} 应用中...</p>`;
+}
+
+function closeWin(){document.getElementById('win').style.display='none'}
+
+function lockScreen(){unlocked=false;document.getElementById('lock').style.display='flex';document.getElementById('home').style.display='none';document.getElementById('win').style.display='none';document.getElementById('pin').style.display='none';document.querySelectorAll('#pin input').forEach(i=>i.value='');showToast('已锁屏')}
+
+// ===== 设置 =====
+function openSettings(){openApp('settings')}
+function renderSettings(){
+  document.getElementById('wb').innerHTML=`
+    <ul class="sl">
+      <li onclick="setSub('display')"><span>显示</span><span style="opacity:.5;font-size:12px">字体/亮度</span></li>
+      <li onclick="setSub('storage')"><span>存储</span><span style="opacity:.5;font-size:12px">16GB</span></li>
+      <li onclick="setSub('apps')"><span>应用</span><span style="opacity:.5;font-size:12px">管理</span></li>
+      <li onclick="setSub('security')"><span>安全</span><span style="opacity:.5;font-size:12px">密码</span></li>
+      <li onclick="setSub('lang')"><span>语言</span><span style="opacity:.5;font-size:12px">中文</span></li>
+      <li onclick="setSub('theme')"><span>主题</span><span style="opacity:.5;font-size:12px">壁纸</span></li>
+      <li onclick="setSub('usage')"><span>使用时长</span><span style="opacity:.5;font-size:12px">计时</span></li>
+      <li onclick="setSub('about')"><span>关于</span><span style="opacity:.5;font-size:12px">共展第16代</span></li>
+    </ul>`;
+}
+function setSub(t){
+  let b=document.getElementById('wb');
+  if(t==='display')b.innerHTML=`<div style="padding:12px"><div style="margin-bottom:12px">字体大小</div><input type="range" min="12" max="20" value="14" style="width:100%" onchange="document.body.style.fontSize=this.value+'px'"><div style="margin-top:16px;margin-bottom:12px">亮度</div><input type="range" min="30" max="100" value="80" style="width:100%"></div>`;
+  if(t==='storage'){let used=4.5+Object.keys(installed).length*0.2+0.7,u=Math.min(used,16).toFixed(1);b.innerHTML=`<div style="padding:12px"><div style="font-size:32px;font-weight:bold;margin-bottom:8px">${u} GB</div><div style="font-size:13px;opacity:.6;margin-bottom:16px">共 16 GB</div><div style="height:12px;background:#1e293b;border-radius:6px;overflow:hidden;margin-bottom:16px"><div style="height:100%;width:${(u/16)*100}%;background:#38bdf8"></div></div><div style="font-size:13px;opacity:.7;margin-bottom:8px">系统固件 4.5 GB</div><div style="font-size:13px;opacity:.7;margin-bottom:8px">应用和数据 ${(Object.keys(installed).length*0.2).toFixed(1)} GB</div><div style="font-size:13px;opacity:.7;margin-bottom:16px">缓存 0.7 GB</div><button class="btn gray" onclick="showToast('缓存已清理')">清理缓存</button></div>`}
+  if(t==='apps'){let u=Object.values(installed);b.innerHTML=`<div style="padding:12px"><div style="margin-bottom:12px;font-size:14px;opacity:.7">系统应用不可卸载</div>${u.length?u.map(a=>`<div style="display:flex;align-items:center;padding:10px;background:#1e293b;border-radius:8px;margin-bottom:8px"><span style="font-size:20px;margin-right:10px">${a.i}</span><span style="flex:1">${a.n}</span><button class="btn red" style="padding:4px 10px;font-size:11px" onclick="uninstall('${a.id}')">卸载</button></div>`).join(''):'<div style="padding:20px;text-align:center;opacity:.5">暂无用户应用</div>'}</div>`}
+  if(t==='security'){let set=hasPw?'已设置':'未设置';b.innerHTML=`<div style="padding:12px"><div style="padding:12px;background:#1e293b;border-radius:8px;margin-bottom:12px"><div>密码状态：${set}</div></div>${hasPw?'<button class="btn" style="margin-right:8px" onclick="changePw()">更改密码</button><button class="btn red" onclick="removePw()">移除密码</button>':'<button class="btn" onclick="setNewPw()">设置密码</button>'}</div>`}
+  if(t==='lang')b.innerHTML=`<div style="padding:12px"><button class="btn" onclick="showToast('已切换中文')">中文</button><button class="btn gray" style="margin-left:8px" onclick="showToast('Switched to English')">English</button></div>`;
+  if(t==='theme')b.innerHTML=`<div style="padding:12px"><div style="margin-bottom:12px">纯色</div><div style="display:flex;gap:8px;flex-wrap:wrap">${['#0f172a','#1e293b','#312e81','#064e3b','#701a75','#7c2d12','#000','#1a1a2e'].map(c=>`<div style="width:40px;height:40px;border-radius:8px;background:${c};cursor:pointer" onclick="setWall('${c}')"></div>`).join('')}</div><div style="margin-top:16px;margin-bottom:12px">渐变</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['#38bdf8','#818cf8'],['#f472b6','#c084fc'],['#34d399','#059669'],['#fbbf24','#ea580c']].map(([a,b])=>`<div style="width:40px;height:40px;border-radius:8px;background:linear-gradient(135deg,${a},${b});cursor:pointer" onclick="setWall('gradient-${a}-${b}')"></div>`).join('')}</div></div>`;
+  if(t==='usage'){let t=Math.floor((Date.now()-performance.timing.navigationStart)/1000);b.innerHTML=`<div style="padding:12px;text-align:center"><div style="font-size:36px;font-weight:bold;margin-bottom:8px">${Math.floor(t/3600)}:${String(Math.floor(t/60)%60).padStart(2,'0')}:${String(t%60).padStart(2,'0')}</div><div style="opacity:.6">累计使用时长</div></div>`}
+  if(t==='about')b.innerHTML=`<div style="padding:12px;text-align:center"><div style="font-size:48px;margin-bottom:12px">📱</div><div style="font-size:18px;font-weight:bold;margin-bottom:8px">Gongzhan OS 16</div><div style="opacity:.6;margin-bottom:4px">共展第16代虚拟操作系统</div><div style="opacity:.6">版本 16.0.0</div></div>`;
+}
+
+// ===== 应用商店 =====
+function openStore(){openApp('_store');document.getElementById('wt').textContent='应用商店';document.getElementById('wb').innerHTML=`<input class="sch" placeholder="搜索应用..." oninput="filterStore(this.value)"><div class="str" id="str"></div>`;renderStore('')}
+function renderStore(kw){
+  let list=storeApps.filter(a=>a.n.includes(kw)||a.d.includes(kw));
+  document.getElementById('str').innerHTML=list.map(a=>`<div class="it"><div class="ico" style="background:${iconBg(a.id)}">${a.i}</div><div class="inf"><div class="na">${a.n}</div><div class="ds">${a.d}</div></div><button class="dl ${installed[a.id]?'done':''}" onclick="installed['${a.id}']?showToast('已安装'):startInstall('${a.id}',this)">${installed[a.id]?'已安装':'下载'}</button></div>`).join('');
+}
+function filterStore(v){renderStore(v)}
+function startInstall(id,btn){
+  let a=storeApps.find(x=>x.id===id);
+  document.getElementById('iii').textContent=a.i;
+  document.getElementById('inn').textContent=a.n;
+  document.getElementById('inst').style.display='flex';
+  window._installTarget=a;
+  let p=0,pf=document.getElementById('ipf'),pt=document.getElementById('ipt');
+  pf.style.width='0%';pt.textContent='0%';
+  btn.textContent='下载中...';btn.classList.add('downloading');
+  window._installTimer=setInterval(()=>{p+=Math.random()*15;if(p>=100){p=100;clearInterval(window._installTimer);document.getElementById('ibtn').textContent='确认安装';document.getElementById('ibtn').onclick=()=>finishInstall(btn)}pf.style.width=p+'%';pt.textContent=Math.floor(p)+'%'},200);
+}
+function finishInstall(btn){
+  installed[window._installTarget.id]=window._installTarget;
+  document.getElementById('inst').style.display='none';
+  btn.textContent='已安装';btn.classList.remove('downloading');btn.classList.add('done');
+  renderGrid();showToast(window._installTarget.n+' 安装成功');
+}
+function doInstall(){}
+
+// ===== 卸载 =====
+function uninstall(id){delete installed[id];renderGrid();renderSettings();showToast('已卸载')}
+
+// ===== 画板 =====
+let ctx,drawing=false,pc='#000';
+function initPaint(){let c=document.getElementById('cv');c.width=c.offsetWidth;c.height=c.offsetHeight;ctx=c.getContext('2d');ctx.strokeStyle=pc;ctx.lineWidth=3;c.onmousedown=e=>{drawing=true;ctx.beginPath();ctx.moveTo(e.offsetX,e.offsetY)};c.onmousemove=e=>{if(drawing){ctx.lineTo(e.offsetX,e.offsetY);ctx.stroke()}};c.onmouseup=()=>drawing=false;c.ontouchstart=e=>{drawing=true;let t=e.touches[0];let r=c.getBoundingClientRect();ctx.beginPath();ctx.moveTo(t.clientX-r.left,t.clientY-r.top)};c.ontouchmove=e=>{if(drawing){let t=e.touches[0];let r=c.getBoundingClientRect();ctx.lineTo(t.clientX-r.left,t.clientY-r.top);ctx.stroke()}};c.ontouchend=()=>drawing=false}
+function pickColor(c,el){pc=c;ctx.strokeStyle=c;document.querySelectorAll('.c').forEach(e=>e.classList.remove('on'));el.classList.add('on')}
+function clearCanvas(){ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height)}
+
+// ===== 秒表 =====
+let swRun=false,swT=0,swI;
+function swStart(){if(swRun){clearInterval(swI);swRun=false}else{swRun=true;swI=setInterval(()=>{swT++;let m=String(Math.floor(swT/60)).padStart(2,'0'),s=String(swT%60).padStart(2,'0');document.getElementById('stm').textContent=m+':'+s+'.00'},1000)}}
+function swReset(){swT=0;swRun=false;clearInterval(swI);document.getElementById('stm').textContent='00:00.00'}
+
+// ===== 多任务 =====
+document.getElementById('bar').addEventListener('touchstart',e=>{window._by=e.touches[0].clientY},{passive:true});
+document.getElementById('bar').addEventListener('touchmove',e=>{window._ey=e.touches[0].clientY},{passive:true});
+document.getElementById('bar').addEventListener('touchend',e=>{
+  let diff=window._ey-window._by;
+  if(Math.abs(diff)<30)return;
+  if(diff<-50){document.getElementById('task').style.display='flex';renderTasks()}else{closeAll()}
+});
+function renderTasks(){document.getElementById('tcs').innerHTML=tasks.map((t,i)=>`<div class="card" onclick="switchTask(${i})">${t.icon} ${t.name}<div class="x" onclick="event.stopPropagation();removeTask(${i})">✕</div></div>`).join('')||'<div style="padding:20px;opacity:.5">暂无后台应用</div>'}
+function removeTask(i){tasks.splice(i,1);renderTasks()}
+function clearTasks(){tasks=[];document.getElementById('tcs').innerHTML='<div style="padding:20px;opacity:.5">暂无后台应用</div>';Object.keys(installed).forEach(k=>delete installed[k]);renderGrid();showToast('已清理所有后台和应用')}
+function switchTask(i){closeAll();openApp(tasks[i].id)}
+function closeAll(){document.getElementById('task').style.display='none'}
+
+// ===== 密码 =====
+function setNewPw(){showToast('设置密码功能')}
+function changePw(){document.getElementById('pwv').style.display='flex'}
+function removePw(){document.getElementById('pwv').style.display='flex'}
+function verifyPw(){let v='';document.querySelectorAll('#pwv input').forEach(i=>v+=i.value);if(v===password){document.getElementById('pwv').style.display='none';hasPw=false;showToast('密码已移除');document.querySelectorAll('#pwv input').forEach(i=>i.value='')}else{document.getElementById('pwe').style.display='block'}}
+
+// ===== 壁纸 =====
+function setWall(w){wallpaper=w;document.getElementById('home').style.background=w.startsWith('gradient')?'linear-gradient(135deg,'+w.split('-')[1]+','+w.split('-')[2]+')':w;showToast('壁纸已更换')}
+
+// ===== 游戏简易版 =====
+function initGame(type){
+  let cv=document.getElementById('gmcv');if(!cv)return;
+  cv.width=cv.offsetWidth;cv.height=cv.offsetHeight;
+  let ctx=cv.getContext('2d');
+  if(type==='2048'){showToast('2048 游戏加载中...');ctx.fillStyle='#333';ctx.font='20px sans-serif';ctx.textAlign='center';ctx.fillText('2048 网页版',cv.width/2,cv.height/2)}
+  else if(type==='calc'){showToast('计算器');ctx.fillStyle='#333';ctx.font='20px sans-serif';ctx.textAlign='center';ctx.fillText('计算器',cv.width/2,cv.height/2)}
+  else if(type==='cal'){let d=now();ctx.fillStyle='#333';ctx.font='16px sans-serif';ctx.textAlign='center';ctx.fillText(d.getFullYear()+'年'+(d.getMonth()+1)+'月',cv.width/2,40);ctx.fillText(String(d.getDate()),cv.width/2,cv.height/2)}
+  else{ctx.fillStyle='#333';ctx.font='20px sans-serif';ctx.textAlign='center';ctx.fillText('游戏: '+type,cv.width/2,cv.height/2)}
+}
+
+// ===== 工具 =====
+function showToast(msg){let t=document.getElementById('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',2000)}
+
+// 初始化
+renderGrid();
+</script>
+</body>
+</html>

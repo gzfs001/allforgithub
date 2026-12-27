@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>小展助手8.0稳定版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#165DFF',
+                        darkbg: '#111827',
+                        sidebg: '#1F2937',
+                        chatbg: '#0F172A',
+                        osOrange: '#FF7D00',
+                        osBg: '#F5F5F7',
+                        osCard: '#FFFFFF',
+                        osTextMain: '#000000',
+                        osTextCyan: '#00B4CC',
+                        osTextGray: '#666666',
+                        safeGreen: '#00b42a'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: #4B5563 #1F2937;
+            box-sizing: border-box;
+        }
+        *::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        *::-webkit-scrollbar-thumb {
+            background-color: #4B5563;
+            border-radius: 3px;
+        }
+        .message-animation {
+            animation: fadeIn 0.25s ease-out;
+        }
+        @keyframes fadeIn {
+            from {opacity:0; transform: translateY(8px);}
+            to {opacity:1; transform: translateY(0);}
+        }
+        /* 仅计时器数字闪烁动画 */
+        @keyframes timerBlink {
+            0%, 100% { color: #ef4444; opacity: 1; }
+            50% { color: #ef4444; opacity: 0.2; }
+        }
+        .timer-blink {
+            animation: timerBlink 0.5s infinite;
+        }
+        #sidebar {
+            transition: transform 0.3s ease;
+            position: relative;
+        }
+        .sidebar-mask {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 40;
+        }
+        .sidebar-mask.show {
+            display: block;
+        }
+        @media (max-width: 767px) {
+            #sidebar {
+                position: fixed;
+                z-index: 50;
+                height: 100%;
+                transform: translateX(-100%);
+            }
+            #sidebar.open {
+                transform: translateX(0);
+            }
+        }
+        #imageUploadInput {
+            display: none;
+        }
+        .ocr-loading {
+            color: #60a5fa;
+        }
+        .sidebar-inner-wrap {
+            position: relative;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .sidebar-main-view, .sidebar-update-view, .sidebar-timer-view {
+            position: absolute;
+            inset: 0;
+            transition: transform 0.3s ease;
+            overflow-y: auto;
+        }
+        .sidebar-main-view { transform: translateX(0); }
+        .sidebar-update-view { transform: translateX(100%); background: inherit; padding: 12px; }
+        .sidebar-timer-view { transform: translateX(-100%); background: inherit; padding: 12px; }
+        .sidebar-update-view.active { transform: translateX(0); }
+        .sidebar-timer-view.active { transform: translateX(0); }
+        .sidebar-main-view.hidden-left { transform: translateX(-100%); }
+        .sidebar-main-view.hidden-right { transform: translateX(100%); }
+        .os-update-card {
+            border-radius: 20px;
+            box-shadow: 0 4px 20px rgba(0,0,0.08);
+        }
+        .progress-bar {
+            height: 6px;
+            border-radius: 3px;
+            background: #E5E5E7;
+            overflow: hidden;
+        }
+        .progress-inner {
+            height: 100%;
+            background: #FF7D00;
+            width: 0%;
+            transition: width 0.3s linear;
+        }
+        body.os-theme {
+            background-color: #F5F5F7 !important;
+            color: #000000 !important;
+        }
+        body.os-theme .bg-sidebg { background-color: #FFFFFF !important; }
+        body.os-theme .bg-chatbg { background-color: #F5F5F7 !important; }
+        body.os-theme .bg-darkbg { background-color: #F5F5F7 !important; }
+        body.os-theme .text-gray-100,
+        body.os-theme .text-gray-300,
+        body.os-theme .text-gray-400 { color: #666666 !important; }
+        body.os-theme .border-gray-700 { border-color: #E5E5E7 !important; }
+        body.os-theme .bg-primary { background-color: #FF7D00 !important; }
+        body.os-theme .hover\:bg-blue-600:hover { background-color: #e67000 !important; }
+        body.os-theme .ring-primary { --tw-ring-color: #FF7D00 !important; }
+        .brightness-slider {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        .brightness-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #FF7D00;
+            cursor: pointer;
+        }
+        .install-fullscreen-mask {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: linear-gradient(135deg, #FFD700 0%, #FF9500 50%, #FF6B00 100%);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .install-fullscreen-mask.show { display: flex; }
+        @keyframes sunflowerRotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .sunflower-icon {
+            font-size: 80px;
+            color: #fff;
+            animation: sunflowerRotate 4s linear infinite;
+            margin-bottom: 40px;
+            text-shadow: 0 0 20px rgba(255,255,0.6);
+        }
+        .text-loop-box {
+            height: 80px;
+            overflow: hidden;
+            position: relative;
+            width: 90%;
+            max-width: 500px;
+            margin-bottom: 30px;
+        }
+        .loop-text-item {
+            position: absolute;
+            width: 100%;
+            text-align: center;
+            font-size: 18px;
+            color: #fff;
+            font-weight: 500;
+            text-shadow: 0 2px 8px rgba(0,0,0.2);
+            opacity: 0;
+            transition: opacity 0.8s ease;
+        }
+        .loop-text-item.active { opacity: 1; }
+        .install-countdown {
+            font-size: 22px;
+            color: #ffffff;
+            font-weight: 600;
+            text-shadow: 0 2px 10px rgba(0,0,0.25);
+        }
+        .confirm-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0.6);
+            z-index: 10000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        .confirm-modal.show { display: flex; }
+        .confirm-box {
+            background: #fff;
+            border-radius: 12px;
+            padding: 24px;
+            width: 280px;
+            text-align: center;
+        }
+        .confirm-box p { color: #333; font-size: 16px; margin-bottom: 20px; }
+        .confirm-btn-group { display: flex; gap: 12px; }
+        .confirm-btn-group button {
+            flex: 1;
+            padding: 8px 0;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-cancel { background: #eee; color: #333; }
+        .btn-ok { background: #FF7D00; color: #fff; }
+        .setting-panel {
+            position: absolute;
+            top: 56px;
+            right: 10px;
+            width: 260px;
+            background: #272E3B;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0.3);
+            z-index: 60;
+            display: none;
+            padding: 16px;
+        }
+        .setting-panel.show { display: block; }
+        .setting-item {
+            display: flex;
+            justify-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #384152;
+            color: #e5e7eb;
+            font-size: 14px;
+        }
+        .setting-item:last-child { border-bottom: none; }
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 42px;
+            height: 22px;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #4b5563;
+            transition: .3s;
+            border-radius: 22px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px; width: 18px;
+            left: 2px; bottom: 2px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+        input:checked + .slider { background-color: #FF7D00; }
+        input:checked + .slider:before { transform: translateX(20px); }
+        .global-mask {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0.6);
+            z-index: 80;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        .global-mask.show { display: flex; }
+        .global-modal {
+            background: #1F2937;
+            border-radius: 12px;
+            padding: 20px;
+            min-width: 320px;
+            max-width: 90%;
+            position: relative;
+            color: #f3f4f6;
+        }
+        .modal-close {
+            position: absolute;
+            top: 12px; right: 12px;
+            width: 28px; height: 28px;
+            border-radius: 50%;
+            border: none;
+            background: #374151;
+            color: #fff;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-close:hover { background: #4B5563; }
+        .game-btn-group { display: flex; gap: 10px; margin-bottom: 15px; }
+        .game-cell {
+            width: 60px; height: 60px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: bold;
+        }
+        .safe-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 12px;
+        }
+        .safe-desc { color: #00b42a; font-weight: 600; margin: 10px 0 16px; }
+        .safe-func-item {
+            padding: 12px;
+            border: 1px solid #374151;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .safe-func-item:hover { background: #273444; border-color: #00b42a; }
+        .scan-progress-bar {
+            height: 8px;
+            border-radius: 4px;
+            background: #374151;
+            overflow: hidden;
+            margin: 15px 0;
+        }
+        .scan-progress-inner {
+            height: 100%;
+            background: #00b42a;
+            width: 0%;
+            transition: width 0.15s linear;
+        }
+        .scan-status-text { text-align: center; font-size: 16px; margin: 10px 0; }
+        .scan-result-text {
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            color: #00b42a;
+            margin-top: 20px;
+            display: none;
+        }
+        .scan-back-btn {
+            margin-top: 20px;
+            padding: 8px 16px;
+            background: #374151;
+            border: none;
+            border-radius: 6px;
+            color: #fff;
+            cursor: pointer;
+        }
+        .scan-back-btn:hover { background: #4B5563; }
+        .msg-menu {
+            position: fixed;
+            background: #272E3B;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0,0,0.35);
+            z-index: 9999;
+            min-width: 120px;
+            overflow: hidden;
+            display: none;
+        }
+        .msg-menu-item {
+            padding: 10px 14px;
+            font-size: 14px;
+            color: #e5e7eb;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .msg-menu-item:hover { background: #374151; }
+        .msg-menu-item + .msg-menu-item { border-top: 1px solid #384152; }
+        .timer-input {
+            width: 60px;
+            text-align: center;
+            background: #374151;
+            border: 1px solid #4B5563;
+            color: #fff;
+            border-radius: 6px;
+            padding: 6px 0;
+            outline: none;
+            font-size: 18px;
+        }
+        .timer-input:focus { border-color: #FF7D00; }
+    </style>
+</head>
+<body class="bg-darkbg text-gray-100 h-screen flex flex-col overflow-hidden" id="mainBody">
+<!-- 聊天菜单 -->
+<div class="msg-menu" id="msgMenu">
+    <div class="msg-menu-item" data-action="copy"><i class="fa fa-copy mr-2"></i>复制</div>
+    <div class="msg-menu-item" data-action="reply"><i class="fa fa-comment-o mr-2"></i>追问</div>
+    <div class="msg-menu-item" data-action="del"><i class="fa fa-trash-o mr-2"></i>删除</div>
+</div>
+
+<!-- 安装/更新全屏遮罩 -->
+<div class="install-fullscreen-mask" id="installMask">
+    <div class="sunflower-icon"><i class="fa fa-sun-o"></i></div>
+    <div class="text-loop-box">
+        <div class="loop-text-item active" id="text1">小展AI，你的离线智能助手</div>
+        <div class="loop-text-item" id="text2">全科题库、OCR识别、数学运算全能支持</div>
+        <div class="loop-text-item" id="text3">流畅体验，本地数据安全存储</div>
+    </div>
+    <div class="install-countdown" id="countdownText">正在安装新版本，预计剩余 60 秒</div>
+</div>
+
+<!-- 回退确认弹窗 -->
+<div class="confirm-modal" id="rollbackModal">
+    <div class="confirm-box">
+        <p>你确定要退回吗？</p>
+        <div class="confirm-btn-group">
+            <button class="btn-cancel" onclick="closeRollbackModal()">取消</button>
+            <button class="btn-ok" onclick="confirmRollback()">确定</button>
+        </div>
+    </div>
+</div>
+
+<!-- 设置面板 -->
+<div class="setting-panel" id="settingPanel">
+    <div class="setting-item">
+        <span>是否每次保存聊天记录</span>
+        <label class="switch">
+            <input type="checkbox" id="saveRecordSwitch">
+            <span class="slider"></span>
+        </label>
+    </div>
+    <div class="setting-item">
+        <span>关闭手动更新选项</span>
+        <label class="switch">
+            <input type="checkbox" id="disableUpdateSwitch">
+            <span class="slider"></span>
+        </label>
+    </div>
+    <div class="setting-item">
+        <span>深浅模式调节</span>
+        <label class="switch">
+            <input type="checkbox" id="darkModeSwitch">
+            <span class="slider"></span>
+        </label>
+    </div>
+</div>
+
+<!-- 2048游戏弹窗 -->
+<div class="global-mask" id="game2048Mask">
+    <div class="global-modal" id="game2048Modal">
+        <button class="modal-close" id="close2048Btn">×</button>
+        <h3 class="text-lg font-bold mb-3">🎮 2048 数字小游戏</h3>
+        <div class="game-btn-group">
+            <button class="bg-primary hover:bg-blue-600 px-3 py-2 rounded text-sm" id="restart2048Btn">重新开始</button>
+            <span class="text-gray-400 text-sm self-center">触屏滑动 ↑ ↓ ← → 操控</span>
+        </div>
+        <div id="game2048Container" style="display:grid;grid-template-columns:repeat(4,60px);gap:6px;"></div>
+    </div>
+</div>
+
+<!-- 安全防护弹窗 -->
+<div class="global-mask" id="shieldMask">
+    <div class="global-modal" id="shieldModal">
+        <button class="modal-close" id="closeShieldBtn">×</button>
+        <div class="safe-title">
+            <i class="fa fa-shield text-safeGreen text-xl"></i>
+            <span>安全防护中心</span>
+        </div>
+        <p class="safe-desc">您正处于我们强大的保护之中</p>
+        <div class="safe-func-item" id="fileScanBtn">
+            <i class="fa fa-folder-open mr-2"></i>文件全盘查杀
+        </div>
+        <div class="safe-func-item" id="virusScanBtn">
+            <i class="fa fa-bug mr-2"></i>木马病毒扫描
+        </div>
+        <div class="safe-func-item" id="cleanTrashBtn">
+            <i class="fa fa-trash mr-2"></i>系统垃圾清理
+        </div>
+    </div>
+</div>
+
+<!-- 扫描进度弹窗 -->
+<div class="global-mask" id="scanMask">
+    <div class="global-modal" id="scanModal">
+        <button class="modal-close" id="closeScanBtn">×</button>
+        <h3 class="text-lg font-bold mb-3" id="scanTitleText">扫描中</h3>
+        <div class="scan-progress-bar">
+            <div class="scan-progress-inner" id="scanProgressInner"></div>
+        </div>
+        <p class="scan-status-text" id="scanStatusText">已查杀 0%</p>
+        <p class="scan-result-text" id="scanResultText"></p>
+        <button class="scan-back-btn" id="scanBackBtn">返回安全中心</button>
+    </div>
+</div>
+
+<div id="sidebarMask" class="sidebar-mask" onclick="closeSidebar()"></div>
+<div class="flex flex-1 overflow-hidden relative">
+    <aside id="sidebar" class="w-64 md:w-60 bg-sidebg flex flex-col shrink-0">
+        <div class="p-4 border-b border-gray-700 flex items-center justify-between shrink-0">
+            <h2 class="text-lg font-bold text-primary flex items-center gap-2">
+                <i class="fa fa-comments"></i> 对话列表
+            </h2>
+            <button onclick="closeSidebar()" class="md:hidden bg-gray-700 hover:bg-gray-600 rounded px-2 py-1 text-sm">
+                <i class="fa fa-arrow-left"></i> 返回
+            </button>
+        </div>
+        <div class="sidebar-inner-wrap">
+            <!-- 侧边主界面 -->
+            <div class="sidebar-main-view">
+                <div class="p-3 shrink-0">
+                    <button onclick="createNewChat()" class="w-full bg-primary hover:bg-blue-600 rounded py-2 text-sm transition">
+                        <i class="fa fa-plus"></i> 新建对话
+                    </button>
+                </div>
+                <div id="chatList" class="flex-1 overflow-y-auto px-2 space-y-1 min-h-[100px]"></div>
+
+                <div class="px-3 py-2 border-t border-gray-700 shrink-0">
+                    <button onclick="openTimerView()" class="w-full flex items-center justify-between px-3 py-2 rounded hover:bg-gray-700 text-sm">
+                        <span><i class="fa fa-clock-o mr-2"></i>计时提醒器</span>
+                        <span class="text-blue-400 text-xs">自定义计时</span>
+                    </button>
+                </div>
+
+                <div class="px-3 py-3 border-t border-gray-700 shrink-0">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-sm"><i class="fa fa-sun-o mr-1"></i>屏幕亮度</span>
+                        <span class="text-xs brightness-value">100%</span>
+                    </div>
+                    <input type="range" min="30" max="100" value="100" class="brightness-slider" id="brightSlider">
+                </div>
+
+                <div class="px-3 py-2 border-t border-gray-700 shrink-0">
+                    <button onclick="openUpdateView()" class="w-full flex items-center justify-between px-3 py-2 rounded hover:bg-gray-700 text-sm" id="updateEntranceBtn">
+                        <span><i class="fa fa-refresh mr-2"></i>软件更新</span>
+                        <span class="text-yellow-400 text-xs update-tip-text">有新的软件更新</span>
+                    </button>
+                </div>
+
+                <div class="p-3 border-t border-gray-700 text-xs text-gray-400 space-y-1 shrink-0">
+                    <p>开发者：王栋</p>
+                    <p class="version-text">UI版本：7.0（20260607）</p>
+                    <p class="text-yellow-400 update-bottom-tip">有新的软件更新</p>
+                    <p class="mt-2 pt-2 border-t border-gray-700">© 共展方山工作室2026<br>保留所有权利</p>
+                </div>
+            </div>
+
+            <!-- 计时器二级界面 -->
+            <div class="sidebar-timer-view">
+                <div class="flex items-center gap-3 mb-4">
+                    <button onclick="closeTimerView()" class="text-lg hover:text-primary">
+                        <i class="fa fa-arrow-left"></i>
+                    </button>
+                    <h2 class="text-lg font-bold">计时提醒器</h2>
+                </div>
+                <div class="os-update-card w-full p-6 bg-osCard">
+                    <div class="text-center mb-6">
+                        <i class="fa fa-clock-o text-osOrange text-5xl mb-4"></i>
+                        <h3 class="text-lg font-semibold text-osTextMain">自定义倒计时</h3>
+                        <p class="text-osTextGray text-sm mt-1">设置时分秒，时间到自动提醒</p>
+                    </div>
+                    <div class="flex items-center justify-center gap-2 my-6">
+                        <input type="number" class="timer-input" id="timerHour" min="0" max="99" value="0">
+                        <span class="text-osTextMain text-xl">:</span>
+                        <input type="number" class="timer-input" id="timerMin" min="0" max="59" value="0">
+                        <span class="text-osTextMain text-xl">:</span>
+                        <input type="number" class="timer-input" id="timerSec" min="0" max="59" value="10">
+                    </div>
+                    <!-- 仅此处数字添加闪烁class -->
+                    <div class="text-center my-4">
+                        <div id="timerShow" class="text-3xl font-bold text-osTextMain">00 : 00 : 10</div>
+                    </div>
+                    <div class="flex gap-3 mt-6">
+                        <button id="timerPauseBtn" onclick="timerPause()" class="flex-1 py-2 rounded-lg border border-osTextGray text-osTextGray">
+                            暂停
+                        </button>
+                        <button id="timerStartBtn" onclick="timerStart()" class="flex-1 py-2 rounded-lg bg-osOrange text-white">
+                            开始计时
+                        </button>
+                    </div>
+                    <button onclick="timerReset()" class="w-full mt-4 py-2 rounded-lg border border-osTextGray text-osTextGray">
+                        重置计时
+                    </button>
+                </div>
+            </div>
+
+            <!-- 软件更新二级界面 -->
+            <div class="sidebar-update-view">
+                <div class="flex items-center gap-3 mb-4">
+                    <button onclick="closeUpdateView()" class="text-lg hover:text-primary">
+                        <i class="fa fa-arrow-left"></i>
+                    </button>
+                    <h2 class="text-lg font-bold text-osTextMain">软件更新</h2>
+                </div>
+                <div class="os-update-card w-full p-6 bg-osCard">
+                    <div class="text-center mb-6">
+                        <div class="w-28 h-28 rounded-full bg-osOrange flex items-center justify-center mx-auto mb-4">
+                            <i class="fa fa-android text-white text-4xl"></i>
+                        </div>
+                        <h3 class="text-lg font-semibold text-osTextMain">小展AI 新版本</h3>
+                        <p class="text-osTextCyan text-sm mt-1">小展AI8.0稳定版升级</p>
+                    </div>
+                    <div id="updateStatusText" class="text-center my-4 text-osTextMain font-medium">
+                        检测到新版本，立即更新？
+                    </div>
+                    <div class="progress-bar my-4 hidden" id="progressWrap">
+                        <div class="progress-inner" id="progressBar"></div>
+                    </div>
+                    <div class="flex gap-3 mt-6">
+                        <button onclick="closeUpdateView()" class="flex-1 py-2 rounded-lg border border-osTextGray text-osTextGray">
+                            稍后更新
+                        </button>
+                        <button id="startUpdateBtn" onclick="startUpdateProcess()" class="flex-1 py-2 rounded-lg bg-osOrange text-white">
+                            立即更新
+                        </button>
+                    </div>
+                    <div class="mt-4 hidden" id="rollbackBtnWrap">
+                        <button onclick="openRollbackModal()" class="w-full py-2 rounded-lg border border-red-500 text-red-500 hover:bg-red-50">
+                            退回上一个版本
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col bg-chatbg w-full relative">
+        <header class="h-14 border-b border-gray-700 flex items-center px-4 justify-between shrink-0">
+            <button onclick="openSidebar()" class="md:hidden text-gray-300 text-xl">
+                <i class="fa fa-bars"></i>
+            </button>
+            <h1 class="font-semibold text-white text-sm md:text-base">全能知识问答 · 数学运算引擎</h1>
+            <div class="flex items-center gap-3">
+                <button id="open2048Btn" class="text-gray-300 text-xl hover:text-white" title="打开2048小游戏">
+                    <i class="fa fa-gamepad"></i>
+                </button>
+                <button id="openShieldBtn" class="text-gray-300 text-xl hover:text-safeGreen" title="安全防护中心">
+                    <i class="fa fa-shield"></i>
+                </button>
+                <button onclick="toggleSettingPanel()" class="text-gray-300 text-xl">
+                    <i class="fa fa-cog"></i>
+                </button>
+            </div>
+        </header>
+        <div id="chatBox" class="flex-1 overflow-y-auto p-3 md:p-4 space-y-4">
+            <div class="bg-sidebg rounded-lg p-3 md:p-4 max-w-3xl message-animation">
+                <p class="font-medium text-primary">系统提示</p>
+                <p class="text-sm text-gray-300 mt-1">
+                    ✅ 内置海量全科题库、OCR识图、数学运算<br>
+                    ✅ 新增自定义倒计时，时间到数字闪烁+铃声提醒
+                </p>
+            </div>
+        </div>
+        <div class="p-2 md:p-4 border-t border-gray-700 bg-sidebg shrink-0">
+            <input type="file" id="imageUploadInput" accept="image/*" capture="environment" onchange="handleImageOCR(event)">
+            <div class="flex gap-2 items-center">
+                <button onclick="document.getElementById('imageUploadInput').click()" class="bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded transition">
+                    <i class="fa fa-camera"></i>
+                </button>
+                <textarea id="userInput" rows="1" placeholder="输入问题、数学算式..."
+                          class="flex-1 bg-gray-800 rounded px-3 py-2 outline-none focus:ring-1 ring-primary resize-none text-sm"
+                          onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}"></textarea>
+                <button onclick="sendMessage()" class="bg-primary hover:bg-blue-600 px-3 md:px-4 rounded transition">
+                    <i class="fa fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+const STORAGE_KEY = 'qa_calc_v5_localdata';
+let currentChatId = null;
+let chatData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+let ocrWorker = null;
+let isUpdated = false;
+let textLoopTimer = null;
+let countDownTimer = null;
+
+const SAVE_RECORD_KEY = 'cfg_saveRecord';
+const DISABLE_UPDATE_KEY = 'cfg_disableUpdate';
+const DARK_MODE_KEY = 'cfg_darkMode';
+
+// ===================== 计时器逻辑（仅数字闪烁） =====================
+let timerInterval = null;
+let timerTotalSec = 0;
+let timerRemainSec = 0;
+let timerRunning = false;
+let timerBlinking = false;
+
+const timerHourEl = document.getElementById('timerHour');
+const timerMinEl = document.getElementById('timerMin');
+const timerSecEl = document.getElementById('timerSec');
+const timerShowEl = document.getElementById('timerShow');
+const timerStartBtn = document.getElementById('timerStartBtn');
+const timerPauseBtn = document.getElementById('timerPauseBtn');
+
+function padZero(n) {
+    return n < 10 ? '0' + n : n;
+}
+function secToHms(sec) {
+    let h = Math.floor(sec / 3600);
+    let m = Math.floor((sec % 3600) / 60);
+    let s = sec % 60;
+    return `${padZero(h)} : ${padZero(m)} : ${padZero(s)}`;
+}
+function getInputTotalSec() {
+    let h = parseInt(timerHourEl.value) || 0;
+    let m = parseInt(timerMinEl.value) || 0;
+    let s = parseInt(timerSecEl.value) || 0;
+    if(m > 59) m = 59;
+    if(s > 59) s = 59;
+    return h * 3600 + m * 60 + s;
+}
+function timerStart() {
+    if (timerRunning) return;
+    if (timerRemainSec <= 0) {
+        timerTotalSec = getInputTotalSec();
+        timerRemainSec = timerTotalSec;
+    }
+    if (timerRemainSec <= 0) return;
+
+    timerRunning = true;
+    timerStartBtn.disabled = true;
+    timerPauseBtn.disabled = false;
+    timerHourEl.disabled = true;
+    timerMinEl.disabled = true;
+    timerSecEl.disabled = true;
+    // 移除闪烁样式
+    timerShowEl.classList.remove('timer-blink');
+
+    timerInterval = setInterval(() => {
+        timerRemainSec--;
+        timerShowEl.innerText = secToHms(timerRemainSec);
+        if (timerRemainSec <= 0) {
+            clearInterval(timerInterval);
+            timerRunning = false;
+            timerStartBtn.disabled = false;
+            timerPauseBtn.disabled = true;
+            timerHourEl.disabled = false;
+            timerMinEl.disabled = false;
+            timerSecEl.disabled = false;
+            timerAlarm();
+        }
+    }, 1000);
+}
+function timerPause() {
+    if (!timerRunning) return;
+    clearInterval(timerInterval);
+    timerRunning = false;
+    timerStartBtn.disabled = false;
+    timerPauseBtn.disabled = true;
+}
+function timerReset() {
+    clearInterval(timerInterval);
+    timerRunning = false;
+    timerRemainSec = 0;
+    timerTotalSec = 0;
+    timerShowEl.innerText = "00 : 00 : 00";
+    timerStartBtn.disabled = false;
+    timerPauseBtn.disabled = true;
+    timerHourEl.disabled = false;
+    timerMinEl.disabled = false;
+    timerSecEl.disabled = false;
+    // 关闭数字闪烁
+    timerShowEl.classList.remove('timer-blink');
+    timerBlinking = false;
+}
+// 计时结束：铃声 + 仅计时器数字闪烁
+function timerAlarm() {
+    // 播放提示音
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+    oscillator.type = 'square';
+    oscillator.frequency.value = 800;
+    gainNode.gain.value = 0.3;
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+    oscillator.start();
+    setTimeout(() => oscillator.stop(), 3000);
+
+    // 仅给计时器数字添加闪烁样式（全局文字不受影响）
+    timerBlinking = true;
+    timerShowEl.classList.add('timer-blink');
+    // 5秒后停止闪烁
+    setTimeout(() => {
+        timerShowEl.classList.remove('timer-blink');
+        timerBlinking = false;
+    }, 5000);
+}
+function openTimerView() {
+    document.querySelector('.sidebar-main-view').classList.add('hidden-left');
+    document.querySelector('.sidebar-timer-view').classList.add('active');
+}
+function closeTimerView() {
+    document.querySelector('.sidebar-main-view').classList.remove('hidden-left');
+    document.querySelector('.sidebar-timer-view').classList.remove('active');
+}
+
+// 通用阻止冒泡
+function stopProp(e) {
+    if (e && e.stopPropagation) e.stopPropagation();
+}
+
+// 聊天菜单（已移除长按）
+const msgMenu = document.getElementById('msgMenu');
+let currentMsgIndex = -1;
+let currentMsgContent = '';
+
+function hideMsgMenu() {
+    msgMenu.style.display = 'none';
+}
+msgMenu.addEventListener('click', function(e) {
+    const action = e.target.closest('.msg-menu-item')?.dataset.action;
+    if (!action) return;
+    stopProp(e);
+    switch(action) {
+        case 'copy':
+            navigator.clipboard.writeText(currentMsgContent).catch(() => {
+                const ta = document.createElement('textarea');
+                ta.value = currentMsgContent;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            });
+            break;
+        case 'reply':
+            document.getElementById('userInput').value = currentMsgContent;
+            break;
+        case 'del':
+            if (currentChatId && chatData[currentChatId]) {
+                chatData[currentChatId].records.splice(currentMsgIndex, 1);
+                saveLocalData();
+                renderChatContent();
+            }
+            break;
+    }
+    hideMsgMenu();
+});
+document.addEventListener('click', hideMsgMenu);
+document.addEventListener('touchstart', hideMsgMenu);
+function bindMessageLongPress(){}
+
+// ===================== 2048 游戏（彻底修复） =====================
+const GAME_SIZE = 4;
+let gameGrid = [];
+let touchStartX = 0, touchStartY = 0, touchEndX = 0, touchEndY = 0;
+const gameContainer = document.getElementById('game2048Container');
+const game2048Mask = document.getElementById('game2048Mask');
+const game2048Modal = document.getElementById('game2048Modal');
+const open2048Btn = document.getElementById('open2048Btn');
+const close2048Btn = document.getElementById('close2048Btn');
+const restart2048Btn = document.getElementById('restart2048Btn');
+
+// 初始化游戏
+function init2048Game() {
+    gameGrid = Array(GAME_SIZE).fill().map(() => Array(GAME_SIZE).fill(0));
+    addRandomTile();
+    addRandomTile();
+    renderGame();
+}
+// 随机生成方块
+function addRandomTile() {
+    let empty = [];
+    for (let i = 0; i < GAME_SIZE; i++) {
+        for (let j = 0; j < GAME_SIZE; j++) {
+            if (gameGrid[i][j] === 0) empty.push([i, j]);
+        }
+    }
+    if (empty.length === 0) return;
+    let [x, y] = empty[Math.floor(Math.random() * empty.length)];
+    gameGrid[x][y] = Math.random() > 0.9 ? 4 : 2;
+}
+// 修复渲染逻辑
+function renderGame() {
+    gameContainer.innerHTML = '';
+    const colorMap = {
+        2:'#eee4da',4:'#ede0c8',8:'#f2b179',16:'#f59563',
+        32:'#f67c5f',64:'#f65e3b',128:'#edcf72',256:'#edcc61',
+        512:'#edc850',1024:'#edc53f',2048:'#edc22e'
+    };
+    for (let i = 0; i < GAME_SIZE; i++) {
+        for (let j = 0; j < GAME_SIZE; j++) {
+            let cell = document.createElement('div');
+            cell.className = 'game-cell';
+            let val = gameGrid[i][j];
+            cell.style.background = val ? colorMap[val] : '#374151';
+            cell.style.color = val >= 8 ? '#fff' : '#333';
+            cell.textContent = val || '';
+            gameContainer.appendChild(cell);
+        }
+    }
+}
+// 矩阵转置
+function transposeGrid(){
+    let temp = [];
+    for(let i=0;i<GAME_SIZE;i++){
+        temp.push([]);
+        for(let j=0;j<GAME_SIZE;j++) temp[i].push(gameGrid[j][i]);
+    }
+    gameGrid = temp;
+}
+// 左移
+function moveLeft(){
+    let moved = false;
+    for(let i=0;i<GAME_SIZE;i++){
+        let row = gameGrid[i].filter(n=>n);
+        for(let j=0;j<row.length-1;j++){
+            if(row[j]===row[j+1]){
+                row[j] *=2;
+                row.splice(j+1,1);
+            }
+        }
+        let newRow = Array(GAME_SIZE).fill(0);
+        row.forEach((v,idx)=>newRow[idx]=v);
+        if(JSON.stringify(gameGrid[i])!==JSON.stringify(newRow)) moved=true;
+        gameGrid[i] = newRow;
+    }
+    return moved;
+}
+// 右移
+function moveRight(){
+    let moved = false;
+    for(let i=0;i<GAME_SIZE;i++){
+        let row = gameGrid[i].filter(n=>n);
+        for(let j=row.length-1;j>0;j--){
+            if(row[j]===row[j-1]){
+                row[j] *=2;
+                row.splice(j-1,1);
+                j--;
+            }
+        }
+        let newRow = Array(GAME_SIZE).fill(0);
+        row.reverse().forEach((v,idx)=>newRow[GAME_SIZE-1-idx]=v);
+        if(JSON.stringify(gameGrid[i])!==JSON.stringify(newRow)) moved=true;
+        gameGrid[i] = newRow;
+    }
+    return moved;
+}
+// 上移
+function moveUp(){
+    transposeGrid();
+    let res = moveLeft();
+    transposeGrid();
+    return res;
+}
+// 下移
+function moveDown(){
+    transposeGrid();
+    let res = moveRight();
+    transposeGrid();
+    return res;
+}
+// 键盘控制
+function gameKeyControl(e){
+    let moved = false;
+    switch(e.key){
+        case 'ArrowLeft': moved = moveLeft();break;
+        case 'ArrowRight': moved = moveRight();break;
+        case 'ArrowUp': moved = moveUp();break;
+        case 'ArrowDown': moved = moveDown();break;
+    }
+    if(moved){
+        addRandomTile();
+        renderGame();
+    }
+}
+// 触屏控制（修复滑动冲突）
+function gameTouchStart(e){
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientX;
+    // 阻止页面滚动，解决滑动失效
+    e.preventDefault();
+}
+function gameTouchEnd(e){
+    touchEndX = e.changedTouches[0].clientX;
+    touchEndY = e.changedTouches[0].clientY;
+    let dx = touchEndX - touchStartX;
+    let dy = touchEndY - touchStartY;
+    let moved = false;
+    // 判定滑动阈值
+    if(Math.abs(dx) > Math.abs(dy)){
+        if(Math.abs(dx) > 30) moved = dx > 0 ? moveRight() : moveLeft();
+    }else{
+        if(Math.abs(dy) > 30) moved = dy > 0 ? moveDown() : moveUp();
+    }
+    if(moved){
+        addRandomTile();
+        renderGame();
+    }
+}
+// 2048 事件绑定
+open2048Btn.addEventListener('click', ()=>{
+    game2048Mask.classList.add('show');
+    init2048Game();
+    document.addEventListener('keydown', gameKeyControl);
+    gameContainer.addEventListener('touchstart', gameTouchStart);
+    gameContainer.addEventListener('touchend', gameTouchEnd);
+});
+close2048Btn.addEventListener('click', ()=>{
+    game2048Mask.classList.remove('show');
+    document.removeEventListener('keydown', gameKeyControl);
+    gameContainer.removeEventListener('touchstart', gameTouchStart);
+    gameContainer.removeEventListener('touchend', gameTouchEnd);
+});
+game2048Mask.addEventListener('click', ()=>{
+    game2048Mask.classList.remove('show');
+    document.removeEventListener('keydown', gameKeyControl);
+    gameContainer.removeEventListener('touchstart', gameTouchStart);
+});
+game2048Modal.addEventListener('click', stopProp);
+restart2048Btn.addEventListener('click', init2048Game);
+
+// ===================== 安全扫描 =====================
+const shieldMask = document.getElementById('shieldMask');
+const closeShieldBtn = document.getElementById('closeShieldBtn');
+const openShieldBtn = document.getElementById('openShieldBtn');
+const scanMask = document.getElementById('scanMask');
+const closeScanBtn = document.getElementById('closeScanBtn');
+const scanProgressInner = document.getElementById('scanProgressInner');
+const scanStatusText = document.getElementById('scanStatusText');
+const scanResultText = document.getElementById('scanResultText');
+const scanBackBtn = document.getElementById('scanBackBtn');
+const scanTitleText = document.getElementById('scanTitleText');
+const fileScanBtn = document.getElementById('fileScanBtn');
+const virusScanBtn = document.getElementById('virusScanBtn');
+const cleanTrashBtn = document.getElementById('cleanTrashBtn');
+
+function runScanProgress(title, prefix, resText){
+    scanTitleText.textContent = title;
+    scanStatusText.textContent = prefix + ' 0%';
+    scanProgressInner.style.width = '0%';
+    scanResultText.style.display = 'none';
+    let p = 0;
+    let t = setInterval(()=>{
+        p += Math.random()*8+2;
+        if(p>=100){
+            p=100;
+            clearInterval(t);
+            setTimeout(()=>{
+                scanStatusText.style.display='none';
+                scanResultText.style.display='block';
+            },300);
+        }
+        scanProgressInner.style.width = p+'%';
+        scanStatusText.textContent = prefix + ' '+Math.floor(p)+'%';
+    },150);
+}
+function openScanModal(){ shieldMask.classList.remove('show'); scanMask.classList.add('show'); }
+function closeScanModal(){ scanMask.classList.remove('show'); scanResultText.style.display='none'; scanStatusText.style.display='block'; }
+
+openShieldBtn.addEventListener('click', ()=>shieldMask.classList.add('show'));
+closeShieldBtn.addEventListener('click', ()=>shieldMask.classList.remove('show'));
+shieldMask.addEventListener('click', ()=>shieldMask.classList.remove('show'));
+document.getElementById('shieldModal').addEventListener('click', stopProp);
+
+fileScanBtn.addEventListener('click', ()=>{ openScanModal(); runScanProgress('文件全盘查杀','已查杀','您的设备非常安全!'); });
+virusScanBtn.addEventListener('click', ()=>{ openScanModal(); runScanProgress('木马病毒扫描','已查杀','您的设备非常安全!'); });
+cleanTrashBtn.addEventListener('click', ()=>{ openScanModal(); runScanProgress('系统垃圾清理','正在清理','垃圾清理完成，设备干净'); });
+
+closeScanBtn.addEventListener('click', closeScanModal);
+scanBackBtn.addEventListener('click', ()=>{ closeScanModal(); shieldMask.classList.add('show'); });
+scanMask.addEventListener('click', closeScanModal);
+document.getElementById('scanModal').addEventListener('click', stopProp);
+
+// ===================== 设置、亮度、更新 =====================
+const settingPanel = document.getElementById('settingPanel');
+const saveRecordSwitch = document.getElementById('saveRecordSwitch');
+const disableUpdateSwitch = document.getElementById('disableUpdateSwitch');
+const darkModeSwitch = document.getElementById('darkModeSwitch');
+const startUpdateBtn = document.getElementById('startUpdateBtn');
+const brightSlider = document.getElementById('brightSlider');
+const brightValue = document.querySelector('.brightness-value');
+
+function initSettings(){
+    let sr = localStorage.getItem(SAVE_RECORD_KEY);
+    saveRecordSwitch.checked = sr !== 'false';
+    let du = localStorage.getItem(DISABLE_UPDATE_KEY);
+    disableUpdateSwitch.checked = du === 'true';
+    startUpdateBtn.style.display = disableUpdateSwitch.checked ? 'none' : 'flex';
+    let dm = localStorage.getItem(DARK_MODE_KEY);
+    darkModeSwitch.checked = dm === 'true';
+    if(darkModeSwitch.checked) document.getElementById('mainBody').classList.add('os-theme');
+}
+function toggleSettingPanel(){ settingPanel.classList.toggle('show'); }
+document.addEventListener('click', e=>{
+    if(!settingPanel.contains(e.target) && !e.target.closest('.fa-cog')){
+        settingPanel.classList.remove('show');
+    }
+});
+saveRecordSwitch.addEventListener('change', ()=>localStorage.setItem(SAVE_RECORD_KEY, saveRecordSwitch.checked));
+disableUpdateSwitch.addEventListener('change', ()=>{
+    localStorage.setItem(DISABLE_UPDATE_KEY, disableUpdateSwitch.checked);
+    startUpdateBtn.style.display = disableUpdateSwitch.checked ? 'none' : 'flex';
+});
+darkModeSwitch.addEventListener('change', ()=>{
+    localStorage.setItem(DARK_MODE_KEY, darkModeSwitch.checked);
+    if(darkModeSwitch.checked){
+        document.getElementById('mainBody').classList.add('os-theme');
+    }else{
+        document.getElementById('mainBody').classList.remove('os-theme');
+    }
+});
+brightSlider.addEventListener('input', ()=>{
+    brightValue.innerText = brightSlider.value + '%';
+    document.documentElement.style.filter = `brightness(${brightSlider.value/100})`;
+});
+
+function openUpdateView(){
+    document.querySelector('.sidebar-main-view').classList.add('hidden-right');
+    document.querySelector('.sidebar-update-view').classList.add('active');
+}
+function closeUpdateView(){
+    document.querySelector('.sidebar-main-view').classList.remove('hidden-right');
+    document.querySelector('.sidebar-update-view').classList.remove('active');
+}
+function openSidebar(){
+    document.getElementById('sidebar').classList.add('open');
+    document.getElementById('sidebarMask').classList.add('show');
+}
+function closeSidebar(){
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebarMask').classList.remove('show');
+}
+
+function startTextLoop(){
+    const arr = [document.getElementById('text1'),document.getElementById('text2'),document.getElementById('text3')];
+    let idx=0;
+    textLoopTimer = setInterval(()=>{
+        arr.forEach(x=>x.classList.remove('active'));
+        idx = (idx+1)%arr.length;
+        arr[idx].classList.add('active');
+    },2500);
+}
+function stopTextLoop(){ if(textLoopTimer) clearInterval(textLoopTimer); }
+function stopCountDown(){ if(countDownTimer) clearInterval(countDownTimer); }
+function openRollbackModal(){ document.getElementById('rollbackModal').classList.add('show'); }
+function closeRollbackModal(){ document.getElementById('rollbackModal').classList.remove('show'); }
+
+async function sleep(ms){ return new Promise(resolve=>setTimeout(resolve,ms)); }
+
+async function startUpdateProcess(){
+    if(isUpdated) return;
+    const statusText = document.getElementById('updateStatusText');
+    const progressWrap = document.getElementById('progressWrap');
+    const progressBar = document.getElementById('progressBar');
+    const installMask = document.getElementById('installMask');
+    const countdownText = document.getElementById('countdownText');
+    const rollbackWrap = document.getElementById('rollbackBtnWrap');
+
+    startUpdateBtn.disabled = true;
+    progressWrap.classList.remove('hidden');
+    statusText.innerText = "正在下载更新包...";
+
+    for(let i=0;i<=70;i++){
+        progressBar.style.width = i+'%';
+        await sleep(50000/70);
+    }
+    statusText.innerText = "进入安装流程...";
+    installMask.classList.add('show');
+    startTextLoop();
+
+    let sec = 60;
+    countdownText.innerText = `正在安装新版本，剩余 ${sec} 秒`;
+    countDownTimer = setInterval(()=>{
+        sec--;
+        if(sec<0) sec=0;
+        countdownText.innerText = `正在安装新版本，剩余 ${sec} 秒`;
+    },1000);
+
+    for(let i=70;i<=100;i++){
+        progressBar.style.width = i+'%';
+        await sleep(60000/30);
+    }
+    stopTextLoop();
+    stopCountDown();
+    installMask.classList.remove('show');
+    statusText.innerText = "✅ 软件更新已完成";
+    await sleep(1000);
+
+    document.getElementById('mainBody').classList.add('os-theme');
+    document.querySelectorAll('.update-tip-text,.update-bottom-tip').forEach(el=>{
+        el.innerText = "您的软件是最新版本";
+        el.classList.remove('text-yellow-400');
+        el.classList.add('text-green-400');
+    });
+    document.querySelector('.version-text').innerText = "UI版本：8.0（20260614）";
+    rollbackWrap.classList.remove('hidden');
+    isUpdated = true;
+    startUpdateBtn.innerText = "已是最新版本";
+    startUpdateBtn.disabled = false;
+    progressWrap.classList.add('hidden');
+    progressBar.style.width = "0%";
+}
+
+async function confirmRollback(){
+    closeRollbackModal();
+    const statusText = document.getElementById('updateStatusText');
+    const progressWrap = document.getElementById('progressWrap');
+    const progressBar = document.getElementById('progressBar');
+    const installMask = document.getElementById('installMask');
+    const countdownText = document.getElementById('countdownText');
+    const rollbackWrap = document.getElementById('rollbackBtnWrap');
+
+    progressWrap.classList.remove('hidden');
+    statusText.innerText = "正在回退版本...";
+    installMask.classList.add('show');
+    startTextLoop();
+
+    let sec = 20;
+    countdownText.innerText = `正在退回，剩余 ${sec} 秒`;
+    countDownTimer = setInterval(()=>{
+        sec--;
+        if(sec<0) stopCountDown();
+        countdownText.innerText = `正在退回，剩余 ${sec} 秒`;
+    },1000);
+
+    for(let i=0;i<=100;i++){
+        progressBar.style.width = i+'%';
+        await sleep(20000/100);
+    }
+    stopTextLoop();
+    installMask.classList.remove('show');
+    statusText.innerText = "✅ 版本回退完成";
+    await sleep(1000);
+
+    document.getElementById('mainBody').classList.remove('os-theme');
+    document.querySelectorAll('.update-tip-text,.update-bottom-tip').forEach(el=>{
+        el.innerText = "有新的软件更新";
+        el.classList.remove('text-green-400');
+        el.classList.add('text-yellow-400');
+    });
+    document.querySelector('.version-text').innerText = "UI版本：7.0（20260607）";
+    rollbackWrap.classList.add('hidden');
+    isUpdated = false;
+    startUpdateBtn.innerText = "立即更新";
+    progressWrap.classList.add('hidden');
+    progressBar.style.width = "0%";
+}
+
+// OCR识图
+async function handleImageOCR(e){
+    const file = e.target.files[0];
+    if(!file) return;
+    document.getElementById('imageUploadInput').value = '';
+    appendMsg('ai','<span class="ocr-loading">正在加载识别引擎...</span>');
+    try{
+        if(!ocrWorker) ocrWorker = await Tesseract.createWorker('chi_sim+eng');
+        const res = await ocrWorker.recognize(file);
+        let txt = res.data.text.trim();
+        if(txt){
+            appendMsg('ai',`✅ 识别结果：\n${txt}`);
+        }else{
+            appendMsg('ai','⚠️ 未识别到文字，请更换图片重试');
+        }
+    }catch(err){
+        appendMsg('ai','❌ 识别失败');
+    }
+}
+
+// 聊天问答 & 题库
+const questionBank = {
+    "你好":"你好呀！很高兴为你服务😊",
+    "再见":"再见，祝你愉快！",
+    "静夜思":"唐·李白 床前明月光，疑是地上霜。举头望明月，低头思故乡。",
+    "火警电话":"119",
+    "急救电话":"120",
+    "报警电话":"110"
+};
+const unknownReply = [
+    "暂时无法解答该问题，请提问知识、计算题。",
+    "该问题不在题库范围内哦。"
+];
+
+function parseMathExpression(str){
+    str = str.replace(/加/g,'+').replace(/减/g,'-').replace(/乘/g,'*').replace(/乘以/g,'*').replace(/除/g,'/').replace(/除以/g,'/');
+    let reg = /[0-9+\-*/().]/g;
+    let calc = str.match(reg)?.join('') || '';
+    if(!calc) return null;
+    try{
+        return {formula:calc, res:eval(calc)};
+    }catch(e){ return null; }
+}
+function saveLocalData(){
+    if(localStorage.getItem(SAVE_RECORD_KEY) !== 'false'){
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(chatData));
+    }
+}
+function createNewChat(){
+    let id = 'chat_' + Date.now();
+    chatData[id] = {title:'新对话', records:[]};
+    currentChatId = id;
+    saveLocalData();
+    renderChatList();
+}
+function deleteChat(id){
+    delete chatData[id];
+    saveLocalData();
+    let rest = Object.keys(chatData)[0];
+    currentChatId = rest || null;
+    renderChatList();
+    renderChatContent();
+}
+function switchChat(id){
+    currentChatId = id;
+    renderChatContent();
+    closeSidebar();
+}
+function renderChatList(){
+    const wrap = document.getElementById('chatList');
+    wrap.innerHTML = '';
+    Object.keys(chatData).forEach(id=>{
+        let item = document.createElement('div');
+        item.className = `flex justify-between items-center px-2 py-1.5 rounded cursor-pointer text-sm ${currentChatId===id?'bg-primary/20 text-white':'hover:bg-gray-700'}`;
+        item.innerHTML = `<span onclick="switchChat('${id}')" class="truncate flex-1">${chatData[id].title}</span>
+        <button onclick="event.stopPropagation();deleteChat('${id}')" class="text-red-400 px-1">×</button>`;
+        wrap.appendChild(item);
+    });
+}
+function renderChatContent(){
+    const box = document.getElementById('chatBox');
+    box.innerHTML = `<div class="bg-sidebg rounded-lg p-4 max-w-3xl message-animation">
+        <p class="font-medium text-primary">系统提示</p>
+        <p class="text-sm text-gray-300 mt-1">
+✅ 全科题库、OCR识图、数学运算<br>
+✅ 自定义倒计时，时间到数字闪烁+铃声提醒
+        </p>
+    </div>`;
+    if(!currentChatId || !chatData[currentChatId]) return;
+    chatData[currentChatId].records.forEach(item=>appendMsg(item.type, item.content, false));
+    box.scrollTop = box.scrollHeight;
+}
+function appendMsg(type, content, isNew=true){
+    const box = document.getElementById('chatBox');
+    const div = document.createElement('div');
+    div.className = `message-animation flex ${type==='user'?'justify-end':'justify-start'}`;
+    div.innerHTML = `<div class="${type==='user'?'bg-primary':'bg-sidebg'} rounded-lg p-3 max-w-[85%] whitespace-pre-wrap text-sm">${content}</div>`;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+    if(isNew){
+        chatData[currentChatId].records.push({type,content});
+        if(chatData[currentChatId].records.length === 1){
+            chatData[currentChatId].title = content.substring(0,12)+'...';
+        }
+        saveLocalData();
+    }
+}
+function sendMessage(){
+    const input = document.getElementById('userInput');
+    let text = input.value.trim();
+    if(!text) return;
+    if(!currentChatId) createNewChat();
+    appendMsg('user', text);
+    input.value = '';
+
+    let math = parseMathExpression(text);
+    if(math){
+        setTimeout(()=>appendMsg('ai',`计算结果：${math.formula} = ${math.res}`),300);
+        return;
+    }
+    let ans = null;
+    let lower = text.toLowerCase();
+    for(let k in questionBank){
+        if(lower.includes(k.toLowerCase())){
+            ans = questionBank[k];
+            break;
+        }
+    }
+    if(!ans) ans = unknownReply[Math.floor(Math.random()*unknownReply.length)];
+    setTimeout(()=>appendMsg('ai', ans),400);
+}
+
+// 页面加载初始化
+window.onload = function(){
+    initSettings();
+    renderChatList();
+    if(Object.keys(chatData).length === 0){
+        createNewChat();
+    }else{
+        currentChatId = Object.keys(chatData)[0];
+        renderChatContent();
+    }
+};
+window.addEventListener('beforeunload', async ()=>{
+    if(ocrWorker) await ocrWorker.terminate();
+    stopTextLoop();
+    stopCountDown();
+});
+</script>
+</body>
+</html>

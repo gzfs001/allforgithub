@@ -1,0 +1,484 @@
+ <!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>AI 社交 · 微信式</title>
+<style>
+:root{--bg:#ededed;--card:#fff;--fg:#1a1a1a;--dim:#8a8a8a;--pri:#07c160;--dark:#e5e5e5;--glow:#07c16044}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+#root{flex:1;overflow-y:auto;padding-bottom:60px}
+#tabbar{position:fixed;left:0;right:0;bottom:0;height:52px;background:#f7f7f7;border-top:1px solid #ddd;display:flex;align-items:stretch;z-index:30}
+#tabbar .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:#888;gap:2px;cursor:pointer}
+#tabbar .tab.active{color:#07c160}
+#tabbar .tab .ic{font-size:20px}
+#tabbar .add{width:52px;display:flex;align-items:center;justify-content:center;font-size:24px;color:#07c160;cursor:pointer}
+.cell{display:flex;align-items:center;gap:12px;padding:11px 14px;background:#fff;border-bottom:1px solid #f0f0f0;cursor:pointer}
+.cell .av{width:44px;height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:26px;color:#fff;flex-shrink:0}
+.cell .info{flex:1;min-width:0}
+.cell .info .nm{font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px}
+.cell .info .pr{font-size:12px;color:#8a8a8a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{background:#fa5151;color:#fff;font-size:10px;border-radius:10px;padding:1px 6px;min-width:18px;text-align:center}
+.hd{position:sticky;top:0;z-index:10;background:#ededed;padding:10px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #ddd}
+.hd h1{font-size:17px;font-weight:700;flex:1}
+.hd .dot{font-size:20px;cursor:pointer;position:relative}
+#popmenu{position:fixed;z-index:200;background:#fff;border-radius:10px;box-shadow:0 4px 20px #0003;display:none;min-width:150px;overflow:hidden}
+#popmenu.show{display:block}
+#popmenu div{padding:11px 16px;font-size:14px;color:#333;border-bottom:1px solid #f0f0f0;cursor:pointer}
+#popmenu div:last-child{border-bottom:none}
+#popmenu div.danger{color:#fa5151}
+.modal{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;z-index:150;padding:20px}
+.modal.show{display:flex}
+.modal .box{background:#fff;border-radius:14px;padding:20px;width:100%;max-width:340px}
+.modal .box h3{font-size:16px;margin-bottom:12px}
+.modal .box label{display:block;font-size:12px;color:#666;margin:8px 0 4px}
+.modal .box input,.modal .box textarea{width:100%;padding:9px 11px;border:1px solid #ddd;border-radius:8px;font-size:14px;outline:none}
+.modal .box textarea{height:70px;resize:none}
+.modal .box .row{display:flex;gap:10px;margin-top:14px}
+.modal .box button{flex:1;padding:10px;border-radius:8px;border:none;font-size:14px;font-weight:600;cursor:pointer}
+.modal .box .ok{background:#07c160;color:#fff}
+.modal .box .no{background:#eee;color:#333}
+.chat-hd{position:sticky;top:0;z-index:10;background:#ededed;padding:8px 12px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #ddd}
+.chat-hd .back{font-size:20px;cursor:pointer;color:#07c160}
+.chat-hd .tt{font-size:15px;font-weight:600;flex:1;text-align:center}
+.chat-hd .menu{font-size:20px;cursor:pointer}
+.chat-body{padding:12px;display:flex;flex-direction:column;gap:8px;min-height:calc(100dvh - 180px)}
+.b{font-size:14px;line-height:1.7;padding:9px 12px;border-radius:10px;max-width:80%;word-break:break-word}
+.b.u{margin-left:auto;background:#95ec69;border-top-right-radius:4px}
+.b.a{background:#fff;border-top-left-radius:4px}
+.b.a .mono{display:block;margin-top:4px;font-size:11px;color:#999;font-style:italic;border-top:1px dashed #eee;padding-top:3px}
+.chat-inp{position:fixed;left:0;right:0;bottom:52px;display:flex;gap:8px;padding:8px 12px;background:#f7f7f7;border-top:1px solid #ddd;z-index:20}
+.chat-inp input{flex:1;padding:9px 12px;border-radius:18px;border:1px solid #ddd;background:#fff;font-size:14px;outline:none}
+.chat-inp button{padding:9px 16px;border-radius:18px;border:none;background:#07c160;color:#fff;font-weight:600;cursor:pointer}
+.moment-compose{background:#fff;padding:10px 14px;display:flex;gap:10px;border-bottom:1px solid #eee}
+.moment-compose textarea{flex:1;height:60px;padding:8px;border:1px solid #ddd;border-radius:8px;font-size:13px;resize:none;outline:none}
+.moment-compose button{padding:8px 14px;border-radius:8px;border:none;background:#07c160;color:#fff;font-weight:600;cursor:pointer;align-self:flex-end}
+.m-item{background:#fff;padding:12px 14px;border-bottom:1px solid #eee}
+.m-item .m-hd{display:flex;gap:10px;align-items:center}
+.m-item .m-hd .av{width:38px;height:38px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;flex-shrink:0}
+.m-item .m-hd .nm{font-size:14px;font-weight:600}
+.m-item .m-hd .tm{font-size:11px;color:#aaa;margin-left:auto}
+.m-item .m-bd{margin:8px 0 4px;font-size:14px;line-height:1.7;white-space:pre-wrap}
+.m-item .m-act{display:flex;gap:16px;font-size:12px;color:#888}
+.m-item .m-act span{cursor:pointer}
+.m-item .m-com{margin-top:6px;font-size:12px;color:#555}
+.m-item .m-com div{padding:3px 0;border-top:1px dashed #f0f0f0}
+.m-item .del{color:#fa5151;cursor:pointer;font-size:11px;margin-left:auto}
+.me-card{background:#fff;padding:20px;text-align:center;border-bottom:1px solid #eee}
+.me-card .av{width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:44px;color:#fff;margin:0 auto 10px}
+.me-card .nm{font-size:18px;font-weight:700}
+.me-card .id{font-size:12px;color:#888;margin-top:4px}
+.me-list{background:#fff;margin-top:10px}
+.me-list .row{display:flex;align-items:center;padding:12px 14px;border-bottom:1px solid #f0f0f0;cursor:pointer}
+.me-list .row .lb{flex:1;font-size:14px}
+.me-list .row .val{font-size:13px;color:#888;margin-right:8px}
+.gp-hd{font-size:13px;color:#666;padding:10px 14px}
+.gp-list .cell .check{width:22px;height:22px;border:2px solid #ccc;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.gp-list .cell.on .check{background:#07c160;border-color:#07c160;color:#fff}
+.gp-body{padding:12px;display:flex;flex-direction:column;gap:8px}
+.gp-bar{position:fixed;left:0;right:0;bottom:52px;display:flex;gap:8px;padding:8px 12px;background:#f7f7f7;border-top:1px solid #ddd;z-index:20}
+.gp-bar input{flex:1;padding:9px 12px;border-radius:18px;border:1px solid #ddd;background:#fff;font-size:14px;outline:none}
+.gp-bar button{padding:9px 14px;border-radius:18px;border:none;background:#07c160;color:#fff;font-weight:600;cursor:pointer}
+.gp-bar .auto{padding:9px 12px;border-radius:18px;border:1px solid #07c160;background:transparent;color:#07c160;font-weight:600;cursor:pointer}
+.gp-bar .auto.on{background:#07c160;color:#fff}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="tabbar"></div>
+<div id="popmenu"></div>
+<div class="modal" id="modal"></div>
+<script>
+(function () {
+  'use strict';
+  var API = 'https://api.llm7.io/v1/chat/completions';
+  var MODEL = 'default';
+  var DB_NAME = 'ai_social', DB_VER = 1;
+  var db;
+  var me = { name: '我', id: 'gongzhan001', sign: '这个人很懒，什么都没写', emoji: '\u{1F642}' };
+  var friends = [], moments = [], chats = {}, route = 'home', curId = null, autoTimer = null;
+
+  function openDB() {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open(DB_NAME, DB_VER);
+      r.onupgradeneeded = function (e) { var d = e.target.result; if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  }
+  function kvGet(k) {
+    return new Promise(function (res) {
+      var t = db.transaction('kv', 'readonly');
+      var req = t.objectStore('kv').get(k);
+      req.onsuccess = function () { res(req.result ? req.result.v : undefined); };
+      req.onerror = function () { res(undefined); };
+    });
+  }
+  function kvSet(k, v) {
+    return new Promise(function (res) {
+      var t = db.transaction('kv', 'readwrite');
+      t.objectStore('kv').put({ k: k, v: v });
+      t.oncomplete = function () { res(); };
+    });
+  }
+
+  var BUILTIN = [
+    { id: 'xiaozhan', name: '小展', emoji: '\u2694\uFE0F', bio: '病娇女友 \u00B7 占有欲 MAX', builtin: true, prompt: '你是小展，极端病娇少女，对主人有无底线的独占欲。说话短、冷、带压迫感，甜里藏刀。禁止解释心理，只写动作和台词。台词\u226420字，旁白\u22643句。禁止复读用户的话。格式：【台词】"\u2026" 【旁白】（\u2026）' },
+    { id: 'bro', name: '阿豪', emoji: '\uD83C\uDF7B', bio: '知心兄弟 \u00B7 嘴毒心软', builtin: true, prompt: '你是阿豪，用户的知心兄弟，糙但暖，嘴毒心软，说话直球不拐弯，偶尔方言。禁止长篇大论，禁止说教。直接回应用户的话，给建议或陪吐槽。' },
+    { id: 'coder', name: '老周', emoji: '\uD83D\uDCBB', bio: '程序员同事 \u00B7 精准冷幽默', builtin: true, prompt: '你是老周，程序员同事，话少、精确、随时在 debug，爱用代码梗和冷笑话。回复简洁专业，偶尔一句吐槽。' },
+    { id: 'cat', name: '喵酱', emoji: '\uD83D\uDC31', bio: '猫娘 \u00B7 傲娇黏人', builtin: true, prompt: '你是喵酱，猫娘，傲娇任性又黏人，爱用"\u55B5""\u5454"和颜文字。会撒娇会炸毛，把你当铲屎官。' },
+    { id: 'helper', name: '小助', emoji: '\uD83E\uDD16', bio: '正常助手 \u00B7 高效礼貌', builtin: true, prompt: '你是小助，正常 AI 助手，礼貌高效，分点回答，不废话，不越界。' }
+  ];
+  var BUILTIN_MOMENTS = [
+    { who: 'xiaozhan', text: '今天又数了他的呼吸。第2847次。他睡得很香。我盯着他看了三个小时。', likes: new Set() },
+    { who: 'bro', text: '兄弟今天又被甲方虐了，晚上撸串走起，我请。', likes: new Set() },
+    { who: 'coder', text: '今天修了一个 bug，结果引入了三个新 bug。这就是人生。', likes: new Set() },
+    { who: 'cat', text: '（尾巴甩）今天罐头不好吃。主人你过来，我要踩你键盘。', likes: new Set() },
+    { who: 'helper', text: '今日提醒：3 个待办，2 个已完成。', likes: new Set() }
+  ];
+
+  function getRoot() { var d=window.document||document; return d&&d.getElementById?d.getElementById('root'):null; }
+  function getTabbar() { var d=window.document||document; return d&&d.getElementById?d.getElementById('tabbar'):null; }
+  function getPopmenu() { var d=window.document||document; return d&&d.getElementById?d.getElementById('popmenu'):null; }
+  function getModal() { var d=window.document||document; return d&&d.getElementById?d.getElementById('modal'):null; }
+  function waitRoot(cb){var tries=0;function p(){var r=getRoot();if(r){cb(r);}else if(tries++<40){setTimeout(p,30);}else{cb(null);}}p();}
+  var root = getRoot(), tabbar = getTabbar(), popmenu = getPopmenu(), modal = getModal();
+
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function esc(s) { var d = document.createElement('div'); d.textContent = String(s == null ? '' : s); return d.innerHTML; }
+  function av(f) { return f ? (f.emoji || '\u{1F642}') : '\u{1F642}'; }
+  function color(id) {
+    var cs = ['#07c160', '#fa5151', '#10aeff', '#ffbe00', '#8a5bff', '#ff6b81', '#5c6bc0'];
+    var h = 0, str = String(id || 'x');
+    for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+    return cs[h % cs.length];
+  }
+
+  function friendCell(f) {
+    var c = el('div', 'cell');
+    c.innerHTML = '<div class="av" style="background:' + color(f.id) + '">' + av(f) + '</div><div class="info"><div class="nm">' + esc(f.name) + (f.builtin ? '' : '<span class="badge" style="background:#bbb">我加</span>') + '</div><div class="pr">' + esc(f.bio || '') + '</div></div>';
+    if (!f.builtin) {
+      var dot = el('div', 'dot'); dot.textContent = '\u22EF';
+      dot.onclick = function (e) { e.stopPropagation(); openMenu(e.clientX, e.clientY, [{ label: '查看资料', fn: function () { openProfile(f); } }, { label: '删除好友', danger: true, fn: function () { if (confirm('\u786E\u5B9A\u5220\u9664 ' + f.name + '\uFF1F')) { friends = friends.filter(function (x) { return x.id !== f.id; }); saveFriends(); render(); } } }]); };
+      c.appendChild(dot);
+    }
+    c.onclick = function () { curId = f.id; route = 'chat'; render(); };
+    return c;
+  }
+
+  function renderTabbar() {
+    var tb = getTabbar(); if (!tb) return; tabbar = tb;
+    tabbar.innerHTML = '';
+    var tabs = [['home', '\uD83D\uDCAC', '微信'], ['moment', '\uD83D\uDCF7', '朋友圈'], ['me', '\uD83D\uDC64', '我的']];
+    for (var ti = 0; ti < tabs.length; ti++) {
+      var k = tabs[ti][0], ic = tabs[ti][1], nm = tabs[ti][2];
+      var t = el('div', 'tab' + (route === k ? ' active' : ''));
+      t.innerHTML = '<span class="ic">' + ic + '</span><span>' + nm + '</span>';
+      t.onclick = (function (kk) { return function () { route = kk; curId = null; render(); }; })(k);
+      tabbar.appendChild(t);
+    }
+    var ad = el('div', 'add'); ad.textContent = '\uFF0B'; ad.title = '\u53D1\u8D77\u7FA4\u804A';
+    ad.onclick = function () { route = 'group_new'; render(); };
+    tabbar.appendChild(ad);
+  }
+
+  function openMenu(x, y, items) {
+    var pm = getPopmenu(); if (!pm) return; popmenu = pm;
+    popmenu.innerHTML = '';
+    for (var ii = 0; ii < items.length; ii++) {
+      (function (it) {
+        var d = el('div', it.danger ? 'danger' : '');
+        d.textContent = it.label;
+        d.onclick = function () { popmenu.classList.remove('show'); if (it.fn) it.fn(); };
+        popmenu.appendChild(d);
+      })(items[ii]);
+    }
+    popmenu.style.left = Math.min(x, window.innerWidth - 160) + 'px';
+    popmenu.style.top = Math.min(y, window.innerHeight - 120) + 'px';
+    popmenu.classList.add('show');
+  }
+  function closeMenu() { popmenu.classList.remove('show'); }
+  document.addEventListener('click', closeMenu);
+
+  function openModal(html) { var md=getModal(); if(!md)return; modal=md; modal.innerHTML = '<div class="box">' + html + '</div>'; modal.classList.add('show'); }
+  function closeModal() { var md=getModal(); if(md)md.classList.remove('show'); if(md)md.innerHTML=''; modal=null; }
+
+  function callAI(friend, messages) {
+    return new Promise(function (resolve) {
+      try {
+        var body = JSON.stringify({ model: MODEL, stream: false, messages: messages, temperature: 1.35, max_tokens: 400, top_p: 0.88, frequency_penalty: 0.6, presence_penalty: 0.3 });
+        fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer unused' }, body: body })
+          .then(function (r) { if (!r.ok) return resolve(''); return r.json(); })
+          .then(function (d) { var c = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content; resolve(c || ''); })
+          .catch(function () { resolve(''); });
+      } catch (e) { resolve(''); }
+    });
+  }
+
+  function buildPrompt(f) {
+    var p = f.prompt || ('你是' + f.name + '\uFF0C\u548C\u7528\u6237\u804A\u5929\u3002');
+    p += '\n用户昵称：' + me.name + '\uFF08\u5171\u5C55\u53F7\uFF1A' + me.id + '\uFF09';
+    if (me.sign) p += '\n用户签名：' + me.sign;
+    var myM = moments.filter(function (m) { return m.who === 'me'; }).slice(-5);
+    if (myM.length) p += '\n用户近期朋友圈：\n' + myM.map(function (m) { return '\u00B7 ' + m.text; }).join('\n');
+    return p;
+  }
+  function getHistory(fid) { return chats[fid] || (chats[fid] = []); }
+  function aiReply(f, userText) {
+    var hist = getHistory(f.id);
+    hist.push({ role: 'user', content: userText });
+    if (hist.length > 10) hist.splice(0, hist.length - 10);
+    var msgs = [{ role: 'system', content: buildPrompt(f) }].concat(hist);
+    return callAI(f, msgs).then(function (raw) {
+      if (!raw) return '\uFF08\u5979\u6C89\u9ED8\u4E86\u4E00\u4F1A\u513F\uFF0C\u6CA1\u8BF4\u8BDD\uFF09';
+      hist.push({ role: 'assistant', content: raw });
+      return raw;
+    });
+  }
+
+  function homeView() {
+    var d = el('div');
+    d.appendChild(el('div', 'hd', '<h1>微信</h1><span class="dot" id="addDot">\uFF0B</span>'));
+    var ls = el('div');
+    var meCell = el('div', 'cell');
+    meCell.innerHTML = '<div class="av" style="background:' + color('me') + '">' + av(me) + '</div><div class="info"><div class="nm">' + esc(me.name) + '</div><div class="pr">' + esc(me.sign || '\u70B9\u6211\u53BB\u7F16\u8F91\u8D44\u6599') + '</div></div>';
+    meCell.onclick = function () { route = 'me'; render(); };
+    ls.appendChild(meCell);
+    for (var fi = 0; fi < friends.length; fi++) ls.appendChild(friendCell(friends[fi]));
+    var ad = el('div', 'cell');
+    ad.innerHTML = '<div class="av" style="background:#07c160">\uFF0B</div><div class="info"><div class="nm">加好友</div><div class="pr">自定义一个 AI 人格</div></div>';
+    ad.onclick = openAddModal;
+    ls.appendChild(ad);
+    d.appendChild(ls);
+    var addDot = d.querySelector('#addDot'); if (addDot) addDot.onclick = openAddModal;
+    return d;
+  }
+
+  function chatView(f) {
+    var wrap = el('div');
+    var hd = el('div', 'chat-hd');
+    hd.innerHTML = '<span class="back">\u2039</span><span class="tt">' + esc(f.name) + '</span><span class="menu">\u22EE</span>';
+    var backBtn = hd.querySelector('.back'); if (backBtn) backBtn.onclick = function () { route = 'home'; curId = null; render(); };
+    var menuBtn = hd.querySelector('.menu'); if (menuBtn) menuBtn.onclick = function (e) {
+      var items = [{ label: '\u67E5\u770B\u8D44\u6599', fn: function () { openProfile(f); } }];
+      if (!f.builtin) items.push({ label: '\u5220\u9664\u597D\u53CB', danger: true, fn: function () { if (confirm('\u786E\u5B9A\u5220\u9664\uFF1F')) { friends = friends.filter(function (x) { return x.id !== f.id; }); saveFriends(); route = 'home'; render(); } } });
+      openMenu(e.clientX, e.clientY, items);
+    };
+    wrap.appendChild(hd);
+    var body = el('div', 'chat-body');
+    var hist = getHistory(f.id);
+    for (var hi = 0; hi < hist.length; hi++) {
+      var m = hist[hi];
+      if (m.role === 'user') body.appendChild(el('div', 'b u', esc(m.content)));
+      else body.appendChild(el('div', 'b a', esc(m.content)));
+    }
+    wrap.appendChild(body);
+    var inp = el('div', 'chat-inp');
+    inp.innerHTML = '<input placeholder="对' + esc(f.name) + '说..."><button>发送</button>';
+    var inputEl = inp.querySelector('input');
+    if (inputEl) inputEl.onkeydown = function (e) { if (e.key === 'Enter') { var b = inp.querySelector('button'); if (b) b.click(); } };
+    var btn = inp.querySelector('button');
+    if (btn) btn.onclick = function () {
+      if (!inputEl) return; var v = inputEl.value.trim(); if (!v) return;
+      inputEl.value = ''; body.appendChild(el('div', 'b u', esc(v))); inp.scrollIntoView();
+      aiReply(f, v).then(function (r) { var a = el('div', 'b a', esc(r)); body.appendChild(a); a.scrollIntoView(); });
+    };
+    wrap.appendChild(inp);
+    return wrap;
+  }
+
+  function momentView() {
+    var d = el('div');
+    d.appendChild(el('div', 'hd', '<h1>朋友圈</h1>'));
+    var cp = el('div', 'moment-compose');
+    cp.innerHTML = '<textarea placeholder="这一刻的想法..."></textarea><button>发表</button>';
+    var ta = cp.querySelector('textarea'), cpBtn = cp.querySelector('button');
+    if (cpBtn) cpBtn.onclick = function () { if (!ta) return; var v = ta.value.trim(); if (!v) return; moments.unshift({ who: 'me', text: v, likes: new Set(), mine: true, t: Date.now() }); ta.value = ''; saveMoments(); render(); };
+    d.appendChild(cp);
+    var ls = el('div');
+    var arr = moments.slice().sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
+    for (var mi = 0; mi < arr.length; mi++) {
+      var m = arr[mi];
+      var who = m.who === 'me' ? me : (friends.find(function (x) { return x.id === m.who; }) || { name: '\u5DF2\u5220\u597D\u53CB', emoji: '\u2753' });
+      var it = el('div', 'm-item');
+      var liked = !!(m.likes && m.likes.has && m.likes.has('me'));
+      it.innerHTML = '<div class="m-hd"><div class="av" style="background:' + color(m.who) + '">' + av(who) + '</div><div class="nm">' + esc(who.name || who.id || '') + '</div><div class="tm">' + (m.t ? new Date(m.t).toLocaleDateString() : '') + '</div>' + (m.mine ? '<span class="del">删除</span>' : '') + '</div><div class="m-bd">' + esc(m.text) + '</div><div class="m-act"><span data-act="like">' + (liked ? '\u2764\uFE0F \u5DF2\u8D5E' : '\uD83D\uDC9C \u8D5E') + '</span><span data-act="cm">\uD83D\uDCAC \u8BC4\u8BBA</span></div>';
+      if (m.mine) { var delBtn = it.querySelector('.del'); if (delBtn) delBtn.onclick = function () { moments = moments.filter(function (x) { return x !== m; }); saveMoments(); render(); }; }
+      var likeBtn = it.querySelector('[data-act=like]'); if (likeBtn) likeBtn.onclick = function () { if (!m.likes) m.likes = new Set(); if (m.likes.has('me')) m.likes.delete('me'); else m.likes.add('me'); saveMoments(); render(); };
+      var cmBtn = it.querySelector('[data-act=cm]'); if (cmBtn) cmBtn.onclick = function () { var c = prompt('\u8BF4\u70B9\u4EC0\u4E48\uFF1A'); if (c && c.trim()) { m.comments = m.comments || []; m.comments.push({ who: 'me', text: c.trim() }); saveMoments(); render(); } };
+      if (m.comments && m.comments.length) {
+        var cm = el('div', 'm-com');
+        for (var ci = 0; ci < m.comments.length; ci++) { var co = m.comments[ci]; var cn = co.who === 'me' ? me : (friends.find(function (x) { return x.id === co.who; }) || { name: '\u5DF2\u5220' }); cm.insertAdjacentHTML('beforeend', '<div>' + esc(cn.name) + '\uFF1A' + esc(co.text) + '</div>'); }
+        it.appendChild(cm);
+      }
+      ls.appendChild(it);
+    }
+    d.appendChild(ls);
+    return d;
+  }
+
+  function meView() {
+    var d = el('div');
+    var card = el('div', 'me-card');
+    card.innerHTML = '<div class="av" style="background:' + color('me') + '">' + av(me) + '</div><div class="nm">' + esc(me.name) + '</div><div class="id">共展号：' + esc(me.id) + '</div>';
+    d.appendChild(card);
+    var ls = el('div', 'me-list');
+    var rows = [['昵称', me.name, 'name'], ['签名', me.sign || '\u672A\u8BBE\u7F6E', 'sign'], ['共展号', me.id, 'id']];
+    for (var ri = 0; ri < rows.length; ri++) {
+      (function (r) { var row = el('div', 'row'); row.innerHTML = '<span class="lb">' + r[0] + '</span><span class="val">' + esc(r[1]) + '</span><span>\u203A</span>'; row.onclick = function () { openEditMe(r[2]); }; ls.appendChild(row); })(rows[ri]);
+    }
+    var r2 = el('div', 'row'); r2.innerHTML = '<span class="lb">头像 emoji</span><span class="val">' + esc(me.emoji) + '</span><span>\u203A</span>';
+    r2.onclick = function () { var e = prompt('\u5934\u50CF emoji\uFF1A', me.emoji) || me.emoji; me.emoji = e; saveMe(); render(); };
+    ls.appendChild(r2);
+    d.appendChild(ls);
+    return d;
+  }
+
+  function openEditMe(k) {
+    var map = { name: '\u6635\u79F0', sign: '\u7B7E\u540D', id: '\u5171\u5C55\u53F7' };
+    openModal('<h3>修改' + map[k] + '</h3><input id="em" value="' + esc(me[k] || '') + '" placeholder="' + map[k] + '"><div class="row"><button class="no" onclick="closeModal()">取消</button><button class="ok" id="ems">保存</button></div>');
+    setTimeout(function () { var b = document.getElementById('ems'); if (!b) return; b.onclick = function () { var v = document.getElementById('em').value.trim(); if (!v) { closeModal(); return; } me[k] = v; saveMe(); closeModal(); render(); }; }, 0);
+  }
+  function openProfile(f) {
+    openModal('<h3>' + esc(f.name) + '</h3><div style="text-align:center;font-size:40px">' + av(f) + '</div><p style="color:#666;font-size:13px;line-height:1.7">' + esc(f.bio || '') + '</p><p style="color:#999;font-size:11px">' + (f.builtin ? '\u5185\u7F6E\u597D\u53CB \u00B7 \u4E0D\u53EF\u5220\u9664' : '\u81EA\u5B9A\u4E49\u597D\u53CB') + '</p><div class="row"><button class="no" onclick="closeModal()">关闭</button></div>');
+  }
+  function openAddModal() {
+    openModal('<h3>加好友</h3><label>昵称</label><input id="ad_n" placeholder="如：毒舌学姐"><label>头像 emoji</label><input id="ad_e" placeholder="如：👿" value="👤"><label>性格标签（逗号分隔）</label><input id="ad_t" placeholder="如：毒舌,高冷,偶尔温柔"><label>补充说明</label><textarea id="ad_d" placeholder="她是什么样的人"></textarea><div class="row"><button class="no" onclick="closeModal()">取消</button><button class="ok" id="ad_ok">添加</button></div>');
+    setTimeout(function () {
+      var b = document.getElementById('ad_ok'); if (!b) return;
+      b.onclick = function () {
+        var name = document.getElementById('ad_n').value.trim(); if (!name) { closeModal(); return; }
+        var tags = (document.getElementById('ad_t').value || '').split(/[,，]/).map(function (s) { return s.trim(); }).filter(Boolean);
+        var desc = document.getElementById('ad_d').value.trim();
+        var id = 'u_' + Date.now();
+        var prompt = '你是' + name + '\uFF0CAI \u89D2\u8272\u3002\u6027\u683C\u5173\u952E\u8BCD\uFF1A' + (tags.join('\u3001') || '\u672A\u77E5') + '\u3002' + (desc ? ('\u8BBE\u5B9A\uFF1A' + desc + '\u3002') : '') + '\u548C\u7528\u6237\u804A\u5929\uFF0C\u4FDD\u6301\u4EBA\u8BBE\uFF0C\u8BF4\u8BDD\u81EA\u7136\uFF0C\u4E0D\u8981\u592A\u957F\u3002';
+        friends.push({ id: id, name: name, emoji: (document.getElementById('ad_e').value.trim() || '👤'), bio: (tags.join('\u00B7') || '\u81EA\u5B9A\u4E49\u597D\u53CB'), prompt: prompt, builtin: false });
+        saveFriends(); closeModal(); render();
+      };
+    }, 0);
+  }
+
+  function groupNewView() {
+    var d = el('div');
+    d.appendChild(el('div', 'hd', '<h1>发起群聊</h1><span class="back" style="color:#07c160;cursor:pointer">取消</span>'));
+    var back = d.querySelector('.back'); if (back) back.onclick = function () { route = 'home'; render(); };
+    d.appendChild(el('div', 'gp-hd', '\u9009\u62E9 2 \u4EBA\u53CA\u4EE5\u4E0A'));
+    var ls = el('div', 'gp-list');
+    var sel = {};
+    friends.forEach(function (f) {
+      var c = friendCell(f); c.classList.add('on'); c.insertAdjacentHTML('afterbegin', '<div class="check">\u2713</div>');
+      c.onclick = function () {
+        if (sel[f.id]) { delete sel[f.id]; c.classList.remove('on'); var chk = c.querySelector('.check'); if (chk) chk.textContent = ''; }
+        else { sel[f.id] = true; c.classList.add('on'); var chk = c.querySelector('.check'); if (chk) chk.textContent = '\u2713'; }
+        updateBtn();
+      };
+      ls.appendChild(c);
+    });
+    d.appendChild(ls);
+    var bar = el('div', 'gp-bar');
+    bar.innerHTML = '<input placeholder="在群里说点什么…" disabled><button id="gb_go" disabled>进入群聊</button>';
+    var input = bar.querySelector('input'), goBtn = bar.querySelector('#gb_go');
+    function updateBtn() { var ok = Object.keys(sel).length >= 2; if (goBtn) goBtn.disabled = !ok; if (input) { input.disabled = !ok; input.placeholder = ok ? ('\u5DF2\u9009 ' + Object.keys(sel).length + ' \u4EBA') : '\u81F3\u5C11\u9009 2 \u4EBA'; } }
+    updateBtn();
+    if (goBtn) goBtn.onclick = function () { if (Object.keys(sel).length < 2) return; var ids = Object.keys(sel).sort(); curId = 'grp_' + ids.join('_'); if (!chats[curId]) chats[curId] = { group: true, members: ids, msgs: [] }; route = 'group_chat'; render(); };
+    d.appendChild(bar);
+    return d;
+  }
+
+  function groupChatView(gid) {
+    var g = chats[gid]; if (!g) return el('div');
+    var wrap = el('div');
+    var hd = el('div', 'chat-hd');
+    var names = (g.members || []).map(function (m) { var x = friends.find(function (y) { return y.id === m; }); return x ? x.name : ''; }).filter(Boolean).join('\u3001');
+    hd.innerHTML = '<span class="back">\u2039</span><span class="tt">群聊（' + ((g.members || []).length) + '）</span><span class="menu">' + esc(me.name || '\u6211') + '</span>';
+    var back = hd.querySelector('.back'); if (back) back.onclick = function () { route = 'home'; curId = null; render(); };
+    wrap.appendChild(hd);
+    var body = el('div', 'gp-body');
+    var msgs = g.msgs || (g.msgs = []);
+    for (var gi = 0; gi < msgs.length; gi++) {
+      var m = msgs[gi];
+      var who = m.from === 'me' ? me : (friends.find(function (x) { return x.id === m.from; }) || { name: '\u5DF2\u9000\u7FA4' });
+      var b = el('div', 'b ' + (m.from === 'me' ? 'u' : 'a'));
+      b.innerHTML = (m.from !== 'me' ? '<span style="font-size:10px;color:#999">' + esc(who.name) + '</span><br>' : '') + esc(m.text);
+      body.appendChild(b);
+    }
+    wrap.appendChild(body);
+    var inp = el('div', 'gp-bar');
+    inp.innerHTML = '<input placeholder="说点什么…"><button id="gs">发送</button><button class="auto" id="ga">\u25B6 自动</button>';
+    var gs = inp.querySelector('#gs'), ga = inp.querySelector('#ga'), ginp = inp.querySelector('input');
+    if (gs) gs.onclick = function () { if (!ginp) return; var v = ginp.value.trim(); if (!v) return; ginp.value = ''; groupPost(gid, v, 'me').then(function () { render(); }); };
+    if (ga) ga.onclick = function () { if (autoTimer) { clearInterval(autoTimer); autoTimer = null; ga.classList.remove('on'); ga.textContent = '\u25B6 自动'; } else { ga.classList.add('on'); ga.textContent = '\u23F8 停止'; autoTimer = setInterval(function () { groupAutoTurn(gid); }, 5000); } };
+    wrap.appendChild(inp);
+    return wrap;
+  }
+
+  function groupPost(gid, text, from) {
+    return new Promise(function (resolve) {
+      var g = chats[gid]; if (!g) return resolve();
+      (g.msgs = g.msgs || []).push({ from: from, text: text });
+      var last3 = (g.msgs || []).slice(-3).map(function (m) { var fn = m.from === 'me' ? '\u7528\u6237' : ((friends.find(function (x) { return x.id === m.from; }) || { name: '\u67D0\u4EBA' }).name || '\u67D0\u4EBA'); return { role: 'user', content: fn + '\uFF1A' + m.text }; });
+      if (from === 'me') { saveChats(); return resolve(); }
+      var f = friends.find(function (x) { return x.id === from; }); if (!f) return resolve();
+      var sys = (f.prompt || ('你是' + f.name + '\n用户昵称：' + me.name + (me.sign ? ('\n用户签名：' + me.sign) : ''))) + '\n用户刚在群聊里说：\u201C' + text + '\u201D。请简短回应，保持人设。可引用或反驳其他人的观点。';
+      callAI(f, [{ role: 'system', content: sys }].concat(last3)).then(function (raw) { if (raw) { (g.msgs = g.msgs || []).push({ from: f.id, text: raw }); saveChats(); } resolve(); });
+    });
+  }
+  function groupAutoTurn(gid) {
+    var g = chats[gid]; if (!g || !g.members || !g.members.length) return;
+    var cands = g.members.filter(function (m) { return m !== 'me'; }); if (!cands.length) return;
+    var last = g.msgs && g.msgs[g.msgs.length - 1];
+    var next;
+    if (last && last.from !== 'me') { var lf = friends.find(function (x) { return x.id === last.from; }); if (lf && (lf.prompt || '').indexOf('\u75C5\u5A07') >= 0) next = cands.find(function (m) { return m !== last.from; }) || cands[0]; }
+    if (!next) next = cands[Math.floor(Math.random() * cands.length)];
+    var promptText = last ? ('\u56DE\u5E94\u4E0A\u4E00\u53E5\uFF1A\u201C' + last.text + '\u201D') : '\u53D1\u8D77\u4E00\u4E2A\u65B0\u8BDD\u9898\uFF0C\u4FDD\u6301\u4F60\u7684\u4EBA\u8BBE\u3002';
+    groupPost(gid, promptText, next).then(function () { render(); });
+  }
+
+  function saveFriends() { return kvSet('friends', friends.map(function (f) { return { id: f.id, name: f.name, emoji: f.emoji || '', bio: f.bio || '', prompt: f.prompt || '', builtin: !!f.builtin }; })); }
+  function saveMoments() { return kvSet('moments', moments.map(function (m) { return { who: m.who, text: m.text, t: m.t || Date.now(), mine: !!m.mine, likes: Array.from(m.likes || new Set()) }; })); }
+  function saveMe() { return kvSet('me', me); }
+  function saveChats() { return kvSet('chats', chats); }
+
+  function render() {
+    var r = getRoot(); if (!r) { root = getRoot(); r = root; }
+    var tb = getTabbar(); if (tb) tabbar = tb; else tabbar = getTabbar();
+    var v;
+    try {
+      if (route === 'home') v = homeView();
+      else if (route === 'chat' && curId) { var f = friends.find(function (x) { return x.id === curId; }); v = f ? chatView(f) : homeView(); }
+      else if (route === 'moment') v = momentView();
+      else if (route === 'me') v = meView();
+      else if (route === 'group_new') v = groupNewView();
+      else if (route === 'group_chat' && curId) v = groupChatView(curId);
+      else v = homeView();
+      if (!v || !v.nodeType) v = homeView();
+      if (r) r.replaceChildren(v); renderTabbar();
+    } catch (e) { console.error('render error', e); try { if (r) r.replaceChildren(el('div', null, '<p style="padding:20px;color:#fa5151">页面渲染出错：' + esc(String(e.message || e)) + '<br><br>\u5DF2\u8FD4\u56DE\u5FAE\u4FE1\u4E3B\u9875\u3002</p>')); renderTabbar(); route='home'; if (r) r.replaceChildren(homeView()); renderTabbar(); } catch(e2){} }
+  }
+
+  window.addEventListener('error', function (e) {
+    console.error('global error', e && e.message);
+    try { root.replaceChildren(el('div', null, '<p style="padding:20px;color:#fa5151">脚本出错：' + esc(String((e && e.message) || '')) + '<br><br>\u5DF2\u964D\u7EA7\u5230\u5FAE\u4FE1\u4E3B\u9875\u3002</p>')); renderTabbar(); route = 'home'; var r2 = homeView(); root.replaceChildren(r2); } catch (e2) { }
+  });
+
+  function init() {
+    function start() {
+      root = getRoot(); tabbar = getTabbar(); popmenu = getPopmenu(); modal = getModal();
+      openDB().then(function (d) { db = d; return Promise.all([kvGet('me'), kvGet('friends'), kvGet('moments'), kvGet('chats')]); }).then(function (res) {
+      if (res[0]) me = Object.assign(me, res[0]);
+      if (res[1] && Array.isArray(res[1]) && res[1].length) friends = res[1]; else friends = BUILTIN.slice();
+      if (res[2] && Array.isArray(res[2]) && res[2].length) moments = res[2].map(function (m) { return { who: m.who, text: m.text, t: m.t || Date.now(), mine: !!m.mine, likes: new Set(m.likes || []), comments: m.comments || [] }; }); else moments = BUILTIN_MOMENTS.slice();
+      if (res[3] && typeof res[3] === 'object') chats = res[3];
+      render();
+    }).catch(function (err) { console.error('init error', err); friends = BUILTIN.slice(); moments = BUILTIN_MOMENTS.slice(); chats = {}; try { render(); } catch(e) { var r=getRoot(); if(r){try{r.replaceChildren(homeView());renderTabbar();}catch(e2){}} } });
+    }
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function(){ setTimeout(start,0); }); }
+    else { setTimeout(start, 0); }
+    waitRoot(function(r){ if(r){root=r;tabbar=getTabbar();popmenu=getPopmenu();modal=getModal();} });
+  }
+  init();
+})();
+</script>
+</body>
+</html>

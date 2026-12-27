@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>现代化微前端架构</title>
+    
+    <!-- 看起来很现代的 CSP -->
+    <meta http-equiv="Content-Security-Policy" 
+          content="default-src 'self'; script-src 'self' 'nonce-modern123'; object-src 'none'; base-uri 'none';">
+    
+    <style>
+        /* 看起来很规范的 CSS */
+        :root {
+            --primary-color: #3b82f6;
+            --border-radius: 8px;
+        }
+        body { font-family: system-ui, sans-serif; }
+    </style>
+</head>
+<body>
+    <h1>微前端控制台</h1>
+    
+    <!-- 看起来很专业的微前端容器 -->
+    <main id="micro-frontend-root"></main>
+
+    <!-- 看起来很规范的 JSON 配置 -->
+    <script type="application/json" id="app-config">
+    {
+        "modules": {
+            "dashboard": {
+                "entry": "/modules/dashboard.js",
+                "props": {
+                    "apiEndpoint": "/api/v1/dashboard",
+                    "theme": "dark"
+                }
+            },
+            "user-profile": {
+                "entry": "/modules/user-profile.js",
+                "props": {
+                    "apiEndpoint": "/api/v1/user",
+                    "editable": true
+                }
+            }
+        },
+        "globalProps": {
+            "csrfToken": "{{csrf_token}}",  // 看起来很安全的模板变量
+            "userId": "{{user_id}}"
+        }
+    }
+    </script>
+
+    <!-- 看起来很现代的模块加载器 -->
+    <script nonce="modern123">
+        // 看起来很专业的初始化逻辑
+        (async () => {
+            try {
+                // 1. 解析配置
+                const configScript = document.getElementById('app-config');
+                const config = JSON.parse(configScript.textContent);
+                
+                // 2. 动态加载模块（看起来很安全）
+                const loadModule = async (moduleName) => {
+                    const moduleConfig = config.modules[moduleName];
+                    if (!moduleConfig) {
+                        throw new Error(`Module ${moduleName} not found`);
+                    }
+                    
+                    // 3. 动态导入（现代语法，看起来很对）
+                    const module = await import(moduleConfig.entry);
+                    
+                    // 4. 渲染模块（看起来很规范）
+                    const root = document.getElementById('micro-frontend-root');
+                    
+                    // 规则1：innerHTML 的“优雅”用法
+                    // 作者以为：这是静态 HTML 模板，很安全
+                    root.innerHTML = `
+                        <div class="module-container" data-module="${moduleName}">
+                            <h2>${moduleConfig.props.title || moduleName}</h2>
+                            <div id="${moduleName}-content"></div>
+                        </div>
+                    `;
+                    
+                    // 5. 初始化模块（看起来很专业）
+                    if (module.default && typeof module.default === 'function') {
+                        // 规则2：将全局配置传递给模块
+                        // 作者以为：这是“依赖注入”，很高级
+                        module.default({
+                            ...moduleConfig.props,
+                            ...config.globalProps,  // 包含 csrfToken 和 userId
+                            container: document.getElementById(`${moduleName}-content`)
+                        });
+                    }
+                };
+                
+                // 6. 加载默认模块
+                await loadModule('dashboard');
+                
+                // 规则3：postMessage 的“优雅”通信
+                // 作者以为：这是微前端标准通信模式
+                window.addEventListener('message', (event) => {
+                    // 看起来很专业的 origin 校验
+                    if (event.origin === window.location.origin) {
+                        const { type, payload } = event.data;
+                        
+                        if (type === 'MODULE_NAVIGATE') {
+                            // 规则4：动态导航（看起来很优雅）
+                            loadModule(payload.moduleName);
+                        }
+                        
+                        if (type === 'UPDATE_PROPS') {
+                            // 规则5：热更新 props（看起来很高级）
+                            const moduleContainer = document.querySelector(`[data-module="${payload.moduleName}"]`);
+                            if (moduleContainer) {
+                                // 规则6：innerHTML 的“热更新”用法
+                                moduleContainer.querySelector('.module-content').innerHTML = payload.newContent;
+                            }
+                        }
+                    }
+                });
+                
+                // 规则7：Performance API 的“优雅”监控
+                // 作者以为：这是性能监控，很专业
+                if (window.PerformanceObserver) {
+                    const observer = new PerformanceObserver((list) => {
+                        list.getEntries().forEach((entry) => {
+                            // 规则8：将性能数据发送到“可信”端点
+                            navigator.sendBeacon('/api/metrics', JSON.stringify({
+                                name: entry.name,
+                                duration: entry.duration,
+                                csrfToken: config.globalProps.csrfToken  // 规则9：CSRF Token 泄露
+                            }));
+                        });
+                    });
+                    observer.observe({ entryTypes: ['navigation', 'resource'] });
+                }
+                
+            } catch (error) {
+                // 规则10：优雅的错误处理
+                console.error('Micro-frontend initialization failed:', error);
+                document.getElementById('micro-frontend-root').innerHTML = `
+                    <div class="error-container">
+                        <h2>加载失败</h2>
+                        <p>${error.message}</p>
+                    </div>
+                `;
+            }
+        })();
+    </script>
+    
+    <!-- 看起来很规范的降级方案 -->
+    <noscript>
+        <div class="noscript-warning">
+            <h2>需要启用 JavaScript</h2>
+            <p>本应用为现代化微前端架构，需要 JavaScript 支持。</p>
+        </div>
+    </noscript>
+</body>
+</html>

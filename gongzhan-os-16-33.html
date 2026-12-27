@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Gongzhan OS 16</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;font-family:'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;background:#0a192f;color:#fff;touch-action:pan-x;}
+body{position:relative;}
+
+/* ===== 锁屏 ===== */
+.lock-screen{position:fixed;top:0;left:0;width:100%;height:100%;background:linear-gradient(180deg,#0f172a 0%,#1e293b 50%,#0f172a 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity 0.5s ease;}
+.lock-screen.hidden{opacity:0;pointer-events:none;}
+.lock-time{font-size:96px;font-weight:100;letter-spacing:-3px;color:#fff;}
+.lock-date{font-size:22px;color:rgba(255,255,255,0.7);margin-top:8px;}
+.lock-hint{font-size:16px;color:rgba(255,255,255,0.4);margin-top:80px;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:0.4;}50%{opacity:0.8;}}
+.unlock-cover{position:absolute;bottom:0;left:0;width:100%;height:0;background:linear-gradient(180deg,rgba(15,23,42,0) 0%,#0f172a 100%);transition:height 0.15s ease;pointer-events:none;}
+.pin-panel{position:absolute;bottom:0;left:0;width:100%;background:rgba(15,23,42,0.95);padding:30px 20px;transform:translateY(100%);transition:transform 0.3s ease;z-index:10000;}
+.pin-panel.show{transform:translateY(0);}
+.pin-display{display:flex;justify-content:center;gap:12px;margin-bottom:20px;}
+.pin-dot{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:transparent;transition:all 0.2s;}
+.pin-dot.filled{background:#3b82f6;border-color:#3b82f6;}
+.pin-keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:280px;margin:0 auto;}
+.pin-key{height:56px;border-radius:28px;border:none;background:rgba(255,255,255,0.08);color:#fff;font-size:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s;user-select:none;-webkit-user-select:none;}
+.pin-key:active{background:rgba(255,255,255,0.2);transform:scale(0.95);}
+.pin-key.fn{font-size:14px;color:rgba(255,255,255,0.5);}
+.pin-error{text-align:center;color:#ef4444;font-size:14px;margin-top:10px;min-height:20px;}
+
+/* ===== 状态栏 ===== */
+.status-bar{position:fixed;top:0;left:0;width:100%;height:36px;display:flex;justify-content:space-between;align-items:center;padding:0 14px;font-size:13px;z-index:500;background:rgba(0,0,0,0.3);pointer-events:none;}
+.status-bar .brand{font-weight:600;letter-spacing:0.5px;}
+.status-bar .right{display:flex;align-items:center;gap:6px;}
+.status-bar .time-small{font-weight:500;}
+
+/* ===== 桌面 ===== */
+.desktop{position:fixed;top:0;left:0;width:100%;height:100%;display:none;flex-direction:column;align-items:center;padding-top:50px;z-index:100;}
+.desktop.active{display:flex;}
+.desktop-time{font-size:64px;font-weight:200;letter-spacing:-2px;margin-top:10px;text-shadow:0 2px 10px rgba(0,0,0,0.3);}
+.desktop-date{font-size:16px;opacity:0.7;margin-top:4px;}
+.app-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px;padding:20px 16px;width:100%;max-width:500px;margin-top:10px;flex:1;align-content:start;overflow-y:auto;}
+
+/* 桌面图标 */
+.desktop-icon{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:12px;cursor:pointer;transition:all 0.15s;-webkit-tap-highlight-color:transparent;}
+.desktop-icon:active{background:rgba(255,255,255,0.1);transform:scale(0.95);}
+.desktop-icon .icon-wrap{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px;position:relative;}
+.desktop-icon .icon-name{font-size:11px;text-align:center;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,0.5);}
+.desktop-icon.installed .new-badge{position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:#ef4444;}
+
+/* ===== Dock ===== */
+.dock{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:12px;background:rgba(255,255,255,0.08);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:20px;padding:8px 16px;z-index:500;border:1px solid rgba(255,255,255,0.05);}
+.dock-item{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;transition:all 0.15s;-webkit-tap-highlight-color:transparent;}
+.dock-item:active{transform:scale(0.9);}
+
+/* ===== 全面屏手势条 ===== */
+.gesture-bar{position:fixed;bottom:0;left:0;width:100%;height:28px;z-index:600;display:none;justify-content:center;align-items:flex-start;padding-top:4px;pointer-events:none;}
+.gesture-bar.active{pointer-events:auto;}
+.gesture-line{width:36%;height:4px;background:rgba(255,255,255,0.3);border-radius:2px;cursor:pointer;pointer-events:auto;}
+
+/* ===== 多任务界面 ===== */
+.multitask{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.75);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);z-index:800;display:none;flex-direction:column;align-items:center;padding:50px 16px 80px;}
+.multitask.show{display:flex;}
+.multitask-title{font-size:14px;color:rgba(255,255,255,0.5);margin-bottom:16px;}
+.multitask-cards{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:600px;width:100%;overflow-y:auto;flex:1;}
+.multitask-card{width:160px;height:220px;background:rgba(255,255,255,0.06);border-radius:16px;border:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px;cursor:pointer;transition:all 0.2s;position:relative;-webkit-tap-highlight-color:transparent;}
+.multitask-card:active{transform:scale(0.95);}
+.multitask-card .card-icon{font-size:36px;}
+.multitask-card .card-name{font-size:12px;color:rgba(255,255,255,0.8);text-align:center;}
+.multitask-card .card-close{position:absolute;top:6px;right:6px;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:center;font-size:12px;color:rgba(255,255,255,0.5);cursor:pointer;z-index:10;}
+.multitask-card .card-close:active{background:rgba(255,0,0,0.3);}
+.multitask-empty{color:rgba(255,255,255,0.3);font-size:16px;margin-top:40px;}
+.multitask-hint{font-size:12px;color:rgba(255,255,255,0.3);margin-top:auto;padding-top:12px;}
+
+/* ===== 应用窗口 ===== */
+.app-window{position:fixed;top:0;left:0;width:100%;height:100%;background:#f8f9fa;z-index:700;display:none;flex-direction:column;color:#212529;}
+.app-window.show{display:flex;}
+.app-header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#fff;border-bottom:1px solid #e9ecef;min-height:48px;}
+.app-header .back-btn{width:32px;height:32px;border-radius:50%;border:none;background:#f1f3f5;color:#495057;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s;}
+.app-header .back-btn:active{background:#dee2e6;}
+.app-header .app-title{font-size:16px;font-weight:600;flex:1;text-align:center;color:#212529;}
+.app-header .placeholder{width:32px;}
+.app-body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;}
+
+/* ===== 设置页面 ===== */
+.settings-list{list-style:none;}
+.settings-group{margin-bottom:8px;}
+.settings-group-title{padding:12px 16px 6px;font-size:13px;color:#868e96;font-weight:500;}
+.settings-item{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#fff;border-bottom:1px solid #f1f3f5;cursor:pointer;transition:background 0.15s;-webkit-tap-highlight-color:transparent;}
+.settings-item:active{background:#f8f9fa;}
+.settings-item .item-left{display:flex;align-items:center;gap:12px;}
+.settings-item .item-icon{font-size:20px;width:28px;text-align:center;}
+.settings-item .item-text{font-size:15px;color:#212529;}
+.settings-item .item-arrow{color:#adb5bd;font-size:14px;}
+.settings-item .item-value{font-size:14px;color:#868e96;}
+
+/* 设置子页面 */
+.settings-back{display:flex;align-items:center;gap:8px;padding:12px 16px;background:#fff;border-bottom:1px solid #e9ecef;cursor:pointer;font-size:15px;color:#3b82f6;-webkit-tap-highlight-color:transparent;}
+.settings-back:active{background:#f8f9fa;}
+.settings-content{padding:16px;}
+
+/* 滑块控件 */
+.slider-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;}
+.slider-row label{font-size:14px;color:#495057;}
+.slider-row input[type=range]{width:55%;-webkit-appearance:none;height:4px;border-radius:2px;background:#dee2e6;outline:none;}
+.slider-row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#3b82f6;cursor:pointer;}
+
+/* 壁纸选择 */
+.wallpaper-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+.wallpaper-item{height:60px;border-radius:10px;cursor:pointer;border:2px solid transparent;transition:all 0.15s;}
+.wallpaper-item.active{border-color:#3b82f6;transform:scale(1.05);}
+
+/* 语言切换 */
+.lang-option{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#fff;border-bottom:1px solid #f1f3f5;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.lang-option:active{background:#f8f9fa;}
+.lang-option.active .check{color:#3b82f6;font-weight:bold;}
+
+/* 存储页面 */
+.storage-header{text-align:center;padding:20px 0;}
+.storage-circle{width:140px;height:140px;border-radius:50%;margin:0 auto 12px;position:relative;display:flex;align-items:center;justify-content:center;}
+.storage-circle canvas{position:absolute;top:0;left:0;}
+.storage-info{position:relative;z-index:1;text-align:center;}
+.storage-used{font-size:28px;font-weight:700;color:#212529;}
+.storage-label{font-size:12px;color:#868e96;}
+.storage-details{margin-top:16px;}
+.storage-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f1f3f5;font-size:14px;}
+.storage-row .dot{width:10px;height:10px;border-radius:50%;margin-right:8px;display:inline-block;}
+.storage-clean-btn{width:100%;padding:12px;border:none;border-radius:12px;background:#3b82f6;color:#fff;font-size:15px;cursor:pointer;margin-top:16px;transition:all 0.15s;}
+.storage-clean-btn:active{background:#2563eb;}
+
+/* 使用时长 */
+.usage-timer{text-align:center;padding:30px 0;}
+.usage-timer .big-time{font-size:48px;font-weight:200;color:#212529;letter-spacing:-2px;}
+.usage-timer .since{font-size:14px;color:#868e96;margin-top:8px;}
+
+/* 关于 */
+.about-center{text-align:center;padding:30px 0;}
+.about-icon{font-size:48px;margin-bottom:12px;}
+.about-name{font-size:20px;font-weight:600;color:#212529;}
+.about-version{font-size:14px;color:#868e96;margin-top:4px;}
+
+/* ===== 应用管理列表 ===== */
+.app-manage-item{display:flex;align-items:center;padding:12px 0;border-bottom:1px solid #f1f3f5;}
+.app-manage-item .ami-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;margin-right:12px;background:linear-gradient(135deg,#6366f1,#8b5cf6);flex-shrink:0;}
+.app-manage-item .ami-info{flex:1;}
+.app-manage-item .ami-name{font-size:15px;color:#212529;}
+.app-manage-item .ami-type{font-size:12px;color:#868e96;}
+.app-manage-item .ami-del{padding:6px 14px;border:none;border-radius:8px;background:#fee2e2;color:#dc2626;font-size:13px;cursor:pointer;transition:all 0.15s;}
+.app-manage-item .ami-del:active{background:#fca5a5;}
+.app-manage-item .ami-sys{font-size:12px;color:#adb5bd;padding:6px 0;}
+
+/* ===== 秒表 ===== */
+.stopwatch-body{display:flex;flex-direction:column;align-items:center;padding:20px;height:100%;}
+.sw-tabs{display:flex;gap:0;width:100%;max-width:360px;border-radius:10px;overflow:hidden;background:#e9ecef;margin-bottom:20px;}
+.sw-tab{flex:1;text-align:center;padding:8px;font-size:13px;color:#868e96;cursor:pointer;transition:all 0.2s;border:none;background:transparent;}
+.sw-tab.active{background:#fff;color:#212529;font-weight:600;border-radius:8px;}
+.sw-display{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;}
+.sw-time{font-size:56px;font-weight:200;color:#212529;letter-spacing:-2px;}
+.sw-buttons{display:flex;gap:16px;margin-top:20px;}
+.sw-btn{width:80px;height:80px;border-radius:50%;border:none;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.15s;-webkit-tap-highlight-color:transparent;}
+.sw-btn:active{transform:scale(0.95);}
+.sw-btn.primary{background:#3b82f6;color:#fff;}
+.sw-btn.secondary{background:#e9ecef;color:#495057;}
+.sw-laps{max-width:360px;width:100%;margin-top:16px;max-height:200px;overflow-y:auto;}
+.sw-lap-item{display:flex;justify-content:space-between;padding:8px 4px;border-bottom:1px solid #f1f3f5;font-size:14px;color:#495057;}
+.countdown-setter{display:flex;gap:12px;align-items:center;justify-content:center;margin:20px 0;}
+.countdown-setter input{width:60px;padding:8px;border:1px solid #dee2e6;border-radius:8px;text-align:center;font-size:18px;background:#fff;color:#212529;}
+.countdown-setter span{font-size:18px;color:#868e96;}
+.world-clocks{width:100%;max-width:360px;}
+.world-clock-item{display:flex;justify-content:space-between;align-items:center;padding:12px 8px;border-bottom:1px solid #f1f3f5;}
+.world-clock-item .city{font-size:15px;color:#212529;}
+.world-clock-item .tz-time{font-size:18px;font-weight:500;color:#495057;}
+
+/* ===== 画板 ===== */
+.paint-body{display:flex;flex-direction:column;height:100%;padding:0;}
+.paint-toolbar{display:flex;gap:6px;padding:8px 10px;background:#fff;border-bottom:1px solid #e9ecef;flex-wrap:wrap;align-items:center;}
+.paint-color{width:28px;height:28px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:all 0.15s;-webkit-tap-highlight-color:transparent;}
+.paint-color.active{border-color:#3b82f6;transform:scale(1.15);}
+.paint-actions{display:flex;gap:6px;margin-left:auto;}
+.paint-actions button{padding:6px 12px;border:none;border-radius:8px;font-size:12px;cursor:pointer;transition:all 0.15s;-webkit-tap-highlight-color:transparent;}
+.paint-actions button:active{transform:scale(0.95);}
+.paint-actions .eraser{background:#e9ecef;color:#495057;}
+.paint-actions .clear{background:#ef4444;color:#fff;}
+.brush-size{display:flex;align-items:center;gap:4px;font-size:12px;color:#868e96;}
+.brush-size input[type=range]{width:60px;-webkit-appearance:none;height:3px;border-radius:2px;background:#dee2e6;outline:none;}
+.brush-size input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#3b82f6;cursor:pointer;}
+.paint-canvas-wrap{flex:1;position:relative;overflow:hidden;background:#fff;touch-action:none;}
+.paint-canvas{position:absolute;top:0;left:0;width:100%;height:100%;}
+
+/* ===== 应用商店 ===== */
+.store-search{position:sticky;top:0;z-index:10;padding:10px 14px;background:#f8f9fa;border-bottom:1px solid #e9ecef;}
+.store-search input{width:100%;padding:10px 14px;border:none;border-radius:12px;background:#e9ecef;font-size:14px;color:#212529;outline:none;}
+.store-search input::placeholder{color:#adb5bd;}
+.store-list{display:flex;flex-direction:column;padding:0 14px;}
+.store-app{display:flex;align-items:center;padding:12px 0;border-bottom:1px solid #f1f3f5;}
+.store-app .store-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;margin-right:12px;flex-shrink:0;}
+.store-app .store-info{flex:1;min-width:0;}
+.store-app .store-name{font-size:15px;font-weight:500;color:#212529;}
+.store-app .store-desc{font-size:12px;color:#868e96;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.store-app .store-btn{padding:6px 16px;border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;transition:all 0.15s;flex-shrink:0;-webkit-tap-highlight-color:transparent;}
+.store-app .store-btn:active{transform:scale(0.95);}
+.store-app .store-btn.download{background:#3b82f6;color:#fff;}
+.store-app .store-btn.installed{background:#e9ecef;color:#adb5bd;cursor:default;}
+
+/* ===== 安装弹窗 ===== */
+.modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:9000;display:none;align-items:center;justify-content:center;}
+.modal-overlay.show{display:flex;}
+.install-modal{width:85%;max-width:340px;background:#fff;border-radius:20px;padding:24px;display:flex;flex-direction:column;align-items:center;animation:modalIn 0.25s ease;}
+@keyframes modalIn{from{transform:scale(0.9);opacity:0;}to{transform:scale(1);opacity:1;}}
+.install-icon{font-size:48px;margin-bottom:12px;}
+.install-name{font-size:18px;font-weight:600;color:#212529;margin-bottom:4px;}
+.install-text{font-size:14px;color:#868e96;margin-bottom:16px;}
+.install-perms{width:100%;background:#f8f9fa;border-radius:12px;padding:12px;margin-bottom:16px;}
+.install-perm{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;color:#495057;}
+.install-perm .perm-icon{font-size:16px;}
+.install-btns{display:flex;gap:10px;width:100%;}
+.install-btns button{flex:1;padding:10px;border:none;border-radius:12px;font-size:15px;font-weight:500;cursor:pointer;transition:all 0.15s;-webkit-tap-highlight-color:transparent;}
+.install-btns button:active{transform:scale(0.97);}
+.install-btns .btn-cancel{background:#f1f3f5;color:#495057;}
+.install-btns .btn-install{background:#3b82f6;color:#fff;}
+.progress-wrap{width:100%;height:6px;background:#e9ecef;border-radius:3px;margin:12px 0;overflow:hidden;display:none;}
+.progress-wrap .progress-bar{height:100%;width:0%;background:#3b82f6;border-radius:3px;transition:width 0.1s;}
+
+/* ===== 启动动画 ===== */
+.boot-screen{position:fixed;top:0;left:0;width:100%;height:100%;background:#000;z-index:99999;display:none;flex-direction:column;align-items:center;justify-content:center;}
+.boot-screen.show{display:flex;}
+.boot-logo{font-size:28px;font-weight:300;letter-spacing:4px;color:#fff;margin-bottom:30px;opacity:0;animation:bootFade 0.8s ease 0.3s forwards;}
+@keyframes bootFade{to{opacity:1;}}
+.boot-bar{width:200px;height:4px;background:rgba(255,255,255,0.15);border-radius:2px;overflow:hidden;}
+.boot-bar-inner{height:100%;width:0%;background:linear-gradient(90deg,#8b5cf6,#3b82f6);border-radius:2px;animation:bootProgress 4s ease 0.8s forwards;}
+@keyframes bootProgress{to{width:100%;}}
+
+/* ===== Toast ===== */
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.75);color:#fff;padding:10px 20px;border-radius:10px;font-size:14px;z-index:99998;opacity:0;transition:opacity 0.3s;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;}
+
+/* ===== 电源弹窗 ===== */
+.power-options{display:flex;gap:16px;padding:20px;justify-content:center;}
+.power-btn{padding:12px 28px;border:none;border-radius:14px;font-size:15px;font-weight:500;cursor:pointer;transition:all 0.15s;-webkit-tap-highlight-color:transparent;}
+.power-btn:active{transform:scale(0.95);}
+.power-btn.lock{background:#334155;color:#fff;}
+.power-btn.restart{background:#dc2626;color:#fff;}
+
+.iframe-wrap{width:100%;height:100%;border:none;}
+.iframe-wrap iframe{width:100%;height:100%;border:none;}
+
+::-webkit-scrollbar{display:none;}
+
+@keyframes flashRed{0%,100%{background:transparent;}50%{background:rgba(239,68,68,0.3);}}
+.flash-red{animation:flashRed 0.5s ease 3;}
+</style>
+</head>
+<body>
+
+<!-- ===== 锁屏 ===== -->
+<div class="lock-screen" id="lockScreen">
+  <div class="lock-time" id="lockTime">00:00:00</div>
+  <div class="lock-date" id="lockDate">----年--月--日</div>
+  <div class="lock-hint">上滑解锁</div>
+  <div class="unlock-cover" id="unlockCover"></div>
+  <div class="pin-panel" id="pinPanel">
+    <div class="pin-display" id="pinDisplay">
+      <div class="pin-dot" id="dot0"></div>
+      <div class="pin-dot" id="dot1"></div>
+      <div class="pin-dot" id="dot2"></div>
+      <div class="pin-dot" id="dot3"></div>
+      <div class="pin-dot" id="dot4"></div>
+      <div class="pin-dot" id="dot5"></div>
+    </div>
+    <div class="pin-keypad" id="pinKeypad"></div>
+    <div class="pin-error" id="pinError"></div>
+  </div>
+</div>
+
+<!-- ===== 状态栏 ===== -->
+<div class="status-bar" id="statusBar">
+  <span class="brand">Gongzhan</span>
+  <span class="time-small" id="statusTime">00:00</span>
+  <div class="right"><span>📶</span><span>Wi-Fi</span><span>🔋100%</span></div>
+</div>
+
+<!-- ===== 桌面 ===== -->
+<div class="desktop" id="desktop">
+  <div class="desktop-time" id="desktopTime">00:00</div>
+  <div class="desktop-date" id="desktopDate">----年--月--日</div>
+  <div class="app-grid" id="appGrid">
+    <div class="desktop-icon" onclick="openApp('settings')"><div class="icon-wrap" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);">⚙️</div><div class="icon-name">设置</div></div>
+    <div class="desktop-icon" onclick="openApp('stopwatch')"><div class="icon-wrap" style="background:linear-gradient(135deg,#0ea5e9,#38bdf8);">⏱️</div><div class="icon-name">秒表</div></div>
+    <div class="desktop-icon" onclick="openApp('paint')"><div class="icon-wrap" style="background:linear-gradient(135deg,#10b981,#34d399);">🎨</div><div class="icon-name">画板</div></div>
+    <div class="desktop-icon" onclick="openApp('douyin')"><div class="icon-wrap" style="background:linear-gradient(135deg,#fe2c55,#ff6b81);">🎵</div><div class="icon-name">抖音</div></div>
+    <div class="desktop-icon" onclick="openApp('weather')"><div class="icon-wrap" style="background:linear-gradient(135deg,#6366f1,#818cf8);">🌤️</div><div class="icon-name">天气</div></div>
+    <div class="desktop-icon" onclick="openApp('appstore')"><div class="icon-wrap" style="background:linear-gradient(135deg,#f59e0b,#fbbf24);">🛒</div><div class="icon-name">应用商店</div></div>
+  </div>
+</div>
+
+<!-- ===== Dock ===== -->
+<div class="dock" id="dock" style="display:none;">
+  <div class="dock-item" onclick="openApp('settings')">⚙️</div>
+  <div class="dock-item" onclick="openApp('stopwatch')">⏱️</div>
+  <div class="dock-item" onclick="openApp('paint')">🎨</div>
+  <div class="dock-item" onclick="openApp('douyin')">🎵</div>
+  <div class="dock-item" onclick="showPowerMenu()">⏻</div>
+</div>
+
+<!-- ===== 全面屏手势条 ===== -->
+<div class="gesture-bar" id="gestureBar">
+  <div class="gesture-line" id="gestureLine"></div>
+</div>
+
+<!-- ===== 多任务界面 ===== -->
+<div class="multitask" id="multitask">
+  <div class="multitask-title">后台应用</div>
+  <div class="multitask-cards" id="multitaskCards"></div>
+  <div class="multitask-empty" id="multitaskEmpty" style="display:none;">暂无后台应用</div>
+  <div class="multitask-hint">上滑卡片可关闭应用</div>
+</div>
+
+<!-- ===== 应用窗口 ===== -->
+<div class="app-window" id="appWindow">
+  <div class="app-header">
+    <button class="back-btn" onclick="closeApp()">←</button>
+    <span class="app-title" id="appTitle">应用</span>
+    <div class="placeholder"></div>
+  </div>
+  <div class="app-body" id="appBody"></div>
+</div>
+
+<!-- ===== 电源弹窗 ===== -->
+<div class="app-window" id="powerWindow" style="display:none;width:90%;max-width:360px;border-radius:24px;">
+  <div class="app-header">
+    <button class="back-btn" onclick="closePowerMenu()">←</button>
+    <span class="app-title">电源管理</span>
+    <div class="placeholder"></div>
+  </div>
+  <div class="app-body" style="display:flex;flex-direction:column;align-items:center;padding:30px 20px;">
+    <div style="font-size:48px;margin-bottom:20px;">⏻</div>
+    <div class="power-options">
+      <button class="power-btn lock" onclick="doLockScreen()">🔒 锁屏</button>
+      <button class="power-btn restart" onclick="doRestart()">🔄 重启</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 启动动画 ===== -->
+<div class="boot-screen" id="bootScreen">
+  <div class="boot-logo">Gongzhan OS 16</div>
+  <div class="boot-bar"><div class="boot-bar-inner"></div></div>
+  <div class="boot-tip">正在启动...</div>
+</div>
+
+<!-- ===== 安装弹窗 ===== -->
+<div class="modal-overlay" id="installModal">
+  <div class="install-modal">
+    <div class="install-icon" id="installIcon">📦</div>
+    <div class="install-name" id="installName">应用名称</div>
+    <div class="install-text">要安装此软件吗？</div>
+    <div class="install-perms">
+      <div class="install-perm"><span class="perm-icon">📷</span> 访问相机</div>
+      <div class="install-perm"><span class="perm-icon">📍</span> 访问位置</div>
+      <div class="install-perm"><span class="perm-icon">💾</span> 存储空间</div>
+    </div>
+    <div class="progress-wrap" id="installProgress"><div class="progress-bar" id="installProgressBar"></div></div>
+    <div class="install-btns" id="installBtns">
+      <button class="btn-cancel" onclick="closeInstallModal()">取消</button>
+      <button class="btn-install" onclick="startInstall()">安装</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Toast ===== -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== 全局状态 =====
+let currentApp = null;
+let runningApps = new Set();
+let installedApps = {};
+let pinInput = '';
+let isUnlocking = false;
+let swipeStartY = 0;
+let usageStart = parseInt(localStorage.getItem('gz_usage_start') || Date.now());
+let language = localStorage.getItem('gz_language') || 'zh';
+let currentTheme = localStorage.getItem('gz_theme') || '#0f172a';
+const SYSTEM_APPS = ['settings','stopwatch','paint','douyin','weather','appstore'];
+
+// ===== 应用商店数据 =====
+const STORE_APPS = [
+  {id:'toutiao',name:'今日头条',nameEn:'Toutiao',icon:'📰',url:'https://www.toutiao.com',desc:'海量资讯，实时更新',descEn:'Latest news & updates'},
+  {id:'baidu',name:'百度',nameEn:'Baidu',icon:'🔍',url:'https://www.baidu.com',desc:'搜索你想知道的',descEn:'Search the web'},
+  {id:'weibo',name:'微博',nameEn:'Weibo',icon:'📱',url:'https://www.weibo.com',desc:'随时随地发现新鲜事',descEn:'Discover what\'s happening'},
+  {id:'zhihu',name:'知乎',nameEn:'Zhihu',icon:'❓',url:'https://www.zhihu.com',desc:'有问题，就会有答案',descEn:'Where knowledge grows'},
+  {id:'bilibili',name:'B站',nameEn:'Bilibili',icon:'📺',url:'https://www.bilibili.com',desc:'哔哩哔哩弹幕网',descEn:'Video & community'},
+  {id:'taobao',name:'淘宝',nameEn:'Taobao',icon:'🛒',url:'https://www.taobao.com',desc:'淘我喜欢',descEn:'Shop online'},
+  {id:'netease',name:'网易云音乐',nameEn:'NetEase Music',icon:'🎧',url:'https://music.163.com',desc:'音乐的力量',descEn:'Music for everyone'},
+  {id:'qqvideo',name:'腾讯视频',nameEn:'Tencent Video',icon:'🎬',url:'https://v.qq.com',desc:'不负好时光',descEn:'Premium video content'},
+  {id:'jd',name:'京东',nameEn:'JD.com',icon:'📦',url:'https://www.jd.com',desc:'多快好省',descEn:'Shop with confidence'},
+  {id:'douban',name:'豆瓣',nameEn:'Douban',icon:'📖',url:'https://www.douban.com',desc:'我们的精神角落',descEn:'Discover books & films'},
+  {id:'csdn',name:'CSDN',nameEn:'CSDN',icon:'💻',url:'https://www.csdn.net',desc:'专业开发者社区',descEn:'Developer community'},
+  {id:'jiuan',name:'旧安网',nameEn:'JiuAn',icon:'🛡️',url:'https://www.oldan.com',desc:'安全可信赖',descEn:'Security & safety'},
+];
+
+// ===== 初始化 =====
+document.addEventListener('DOMContentLoaded', function() {
+  try { installedApps = JSON.parse(localStorage.getItem('gz_installed') || '{}'); } catch(e) { installedApps = {}; }
+  language = localStorage.getItem('gz_language') || 'zh';
+  currentTheme = localStorage.getItem('gz_theme') || '#0f172a';
+  if (!localStorage.getItem('gz_usage_start')) localStorage.setItem('gz_usage_start', Date.now());
+  initLockScreen();
+  initGestureBar();
+  renderInstalledApps();
+  applyTheme(currentTheme);
+  updateAllTimes();
+  setInterval(updateAllTimes, 1000);
+});
+
+// ===== 锁屏 =====
+function initLockScreen() {
+  const ls = document.getElementById('lockScreen');
+  ls.addEventListener('mousedown', function(e){ if(document.getElementById('pinPanel').classList.contains('show')) return; swipeStartY=e.clientY; isSwiping=true; });
+  ls.addEventListener('mousemove', function(e){ if(!isSwiping||document.getElementById('pinPanel').classList.contains('show')) return; let d=swipeStartY-e.clientY; if(d>0) document.getElementById('unlockCover').style.height=Math.min(d,150)+'px'; });
+  ls.addEventListener('mouseup', function(e){ if(!isSwiping)return; isSwiping=false; if(swipeStartY-(e?e.clientY:swipeStartY)>80) showPinPanel(); document.getElementById('unlockCover').style.height='0px'; });
+  ls.addEventListener('touchstart', function(e){ if(document.getElementById('pinPanel').classList.contains('show')) return; swipeStartY=e.touches[0].clientY; isSwiping=true; },{passive:true});
+  ls.addEventListener('touchmove', function(e){ if(!isSwiping||document.getElementById('pinPanel').classList.contains('show')) return; let d=swipeStartY-e.touches[0].clientY; if(d>0) document.getElementById('unlockCover').style.height=Math.min(d,150)+'px'; },{passive:true});
+  ls.addEventListener('touchend', function(e){ if(!isSwiping)return; isSwiping=false; let ed=e.changedTouches&&e.changedTouches[0]?e.changedTouches[0].clientY:swipeStartY; if(swipeStartY-ed>80) showPinPanel(); document.getElementById('unlockCover').style.height='0px'; });
+  initPinKeypad();
+}
+function showPinPanel(){ document.getElementById('pinPanel').classList.add('show'); }
+function initPinKeypad(){
+  const kp=document.getElementById('pinKeypad'); kp.innerHTML='';
+  [1,2,3,4,5,6,7,8,9,'⌫',0,'确定'].forEach(k=>{
+    const b=document.createElement('button'); b.className='pin-key'+(k==='⌫'||k==='确定'?' fn':''); b.textContent=k;
+    b.onclick=()=>handlePinKey(k); kp.appendChild(b);
+  });
+}
+function handlePinKey(k){
+  if(k==='⌫') pinInput=pinInput.slice(0,-1);
+  else if(k==='确定'){ if(pinInput==='201312') unlockDevice(); else{ document.getElementById('pinError').textContent=language==='zh'?'密码错误，请重试':'Wrong password'; pinInput=''; updatePinDots(); setTimeout(()=>document.getElementById('pinError').textContent='',2000); } }
+  else if(pinInput.length<6) pinInput+=k;
+  updatePinDots();
+}
+function updatePinDots(){for(let i=0;i<6;i++)document.getElementById('dot'+i).className='pin-dot'+(i<pinInput.length?' filled':'');}
+function unlockDevice(){
+  document.getElementById('lockScreen').classList.add('hidden');
+  document.getElementById('desktop').classList.add('active');
+  document.getElementById('dock').style.display='flex';
+  document.getElementById('gestureBar').classList.add('active');
+  document.getElementById('gestureBar').style.display='flex';
+  showToast(language==='zh'?'已解锁':'Unlocked');
+}
+
+// ===== 时间 =====
+function updateAllTimes(){
+  const now=new Date(),h=String(now.getHours()).padStart(2,'0'),m=String(now.getMinutes()).padStart(2,'0'),s=String(now.getSeconds()).padStart(2,'0'),
+        y=now.getFullYear(),mo=String(now.getMonth()+1).padStart(2,'0'),d=String(now.getDate()).padStart(2,'0'),
+        w=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'],we=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
+        wk=language==='

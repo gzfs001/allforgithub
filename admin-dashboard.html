@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Dashboard</title>
+    <style>
+        body { font-family: Arial; margin: 0; }
+        .sidebar { width: 200px; background: #111; color: white; float: left; min-height: 100vh; }
+        .content { margin-left: 200px; padding: 20px; }
+        .nav-item { padding: 15px; cursor: pointer; border-bottom: 1px solid #333; }
+        .nav-item:hover { background: #333; }
+        .btn { padding: 10px 20px; background: #007bff; color: white; border: none; cursor: pointer; }
+        .danger { background: #dc3545 !important; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); }
+        .modal-content { background: white; margin: 10% auto; padding: 20px; width: 50%; }
+        /* AI 学会了 !important */
+        .hide { display: none !important; }
+        .show { display: block !important; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="sidebar">
+            <div class="nav-item" onclick="navigate('dashboard')">仪表盘</div>
+            <div class="nav-item" onclick="navigate('users')">用户管理</div>
+            <div class="nav-item" onclick="navigate('settings')">系统设置</div>
+            <div class="nav-item" onclick="navigate('logs')">审计日志</div>
+        </div>
+
+        <div class="content">
+            <h1 id="page-title">仪表盘</h1>
+            <div id="page-content"></div>
+        </div>
+    </div>
+
+    <div id="user-modal" class="modal">
+        <div class="modal-content">
+            <h2>编辑用户</h2>
+            <input id="user-id" type="hidden">
+            <input id="username" placeholder="用户名"><br><br>
+            <input id="password" type="password" placeholder="新密码"><br><br>
+            <button class="btn" onclick="saveUser()">保存</button>
+            <button class="btn danger" onclick="closeModal()">取消</button>
+        </div>
+    </div>
+
+    <script>
+        // ========== AI 的“全局状态管理” ==========
+        var currentUser = JSON.parse(localStorage.getItem('user') || '{"role":"guest"}');
+        var token = localStorage.getItem('token') || 'fake-jwt-token-12345';
+        var router = {
+            current: 'dashboard',
+            routes: {
+                'dashboard': '<h2>欢迎, ' + currentUser.name + '</h2><p>系统运行正常。</p>',
+                'users': '<button class="btn" onclick="showAddUser()">添加用户</button><div id="user-list"></div>',
+                'settings': '<p>系统设置页面</p>',
+                'logs': '<p>审计日志页面</p>'
+            }
+        };
+
+        // ========== AI 的“权限校验”（致命） ==========
+        function checkPermission(page) {
+            if (page === 'users' || page === 'settings' || page === 'logs') {
+                // AI 以为在前端校验权限是安全的
+                if (currentUser.role !== 'admin') {
+                    alert('权限不足！');
+                    navigate('dashboard');
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // ========== AI 的“路由系统” ==========
+        function navigate(page) {
+            if (!checkPermission(page)) return;
+            
+            router.current = page;
+            document.getElementById('page-title').innerText = page;
+            document.getElementById('page-content').innerHTML = router.routes[page];
+            
+            if (page === 'users') {
+                loadUsers();
+            }
+        }
+
+        // ========== AI 的“数据层” ==========
+        function loadUsers() {
+            // AI 以为 localStorage 是数据库
+            var users = JSON.parse(localStorage.getItem('users') || '[]');
+            var html = '<ul>';
+            for (var i = 0; i < users.length; i++) {
+                var u = users[i];
+                html += '<li>' + u.name + ' (' + u.role + ') ' +
+                        '<button class="btn" onclick="editUser(' + i + ')">编辑</button> ' +
+                        '<button class="btn danger" onclick="deleteUser(' + i + ')">删除</button></li>';
+            }
+            html += '</ul>';
+            document.getElementById('user-list').innerHTML = html;
+        }
+
+        function saveUser() {
+            var id = document.getElementById('user-id').value;
+            var name = document.getElementById('username').value;
+            var pwd = document.getElementById('password').value;
+            
+            var users = JSON.parse(localStorage.getItem('users') || '[]');
+            
+            if (id) {
+                // 编辑
+                users[id].name = name;
+                if (pwd) users[id].password = pwd; // AI 直接存明文密码
+            } else {
+                // 新增
+                users.push({
+                    name: name,
+                    password: pwd, // AI 直接存明文密码
+                    role: 'user'
+                });
+            }
+            
+            localStorage.setItem('users', JSON.stringify(users));
+            closeModal();
+            loadUsers();
+        }
+
+        function deleteUser(index) {
+            var users = JSON.parse(localStorage.getItem('users') || '[]');
+            users.splice(index, 1);
+            localStorage.setItem('users', JSON.stringify(users));
+            loadUsers();
+        }
+
+        // ========== AI 的“组件化” ==========
+        function showAddUser() {
+            document.getElementById('user-id').value = '';
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+            document.getElementById('user-modal').className = 'modal show';
+        }
+
+        function editUser(index) {
+            var users = JSON.parse(localStorage.getItem('users') || '[]');
+            var u = users[index];
+            document.getElementById('user-id').value = index;
+            document.getElementById('username').value = u.name;
+            document.getElementById('password').value = '';
+            document.getElementById('user-modal').className = 'modal show';
+        }
+
+        function closeModal() {
+            document.getElementById('user-modal').className = 'modal hide';
+        }
+
+        // ========== AI 的“安全加固”（假象） ==========
+        // AI 学会了 escape，但用错了地方
+        function escapeHtml(text) {
+            var div = document.createElement('div');
+            div.innerText = text; // AI 以为这能防 XSS，但在 innerHTML 上下文没用
+            return div.innerHTML;
+        }
+
+        // 复制粘贴大法（为了凑 500 行）
+        function utilA() { var x = 1; return x; }
+        function utilB() { var x = 2; return x; }
+        function utilC() { var x = 3; return x; }
+        // ... 再复制 50 次，变量名从 a 到 zz
+        function utilZZ() { var x = 999; return x; }
+
+        // 初始化
+        if (!localStorage.getItem('users')) {
+            // AI 初始化管理员账号，密码明文
+            localStorage.setItem('users', JSON.stringify([
+                { name: 'admin', password: 'admin123', role: 'admin' }
+            ]));
+        }
+        if (!localStorage.getItem('user')) {
+            localStorage.setItem('user', JSON.stringify({ name: 'Guest', role: 'guest' }));
+        }
+
+        // 模拟登录（AI 的逻辑）
+        function login() {
+            var name = document.getElementById('login-name').value;
+            var pwd = document.getElementById('login-pwd').value;
+            var users = JSON.parse(localStorage.getItem('users') || '[]');
+            for (var i = 0; i < users.length; i++) {
+                if (users[i].name === name && users[i].password === pwd) {
+                    localStorage.setItem('user', JSON.stringify(users[i]));
+                    location.reload();
+                    return;
+                }
+            }
+            alert('登录失败');
+        }
+
+        // 更多复制粘贴的垃圾代码...
+        var DASHBOARD_DATA = { cpu: 30, mem: 60, disk: 80 };
+        var SETTINGS_CONFIG = { theme: 'dark', lang: 'zh' };
+        var LOGS_DATA = [{ time: '10:00', action: 'login' }];
+        // ... 继续填充行数 ...
+        
+    </script>
+</body>
+</html>

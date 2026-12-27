@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<title>HTML 代码自检工具 · 终极审计 V5</title>
+<style>
+:root {
+  --primary:#4f46e5;--primary-light:#818cf8;--primary-bg:rgba(79,70,229,.08);
+  --danger:#dc2626;--danger-bg:#fef2f2;--warning:#d97706;--warning-bg:#fffbeb;
+  --success:#16a34a;--success-bg:#f0fdf4;--info:#0891b2;--info-bg:#ecfeff;
+  --gray-50:#f9fafb;--gray-100:#f3f4f6;--gray-200:#e5e7eb;--gray-300:#d1d5db;
+  --gray-400:#9ca3af;--gray-500:#6b7280;--gray-600:#4b5563;--gray-700:#374151;
+  --gray-800:#1f2937;--gray-900:#111827;
+  --radius:12px;--shadow:0 2px 8px rgba(0,0,0,.08);--shadow-lg:0 8px 30px rgba(0,0,0,.12);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:var(--gray-50);color:var(--gray-800);line-height:1.6;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;min-height:100vh;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.header{background:linear-gradient(135deg,var(--primary) 0%,#7c3aed 100%);color:#fff;padding:20px 16px;text-align:center;position:sticky;top:0;z-index:100;box-shadow:var(--shadow-lg)}
+.header h1{font-size:1.35rem;font-weight:800;margin-bottom:4px}
+.header p{font-size:.82rem;opacity:.85}
+.container{max-width:900px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:16px}
+.card-title{font-size:1.05rem;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+
+/* ===== 上传区域 ===== */
+.upload-card{text-align:center}
+.upload-icon-big{font-size:3rem;margin-bottom:8px}
+.upload-hint{font-size:.82rem;color:var(--gray-500);margin-top:8px}
+.file-input-wrapper{margin-top:16px;position:relative}
+
+/* V5: 不用 input 当按钮，用 label 包裹，彻底兼容小米浏览器 */
+.upload-btn{
+  display:block;
+  width:100%;
+  padding:28px 20px;
+  border:2px dashed var(--primary);
+  border-radius:var(--radius);
+  background:var(--primary-bg);
+  font-size:1.05rem;
+  font-weight:700;
+  color:var(--primary);
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  transition:background .2s,border-color .2s;
+  text-align:center;
+  -webkit-appearance:none;
+  appearance:none;
+}
+.upload-btn:active,.upload-btn:focus{
+  background:rgba(79,70,229,.15);
+  border-color:var(--primary-light);
+  outline:none;
+}
+/* 隐藏的 file input，但不 display:none（小米浏览器会禁用） */
+#fileInput{
+  position:absolute;
+  left:-9999px;
+  top:-9999px;
+  width:1px;
+  height:1px;
+  opacity:0;
+  z-index:-1;
+}
+.file-info{display:none;margin-top:12px;padding:12px 16px;background:var(--success-bg);border:1px solid #bbf7d0;border-radius:8px;font-size:.9rem;color:var(--success);font-weight:600;word-break:break-all;text-align:left}
+
+/* ===== 按钮 ===== */
+.action-buttons{display:flex;flex-direction:column;gap:12px;margin-top:16px}
+.btn{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:18px 20px;font-size:1rem;border-radius:var(--radius);border:none;
+  font-weight:700;cursor:pointer;font-family:inherit;
+  transition:transform .15s,opacity .2s,box-shadow .2s;
+  -webkit-tap-highlight-color:transparent;gap:4px;
+  -webkit-appearance:none;appearance:none;
+}
+.btn[disabled],.btn:disabled{
+  opacity:.45;cursor:not-allowed;
+}
+.btn:not([disabled]):active{transform:scale(.98)}
+.btn-main{font-size:1.1rem;padding:20px}
+.btn-sub{font-size:.8rem;font-weight:500;opacity:.85}
+.btn-primary{background:var(--primary);color:#fff;box-shadow:0 4px 14px rgba(79,70,229,.35)}
+.btn-secondary{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+.btn-danger{background:var(--danger);color:#fff;box-shadow:0 4px 14px rgba(220,38,38,.3)}
+.btn-outline{background:#fff;color:var(--primary);border:2px solid var(--primary)}
+
+/* ===== 进度 ===== */
+.progress-area{display:none;margin-top:16px}
+.progress-bar-track{width:100%;height:10px;background:var(--gray-200);border-radius:5px;overflow:hidden}
+.progress-bar-fill{height:100%;background:linear-gradient(90deg,var(--primary),var(--primary-light));border-radius:5px;width:0%;transition:width .4s ease}
+.progress-label{font-size:.85rem;color:var(--gray-600);margin-top:8px;text-align:center}
+.progress-detail{font-size:.78rem;color:var(--gray-500);margin-top:4px;text-align:center}
+.section-progress{margin-top:8px}
+.section-item{display:flex;justify-content:space-between;padding:4px 8px;font-size:.75rem;color:var(--gray-500)}
+.section-item.done{color:var(--success)}
+.section-item.active{color:var(--primary);font-weight:600}
+
+/* ===== 统计 ===== */
+.stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:16px}
+.stat-card{padding:14px;border-radius:10px;text-align:center}
+.stat-card .stat-num{font-size:1.8rem;font-weight:800}
+.stat-card .stat-label{font-size:.78rem;margin-top:2px}
+.stat-fatal{background:#fef2f2;color:var(--danger)}
+.stat-error{background:#fff7ed;color:#ea580c}
+.stat-warn{background:var(--warning-bg);color:var(--warning)}
+.stat-info{background:var(--info-bg);color:var(--info)}
+.stat-score{background:#f0fdf4;color:var(--success)}
+.stat-total{background:var(--gray-100);color:var(--gray-700)}
+
+/* ===== 筛选 ===== */
+.filter-tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.filter-tab{padding:8px 14px;border-radius:8px;border:1px solid var(--gray-200);background:#fff;font-size:.85rem;font-weight:600;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent}
+.filter-tab.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+/* ===== 问题列表 ===== */
+.issue-list{display:flex;flex-direction:column;gap:10px}
+.issue-item{padding:14px;border-radius:10px;border-left:4px solid var(--gray-300);background:var(--gray-50)}
+.issue-item.severity-fatal{border-left-color:var(--danger);background:#fef2f2}
+.issue-item.severity-error{border-left-color:#ea580c;background:#fff7ed}
+.issue-item.severity-warning{border-left-color:var(--warning);background:var(--warning-bg)}
+.issue-item.severity-info{border-left-color:var(--info);background:var(--info-bg)}
+.issue-header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}
+.issue-title{font-weight:700;font-size:.92rem}
+.issue-badge{padding:2px 8px;border-radius:4px;font-size:.72rem;font-weight:700;white-space:nowrap;flex-shrink:0}
+.badge-fatal{background:var(--danger);color:#fff}
+.badge-error{background:#ea580c;color:#fff}
+.badge-warning{background:var(--warning);color:#fff}
+.badge-info{background:var(--info);color:#fff}
+.issue-desc{font-size:.82rem;color:var(--gray-600);margin-bottom:6px}
+.issue-meta{font-size:.75rem;color:var(--gray-500);display:flex;flex-wrap:wrap;gap:8px}
+.issue-meta span{background:rgba(0,0,0,.05);padding:2px 8px;border-radius:4px}
+.issue-fix{margin-top:8px;padding:8px 12px;background:rgba(79,70,229,.06);border-radius:6px;font-size:.8rem;color:var(--gray-700);white-space:pre-wrap;line-height:1.6}
+.issue-fix strong{color:var(--primary)}
+.issue-code{margin-top:6px;padding:6px 10px;background:rgba(0,0,0,.04);border-radius:4px;font-size:.75rem;font-family:"Fira Code","Consolas",monospace;word-break:break-all;color:var(--gray-600);white-space:pre-wrap}
+.dataflow-chain{margin-top:6px;padding:6px 10px;background:rgba(220,38,38,.05);border-radius:4px;font-size:.75rem;font-family:"Fira Code","Consolas",monospace;color:var(--danger);white-space:pre-wrap;line-height:1.5}
+
+/* ===== 导出菜单 ===== */
+.export-wrapper{position:relative;margin-top:16px}
+.export-menu{display:none;position:absolute;bottom:calc(100% + 8px);left:0;right:0;background:#fff;border-radius:var(--radius);box-shadow:var(--shadow-lg);overflow:hidden;z-index:50}
+.export-menu.open{display:block}
+.export-menu button{display:block;width:100%;padding:14px 16px;border:none;background:#fff;font-size:.92rem;font-weight:600;text-align:left;cursor:pointer;font-family:inherit;border-bottom:1px solid var(--gray-100);-webkit-tap-highlight-color:transparent}
+.export-menu button:last-child{border-bottom:none}
+.export-menu button:active{background:var(--gray-50)}
+
+/* ===== 预览 ===== */
+.view-tabs{display:flex;gap:4px;margin-bottom:12px;background:var(--gray-100);border-radius:8px;padding:4px}
+.view-tab{flex:1;padding:10px;border:none;background:transparent;border-radius:6px;font-size:.9rem;font-weight:600;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent}
+.view-tab.active{background:#fff;box-shadow:var(--shadow)}
+.render-frame{width:100%;min-height:300px;border:1px solid var(--gray-200);border-radius:8px;background:#fff}
+.code-block{background:#1e1e1e;color:#d4d4d4;padding:16px;border-radius:8px;font-size:.78rem;line-height:1.7;overflow-x:auto;white-space:pre-wrap;word-break:break-all;max-height:500px;overflow-y:auto;font-family:"Fira Code","Consolas",monospace}
+
+/* ===== Toast ===== */
+.toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(80px);background:var(--gray-800);color:#fff;padding:12px 24px;border-radius:8px;font-size:.9rem;font-weight:600;z-index:999;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media(min-width:640px){
+  .action-buttons{flex-direction:row;flex-wrap:wrap}
+  .action-buttons .btn{flex:1;min-width:200px}
+  .stats-grid{grid-template-columns:repeat(6,1fr)}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🛡️ HTML 代码自检工具 V5</h1>
+  <p>终极安全审计 · 数据流追踪 · 不放过任何 Bug · 本地运行</p>
+</div>
+
+<div class="container">
+
+  <div class="card upload-card">
+    <div class="upload-icon-big">📁</div>
+    <p style="font-weight:600;font-size:1rem;">选择 HTML 文件进行检测</p>
+
+    <div class="file-input-wrapper">
+      <label for="fileInput" class="upload-btn" id="uploadBtn">
+        📂 点击选择 HTML 文件
+      </label>
+      <input type="file" id="fileInput" accept=".html,.htm,.xhtml">
+    </div>
+    <p class="upload-hint">支持 .html / .htm 文件，最大 5MB，完全在浏览器本地运行</p>
+
+    <div id="fileInfo" class="file-info"></div>
+
+    <div class="action-buttons">
+      <button id="btnBasic" class="btn btn-primary" disabled>
+        <span class="btn-main">⚡ 基础检查</span>
+        <span class="btn-sub">约 30 秒 · 核心扫描</span>
+      </button>
+      <button id="btnDeep" class="btn btn-secondary" disabled>
+        <span class="btn-main">🔬 详细检查</span>
+        <span class="btn-sub">约 3 分钟 · 全规则扫描</span>
+      </button>
+      <button id="btnUltra" class="btn btn-danger" disabled>
+        <span class="btn-main">🚀 超详细检测</span>
+        <span class="btn-sub">约 5 分钟 · 数据流追踪 + 全规则</span>
+      </button>
+    </div>
+
+    <div id="progressArea" class="progress-area">
+      <div class="progress-bar-track"><div id="progressFill" class="progress-bar-fill"></div></div>
+      <div id="progressLabel" class="progress-label">正在扫描...</div>
+      <div id="progressDetail" class="progress-detail"></div>
+      <div id="sectionProgress" class="section-progress"></div>
+    </div>
+  </div>
+
+  <div id="statsCard" class="card" style="display:none;">
+    <div class="card-title">📊 扫描结果统计</div>
+    <div class="stats-grid">
+      <div class="stat-card stat-fatal"><div class="stat-num" id="statFatal">0</div><div class="stat-label">致命</div></div>
+      <div class="stat-card stat-error"><div class="stat-num" id="statError">0</div><div class="stat-label">错误</div></div>
+      <div class="stat-card stat-warn"><div class="stat-num" id="statWarn">0</div><div class="stat-label">警告</div></div>
+      <div class="stat-card stat-info"><div class="stat-num" id="statInfo">0</div><div class="stat-label">建议</div></div>
+      <div class="stat-card stat-total"><div class="stat-num" id="statTotal">0</div><div class="stat-label">总计</div></div>
+      <div class="stat-card stat-score"><div class="stat-num" id="statScore">100</div><div class="stat-label">安全评分</div></div>
+    </div>
+    <div class="filter-tabs" id="filterTabs">
+      <button class="filter-tab active" data-filter="all">全部</button>
+      <button class="filter-tab" data-filter="fatal">致命</button>
+      <button class="filter-tab" data-filter="error">错误</button>
+      <button class="filter-tab" data-filter="warning">警告</button>
+      <button class="filter-tab" data-filter="info">建议</button>
+    </div>
+    <div id="issueList" class="issue-list"></div>
+    <div class="export-wrapper">
+      <button id="btnExport" class="btn btn-outline" style="width:100%;">📥 导出报告 ▾</button>
+      <div id="exportMenu" class="export-menu">
+        <button data-format="json">📋 导出为 JSON</button>
+        <button data-format="markdown">📝 导出为 Markdown</button>
+        <button data-format="html">🌐 导出为 HTML 报告</button>
+        <button data-format="clipboard">📎 复制到剪贴板</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="previewCard" class="card" style="display:none;">
+    <div class="card-title">👁️ 在线查看</div>
+    <div class="view-tabs">
+      <button class="view-tab active" data-view="render">🖥️ 页面渲染</button>
+      <button class="view-tab" data-view="code">📄 代码高亮</button>
+    </div>
+    <div id="renderView"><iframe id="renderFrame" class="render-frame" sandbox="allow-same-origin"></iframe></div>
+    <div id="codeView" style="display:none;"><div id="codeBlock" class="code-block"></div></div>
+  </div>
+
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+'use strict';
+(function(){
+
+// ===== DOM 引用（全部用局部变量缓存） =====
+var $ = function(id){return document.getElementById(id);};
+var fileInput     = $('fileInput');
+var uploadBtn     = $('uploadBtn');
+var fileInfo      = $('fileInfo');
+var btnBasic      = $('btnBasic');
+var btnDeep       = $('btnDeep');
+var btnUltra      = $('btnUltra');
+var progressArea  = $('progressArea');
+var progressFill  = $('progressFill');
+var progressLabel = $('progressLabel');
+var progressDetail= $('progressDetail');
+var sectionProgress = $('sectionProgress');
+var statsCard     = $('statsCard');
+var issueList     = $('issueList');
+var exportMenu    = $('exportMenu');
+var previewCard   = $('previewCard');
+var renderFrame   = $('renderFrame');
+var codeBlock     = $('codeBlock');
+var toast         = $('toast');
+
+// ===== 全局状态 =====
+var currentFile = null;
+var currentContent = '';
+var allIssues = [];
+var currentFilter = 'all';
+var isScanning = false;
+
+// ===== Toast =====
+function showToast(msg){
+  if(!toast) return;
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(function(){toast.classList.remove('show');}, 2500);
+}
+
+// ===== 安全睡眠 =====
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+
+// ===== 进度更新 =====
+function updateProgress(pct,label,detail){
+  if(progressArea) progressArea.style.display = 'block';
+  if(progressFill) progressFill.style.width = Math.min(100,Math.max(0,pct)) + '%';
+  if(label && progressLabel) progressLabel.textContent = label;
+  if(detail && progressDetail) progressDetail.textContent = detail;
+}
+
+function renderSectionProgress(currentIdx,sections,foundCounts){
+  if(!sectionProgress || !sections) return;
+  var html = '';
+  for(var i=0;i<sections.length;i++){
+    var cls = i<currentIdx?'done':(i===currentIdx?'active':'');
+    var icon = i<currentIdx?'✅':(i===currentIdx?'🔍':'⏳');
+    var fc = (foundCounts && foundCounts[sections[i].key])||0;
+    html += '<div class="section-item '+cls+'">'+icon+' '+sections[i].name+' <span>'+(fc>0?fc+' 个问题':'通过')+'</span></div>';
+  }
+  sectionProgress.innerHTML = html;
+}
+
+// ===== 22 个扫描分区 =====
+var SECTIONS = [
+  {key:'structure',name:'HTML 结构',icon:'🏗️'},
+  {key:'attributes',name:'属性与标签',icon:'🏷️'},
+  {key:'accessibility',name:'可访问性',icon:'♿'},
+  {key:'performance',name:'性能',icon:'⚡'},
+  {key:'seo',name:'SEO',icon:'🔎'},
+  {key:'bestpractice',name:'最佳实践',icon:'✅'},
+  {key:'xss_injection',name:'XSS/注入安全',icon:'🔒'},
+  {key:'adv_security',name:'高级安全',icon:'🛡️'},
+  {key:'dom_manip',name:'DOM操作安全',icon:'🌳'},
+  {key:'js_quality',name:'JS代码质量',icon:'📜'},
+  {key:'css_quality',name:'CSS代码质量',icon:'🎨'},
+  {key:'sidechannel',name:'侧信道/解析器',icon:'🌐'},
+  {key:'compatibility',name:'兼容性',icon:'🔧'},
+  {key:'csp_headers',name:'CSP/安全头',icon:'🛡️'},
+  {key:'network',name:'网络/资源',icon:'🌍'},
+  {key:'storage',name:'存储/隐私',icon:'💾'},
+  {key:'framework',name:'框架/库风险',icon:'📦'},
+  {key:'logic_flaw',name:'逻辑缺陷',icon:'🧠'},
+  {key:'data_flow',name:'数据流追踪',icon:'🔗'},
+  {key:'backdoor',name:'后门/绕过',icon:'🚪'},
+  {key:'global_pollution',name:'全局污染',icon:'🌍'},
+  {key:'info_disclosure',name:'信息泄露',icon:'📡'}
+];
+
+// ===== 工具函数 =====
+function safeMatch(str, regex){
+  if(!str) return [];
+  var r = str.match(regex);
+  return r || [];
+}
+
+function safeTest(str, regex){
+  if(!str) return false;
+  return regex.test(str);
+}
+
+function escapeHtml(s){
+  if(!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ===== 扫描引擎 =====
+async function runFullScan(code){
+  var issues = [];
+  var lines = code.split('\n');
+  var foundCounts = {};
+  for(var i=0;i<SECTIONS.length;i++){foundCounts[SECTIONS[i].key] = 0;}
+
+  // 数据流
+  var taintedVars = {};
+  var declaredVars = {};
+
+  function addIssue(severity,section,title,desc,line,cwe,fix,codeSnippet,dataFlow){
+    var ln = 0;
+    if(line){
+      if(typeof line==='number'){ ln = line; }
+      else if(typeof line==='object' && line.test){
+        for(var li=0;li<lines.length;li++){
+          if(line.test(lines[li])){ln=li+1;break;}
+        }
+      }
+    }
+    var snippet = codeSnippet||'';
+    if(!snippet && ln>0 && lines[ln-1]){ snippet = lines[ln-1].trim().substring(0,120); }
+    // 确保 section key 存在
+    var secKey = section || 'unknown';
+    issues.push({
+      severity:severity||'info',
+      section:secKey,
+      title:title||'未命名问题',
+      desc:desc||'',
+      line:ln,
+      cwe:cwe||'',
+      fix:fix||'',
+      code:snippet,
+      dataFlow:dataFlow||'',
+      id:issues.length+1
+    });
+    if(foundCounts[secKey] !== undefined){
+      foundCounts[secKey] = (foundCounts[secKey]||0)+1;
+    }
+  }
+
+  // ===== 预提取 =====
+  var scriptMatches = safeMatch(code, /<script\b[^>]*>([\s\S]*?)<\/script>/gi);
+  var inlineScripts = [];
+  for(var si=0;si<scriptMatches.length;si++){
+    inlineScripts.push(scriptMatches[si].replace(/<script[^>]*>|<\/script>/gi,''));
+  }
+  var allJSCode = inlineScripts.join('\n');
+
+  var styleMatches = safeMatch(code, /<style[^>]*>([\s\S]*?)<\/style>/gi);
+  var inlineStyles = [];
+  for(var sty=0;sty<styleMatches.length;sty++){
+    inlineStyles.push(styleMatches[sty].replace(/<style[^>]*>|<\/style>/gi,''));
+  }
+  var allCSSCode = inlineStyles.join('\n');
+
+  var imgTags = safeMatch(code, /<img\b[^>]*>/gi);
+  var inputTags = safeMatch(code, /<input\b[^>]*>/gi);
+  var iframeTags = safeMatch(code, /<iframe\b[^>]*>/gi);
+  var linkTags = safeMatch(code, /<link\b[^>]*>/gi);
+  var scriptSrcTags = safeMatch(code, /<script\b[^>]*\bsrc\s*=[^>]*>/gi);
+  var allOnAttrs = safeMatch(code, /\s(on\w+)\s*=\s*["'][^"']*["']/gi);
+  var allComments = safeMatch(code, /<!--[\s\S]*?-->/g);
+  var textareas = safeMatch(code, /<textarea[^>]*>([\s\S]*?)<\/textarea>/gi);
+  var formTags = safeMatch(code, /<form\b[^>]*>/gi);
+  var aTags = safeMatch(code, /<a\b[^>]*>/gi);
+  var buttonTags = safeMatch(code, /<button\b[^>]*>/gi);
+  var selectTags = safeMatch(code, /<select\b[^>]*>/gi);
+  var metaTags = safeMatch(code, /<meta\b[^>]*>/gi);
+
+  // 声明变量收集
+  var declMatches = safeMatch(allJSCode, /(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g);
+  for(var dm=0;dm<declMatches.length;dm++){
+    var dv = declMatches[dm].match(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)/);
+    if(dv && dv[1]) declaredVars[dv[1]]=true;
+  }
+  var funcDecls = safeMatch(allJSCode, /function\s+([A-Za-z_$][\w$]*)/g);
+  for(var fd=0;fd<funcDecls.length;fd++){
+    var fv = funcDecls[fd].match(/function\s+([A-Za-z_$][\w$]*)/);
+    if(fv && fv[1]) declaredVars[fv[1]]=true;
+  }
+
+  // ========================================================
+  // SECTION 1: HTML 结构
+  // ========================================================
+  if(!/^\s*<!doctype html>/i.test(code))
+    addIssue('error','structure','缺少 DOCTYPE 声明','文档应以 <!DOCTYPE html> 开头，确保标准模式渲染。',/^<!doctype/i,'CWE-710','在文件第一行添加 <!DOCTYPE html>');
+  if(!/<html[\s>]/i.test(code))
+    addIssue('error','structure','缺少 <html> 根标签','HTML 文档必须包含 <html> 根元素。',0,'CWE-710','添加 <html lang="zh-CN"> 根标签');
+  if(!/<head[\s>]/i.test(code))
+    addIssue('warning','structure','缺少 <head> 标签','推荐显式声明 <head> 区域。',0,'','在 <html> 后添加 <head>...</head>');
+  if(!/<body[\s>]/i.test(code))
+    addIssue('warning','structure','缺少 <body> 标签','推荐显式声明 <body> 区域。',0,'','在 </head> 后添加 <body>...</body>');
+
+  var selfClosing=['img','br','hr','input','meta','link','area','base','col','embed','param','source','track','wbr','path','circle','rect','line','polygon','ellipse','use','stop'];
+  var checkTags=['div','span','p','script','style','head','body','html','form','table','ul','ol','li','a','button','select','textarea','label','nav','header','footer','section','article','aside','main','figure','figcaption','details','summary','dialog','menu','h1','h2','h3'];
+  for(var ct=0;ct<checkTags.length;ct++){
+    var t=checkTags[ct];
+    var oc=(code.match(new RegExp('<'+t+'\\b','gi'))||[]).length;
+    var cc=(code.match(new RegExp('</'+t+'>','gi'))||[]).length;
+    if(oc>cc && selfClosing.indexOf(t)===-1)
+      addIssue('warning','structure','<'+t+'> 标签可能未闭合','检测到 '+oc+' 个开标签但只有 '+cc+' 个闭标签。',new RegExp('<'+t+'\\b'),'CWE-710','检查并补全 <'+t+'> 的闭合标签');
+  }
+
+  if(/<p\b[^>]*>[\s\S]*?<(div|p|ul|ol|table|form|section|article|header|footer|nav|aside|main)\b/i.test(code))
+    addIssue('warning','structure','块级元素嵌套在 <p> 内','<p> 内不能包含块级元素，会导致解析异常。',/<p\b/i,'','将块级元素移出 <p>，或用 <div> 替代');
+
+  var bodyCount=(code.match(/<body\b/gi)||[]).length;
+  if(bodyCount>1) addIssue('error','structure','多个 <body> 标签','只能有一个 <body>。',/<body/gi,'','删除多余的 <body> 标签');
+
+  var headMatch=code.match(/<head[^>]*>([\s\S]*?)<\/head>/i);
+  if(headMatch && /<(div|span|p|table|form|ul|ol)\b/i.test(headMatch[1]))
+    addIssue('warning','structure','<head> 内包含 body 元素','<head> 应只包含元数据。',/<div|<p|<table|<form|<ul|<ol/i,'','将可见元素移至 <body> 内');
+
+  if(/<html\b[^>]*xmlns/i.test(code))
+    addIssue('info','structure','使用 xmlns 属性','HTML5 不需要 xmlns。',/xmlns/i,'','HTML5 中移除 xmlns 属性');
+
+  if(!/<title\b/i.test(code))
+    addIssue('error','structure','缺少 <title>','每个 HTML 文档应有 <title>。',0,'WCAG 2.4.2','添加 <title>页面标题</title>');
+
+  await sleep(30);
+  renderSectionProgress(0,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 2: 属性与标签
+  // ========================================================
+  var idMatches=safeMatch(code, /\bid\s*=\s*["'][^"']+["']/gi);
+  var ids={};
+  for(var ii=0;ii<idMatches.length;ii++){
+    var idVal=idMatches[ii].match(/["']([^"']+)["']/);
+    if(idVal && idVal[1]){
+      if(ids[idVal[1]])
+        addIssue('error','attributes','ID 重复: '+idVal[1],'ID "'+idVal[1]+'" 出现多次，ID 必须唯一。',new RegExp('id\\s*=\\s*["\']'+idVal[1].replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'["\']'),'CWE-710','为每个元素分配唯一的 ID');
+      ids[idVal[1]]=true;
+    }
+  }
+
+  if(/target\s*=\s*["']_blank["']/i.test(code) && !/rel\s*=\s*["'][^"']*noopener/i.test(code))
+    addIssue('warning','attributes','target=_blank 缺少 rel="noopener"','新页面可通过 window.opener 访问原页面。',/target\s*=\s*["']_blank/i,'CWE-1021','添加 rel="noopener noreferrer"');
+
+  if(/\bhref\s*=\s*["']\s*["']/i.test(code) || /\bhref\s*=\s*["']#["']/i.test(code))
+    addIssue('warning','attributes','空 href 属性','href 为空或仅含 # 会导致意外行为。',/\bhref\s*=\s*["']\s*["']/i,'','使用具体 URL 或 javascript:void(0)');
+
+  if(/\bsrc\s*=\s*["']\s*["']/i.test(code))
+    addIssue('error','attributes','空 src 属性','空的 src 会导致浏览器请求当前页面。',/\bsrc\s*=\s*["']\s*["']/i,'','为 src 提供有效 URL');
+
+  for(var im=0;im<imgTags.length;im++){
+    var tag=imgTags[im];
+    if(!/\balt\s*=/i.test(tag))
+      addIssue('warning','attributes','图片缺少 alt 属性','所有 <img> 应提供 alt 属性。',/<img\b/i,'CWE-1004','添加 alt="描述性文本" 或 alt=""');
+    else{
+      var altM=tag.match(/\balt\s*=\s*["']([^"']*)["']/i);
+      if(altM && altM[1] && altM[1].length>200)
+        addIssue('info','attributes','alt 属性过长','alt 文本超过 200 字符。',/<img\b/i,'','将 alt 精简为 125 字符以内');
+    }
+    if(/\btitle\s*=/i.test(tag) && !/\balt\s*=/i.test(tag))
+      addIssue('info','attributes','图片有 title 无 alt','title 不能替代 alt 的可访问性作用。',/<img\b/i,'','同时提供 alt 和 title 属性');
+  }
+
+  for(var at=0;at<aTags.length;at++){
+    if(!/\bhref\s*=/i.test(aTags[at]))
+      addIssue('warning','attributes','<a> 缺少 href','<a> 标签应有 href 属性。',/<a\b/i,'','添加 href 或改用 <button>');
+  }
+
+  var allTagsWithAttrs=safeMatch(code, /<[a-z]+\b[^>]*>/gi);
+  for(var ata=0;ata<allTagsWithAttrs.length;ata++){
+    var tga=allTagsWithAttrs[ata];
+    var attrNames=(tga.match(/\b(\w[\w-]*)\s*=/g)||[]).map(function(a){return a.replace(/\s*=/,'').toLowerCase()});
+    var seen={};var dupes=[];
+    for(var an=0;an<attrNames.length;an++){if(seen[attrNames[an]])dupes.push(attrNames[an]);seen[attrNames[an]]=true;}
+    if(dupes.length>0)
+      addIssue('warning','attributes','同一标签内属性重复: '+dupes.join(', '),'同一标签内属性名不能重复。',null,'','移除重复属性');
+  }
+
+  for(var bt=0;bt<buttonTags.length;bt++){
+    if(!/\btype\s*=/i.test(buttonTags[bt]))
+      addIssue('info','attributes','<button> 缺少 type','默认 type="submit" 可能导致意外提交。',/<button/i,'','显式添加 type="button" 或 type="submit"');
+  }
+
+  for(var ft=0;ft<formTags.length;ft++){
+    if(!/\baction\s*=/i.test(formTags[ft]))
+      addIssue('warning','attributes','<form> 缺少 action','表单无 action 会提交到当前 URL。',/<form\b/i,'','添加 action="提交地址"');
+  }
+
+  await sleep(30);
+  renderSectionProgress(1,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 3: 可访问性
+  // ========================================================
+  if(!/<html[^>]+\blang\s*=/i.test(code))
+    addIssue('warning','accessibility','<html> 缺少 lang 属性','应指定文档语言，如 lang="zh-CN"。',/<html\b/i,'WCAG 3.1.1','添加 <html lang="zh-CN">');
+
+  for(var lbl=0;lbl<formTags.length;lbl++){
+    var formInputs=safeMatch(formTags[lbl]+code, /<input\b[^>]*>/gi);
+    for(var fi2=0;fi2<formInputs.length;fi2++){
+      if(!/\bid\s*=/i.test(formInputs[fi2]) && !/\bname\s*=/i.test(formInputs[fi2]))
+        addIssue('warning','accessibility','表单控件缺少 id/name','每个表单控件应有 id 或 name。',null,'WCAG 1.3.1','为表单控件添加 id 和对应 <label for>');
+    }
+  }
+
+  if(/<h1\b/gi.test(code)){
+    var h1Count=(code.match(/<h1\b/gi)||[]).length;
+    if(h1Count>1)
+      addIssue('warning','accessibility','多个 <h1> 标签','建议每页只有一个 <h1>。',/<h1\b/gi,'WCAG 2.4.6','保留一个主标题，其余用 <h2>-<h6>');
+  }else{
+    addIssue('warning','accessibility','缺少 <h1> 标题','页面应有主标题 <h1>。',0,'WCAG 2.4.6','添加 <h1>主标题</h1>');
+  }
+
+  for(var h=1;h<=6;h++){
+    var headings=safeMatch(code, new RegExp('<h'+h+'\\b[^>]*>(.*?)</h'+h+'>','gi'));
+    for(var hi2=0;hi2<headings.length;hi2++){
+      var text=headings[hi2].replace(new RegExp('<h'+h+'[^>]*>|</h'+h+'>','gi'),'').trim();
+      if(text.length>120)
+        addIssue('info','accessibility','标题过长 H'+h,'标题超过 120 字符，影响可读性。',null,'','精简标题在 60 字符以内');
+    }
+  }
+
+  if(/<table\b/gi.test(code)){
+    if(!/<th\b/gi.test(code))
+      addIssue('warning','accessibility','表格缺少 <th> 表头','数据表格应有表头单元格。',/<table\b/gi,'WCAG 1.3.1','添加 <th> 表头单元格');
+    if(!/<caption\b/gi.test(code))
+      addIssue('info','accessibility','表格缺少 <caption>','表格应有标题说明。',/<table\b/gi,'WCAG 1.3.1','添加 <caption>表格标题</caption>');
+  }
+
+  for(var ta=0;ta<textareas.length;ta++){
+    if(!/\bplaceholder\s*=/i.test(textareas[ta]))
+      addIssue('info','accessibility','<textarea> 缺少 placeholder','提供占位文本提示用户输入内容。',null,'WCAG 1.3.5','添加 placeholder="请输入..."');
+  }
+
+  if(/\bonclick\s*=/i.test(code) && !/tabindex\s*=/i.test(code))
+    addIssue('warning','accessibility','onclick 元素缺少键盘支持','仅用鼠标事件的元素对键盘用户不可访问。',/\bonclick\s*=/i,'WCAG 2.1.1','改用 <button> 或添加 keyboard 事件');
+
+  if(/<html[^>]+\bdir\s*=/i.test(code) && !/<html[^>]+\blang\s*=/i.test(code))
+    addIssue('info','accessibility','指定了 dir 但未指定 lang','应同时指定语言方向和文化语言。',/<html\b/i,'WCAG 3.1.1','同时添加 lang 属性');
+
+  // 检查 aria-* 使用
+  var ariaCount=(code.match(/\baria-[\w-]+\s*=/gi)||[]).length;
+  var roleCount=(code.match(/\brole\s*=/gi)||[]).length;
+  if((formTags.length>0 || buttonTags.length>0) && ariaCount===0 && roleCount===0)
+    addIssue('info','accessibility','未使用 ARIA 属性','复杂交互建议添加 ARIA 标注。',null,'WCAG 4.1.2','为交互元素添加 aria-label / role');
+
+  await sleep(30);
+  renderSectionProgress(2,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 4: 性能
+  // ========================================================
+  var syncScripts=safeMatch(code, /<script\b[^>]*>(?!.*src)[^<]*<\/script>/gi);
+  var blockingCount=0;
+  for(var ss=0;ss<syncScripts.length;ss++){
+    if(!/async|defer/i.test(syncScripts[ss])) blockingCount++;
+  }
+  if(blockingCount>3)
+    addIssue('warning','performance','过多同步脚本阻塞渲染','检测到 '+blockingCount+' 个同步内联脚本。',null,'','将脚本移至 </body> 前或添加 defer/async');
+
+  for(var sr=0;sr<scriptSrcTags.length;sr++){
+    if(!/\basync\b/i.test(scriptSrcTags[sr]) && !/\bdefer\b/i.test(scriptSrcTags[sr]))
+      addIssue('warning','performance','外部脚本未使用 async/defer','外部脚本会阻塞 HTML 解析。',/<script\b[^>]*\bsrc/i,'','添加 async 或 defer 属性');
+  }
+
+  if(/<img\b/gi.test(code) && !/loading\s*=\s*["']lazy/i.test(code))
+    addIssue('info','performance','图片未使用懒加载','建议为图片添加 loading="lazy"。',/<img\b/i,'','添加 loading="lazy" 属性');
+
+  var largeInlineCSS=0;
+  for(var sc2=0;sc2<styleMatches.length;sc2++){
+    if(styleMatches[sc2].length>5000) largeInlineCSS++;
+  }
+  if(largeInlineCSS>0)
+    addIssue('warning','performance','内联 CSS 过大','内联样式超过 5KB，建议外链。',/<style\b/i,'','将大段 CSS 移至外部文件');
+
+  if(!/<link[^>]+\brel\s*=\s*["']stylesheet["']/i.test(code) && styleMatches.length===0)
+    addIssue('info','performance','无 CSS 样式','页面没有样式表。',0,'','添加 CSS 改善渲染');
+
+  // 预连接 / DNS 预取
+  if(scriptSrcTags.length>2 && !/rel\s*=\s*["']preconnect["']/i.test(code) && !/rel\s*=\s*["']dns-prefetch["']/i.test(code))
+    addIssue('info','performance','未使用资源预连接','多个外部资源但未预连接域名。',null,'','添加 <link rel="preconnect" href="https://cdn.example.com">');
+
+  await sleep(30);
+  renderSectionProgress(3,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 5: SEO
+  // ========================================================
+  if(!/<title\b/i.test(code))
+    addIssue('error','seo','缺少 <title> 标签','搜索引擎依赖 title 判断页面主题。',0,'','添加 <title>页面标题</title>');
+  if(!/<meta[^>]+\bname\s*=\s*["']description["']/i.test(code))
+    addIssue('warning','seo','缺少 meta description','缺少页面描述，影响搜索结果展示。',0,'','添加 <meta name="description" content="页面描述">');
+  if(!/<meta[^>]+\bname\s*=\s*["']viewport["']/i.test(code))
+    addIssue('warning','seo','缺少 viewport meta','移动端 SEO 需要 viewport 设置。',0,'','添加 <meta name="viewport" content="width=device-width, initial-scale=1">');
+  if(!/<h1\b/i.test(code))
+    addIssue('warning','seo','缺少 H1 标题','H1 是 SEO 重要信号。',0,'','添加 <h1>主关键词标题</h1>');
+
+  var canonicalCount=(code.match(/<link[^>]+\brel\s*=\s*["']canonical["']/gi)||[]).length;
+  if(canonicalCount===0 && /<head\b/i.test(code))
+    addIssue('info','seo','缺少 canonical 链接','建议添加规范链接防止重复内容。',/<head\b/i,'','添加 <link rel="canonical" href="...">');
+
+  var ogCount=(code.match(/<meta[^>]+\bproperty\s*=\s*["']og:/gi)||[]).length;
+  if(ogCount<3)
+    addIssue('info','seo','Open Graph 标签不完整','社交分享缺少 og:title/og:description/og:image。',null,'','添加完整的 Open Graph meta 标签');
+
+  // robots meta
+  if(/noindex|nofollow/i.test(code) && !/<meta[^>]+\bname\s*=\s*["']robots["']/i.test(code))
+    addIssue('warning','seo','可能阻止搜索引擎','检测到 noindex/nofollow 相关内容但无 robots meta。',null,'','明确添加 <meta name="robots" content="...">');
+
+  await sleep(30);
+  renderSectionProgress(4,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 6: 最佳实践
+  // ========================================================
+  if(/<center\b/gi.test(code))
+    addIssue('info','bestpractice','使用已废弃的 <center>','<center> 已废弃，用 CSS text-align 替代。',/<center\b/gi,'CWE-710','用 CSS: text-align:center');
+  if(/<font\b/gi.test(code))
+    addIssue('info','bestpractice','使用已废弃的 <font>','<font> 已废弃，用 CSS 控制样式。',/<font\b/gi,'CWE-710','用 CSS: color/size 替代');
+  if(/<marquee\b/gi.test(code))
+    addIssue('warning','bestpractice','使用已废弃的 <marquee>','<marquee> 已废弃且可访问性差。',/<marquee\b/gi,'','用 CSS animation 替代');
+  if(/<blink\b/gi.test(code))
+    addIssue('warning','bestpractice','使用已废弃的 <blink>','<blink> 已废弃且引发癫痫风险。',/<blink\b/gi,'','移除 <blink>，改用 CSS');
+
+  if(!/<meta[^>]+\bcharset\s*=/i.test(code) && !/<meta[^>]+\bhttp-equiv\s*=\s*["']content-type["']/i.test(code))
+    addIssue('warning','bestpractice','缺少字符集声明','应在 <head> 第一行声明 charset。',0,'','添加 <meta charset="UTF-8">');
+
+  if(/<noscript\b/gi.test(code))
+    addIssue('info','bestpractice','使用了 <noscript>','这是好的降级方案，继续保持。',/<noscript\b/gi,'','继续为无 JS 用户提供内容');
+  else if(/<script\b/gi.test(code))
+    addIssue('info','bestpractice','缺少 <noscript> 降级','建议为禁用 JS 的用户提供提示。',null,'','添加 <noscript>请启用 JavaScript</noscript>');
+
+  // 代码风格
+  var inlineStyleCount=(code.match(/\sstyle\s*=/gi)||[]).length;
+  if(inlineStyleCount>10)
+    addIssue('info','bestpractice','过多内联样式','检测到 '+inlineStyleCount+' 个内联 style，建议统一用 CSS 类。',null,'','将内联样式提取到 CSS 文件');
+
+  if(/console\.log/gi.test(allJSCode))
+    addIssue('info','bestpractice','存在 console.log 语句','生产环境应移除调试语句。',/console\.log/gi,'','移除或封装为条件日志');
+
+  // SourceMap 泄露
+  if(/\/\/# sourceMappingURL=/i.test(allJSCode) || /\/\*# sourceMappingURL=/i.test(allJSCode))
+    addIssue('warning','bestpractice','SourceMap 泄露','source map 暴露源码结构。',/sourceMappingURL/i,'CWE-540','生产环境移除 source map 引用');
+
+  await sleep(30);
+  renderSectionProgress(5,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 7: XSS/注入安全
+  // ========================================================
+  if(/\beval\s*\(/i.test(allJSCode))
+    addIssue('fatal','xss_injection','使用 eval()','eval() 可执行任意字符串，是 XSS 重灾区。',/eval\s*\(/i,'CWE-95','用 JSON.parse / Function 替代');
+
+  if(/\.innerHTML\s*=/i.test(allJSCode) || /\.outerHTML\s*=/i.test(allJSCode))
+    addIssue('error','xss_injection','使用 innerHTML/outerHTML 赋值','直接赋值可能引入 XSS。',/\.innerHTML\s*=/i,'CWE-79','用 textContent 或 DOMPurify 消毒');
+
+  for(var on=0;on<allOnAttrs.length;on++){
+    addIssue('error','xss_injection','事件处理器中的字符串代码','on* 属性中的 JS 字符串可被注入。',null,'CWE-79','用 addEventListener 替代，并对数据消毒');
+  }
+
+  if(/javascript\s*:/i.test(code))
+    addIssue('fatal','xss_injection','javascript: URI 协议','javascript: URL 可直接执行代码。',/javascript\s*:/i,'CWE-88','禁止使用 javascript: 协议');
+
+  if(/data\s*:\s*text\/html/i.test(code) || /data\s*:\s*application\/javascript/i.test(code))
+    addIssue('fatal','xss_injection','data: URI 包含可执行内容','data URI 可携带 HTML/JS 载荷。',/data\s*:\s*text\/html|data\s*:\s*application/i,'CWE-88','避免 data URI 携带可执行内容');
+
+  // SVG 脚本
+  if(/<svg\b[^>]*>[\s\S]*?<script\b/i.test(code))
+    addIssue('fatal','xss_injection','SVG 内联脚本','SVG 中的 <script> 会被执行。',/<svg/i,'CWE-75','过滤 SVG 中的 script 标签');
+
+  // document.write
+  if(/\bdocument\.write\s*\(/i.test(allJSCode) || /\bdocument\.writeln\s*\(/i.test(allJSCode))
+    addIssue('error','xss_injection','使用 document.write','document.write 可注入恶意 HTML。',/document\.write\s*\(/i,'CWE-79','用 DOM API (createElement/appendChild) 替代');
+
+  // setTimeout/setInterval 字符串
+  if(/\bsetTimeout\s*\(\s*["'][^"']+["']/i.test(allJSCode) || /\bsetInterval\s*\(\s*["'][^"']+["']/i.test(allJSCode))
+    addIssue('error','xss_injection','setTimeout/setInterval 使用字符串参数','等价于 eval，可执行任意代码。',/setTimeout|setInterval/i,'CWE-95','传递函数引用而非字符串');
+
+  // new Function
+  if(/\bnew\s+Function\s*\(/i.test(allJSCode))
+    addIssue('error','xss_injection','使用 new Function()','Function 构造函数可动态执行代码。',/new\s+Function\s*\(/i,'CWE-95','避免动态代码生成，用普通函数');
+
+  await sleep(30);
+  renderSectionProgress(6,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 8: 高级安全
+  // ========================================================
+
+  // 原型链污染
+  if(/\b__proto__\b/i.test(allJSCode) || /\bprototype\s*\[\s*["'](.*?)["']\s*\]/i.test(allJSCode))
+    addIssue('fatal','adv_security','原型链污染风险','检测到 __proto__ 或 prototype[] 写入。',/__proto__|prototype\s*\[/i,'CWE-1321','避免写入 __proto__，使用 Object.create(null)');
+
+  if(/\bObject\.assign\s*\(\s*\{\}/i.test(allJSCode))
+    addIssue('warning','adv_security','Object.assign 目标为 {}','空对象仍继承自 Object.prototype，可能被污染。',/Object\.assign\s*\(\s*\{\}/i,'CWE-1321','用 Object.create(null) 作为目标');
+
+  if(/\bjQuery\.extend\s*\(\s*\{\}/i.test(allJSCode) || /\$J\.extend\s*\(\s*\{\}/i.test(allJSCode))
+    addIssue('warning','adv_security','jQuery.extend 目标为 {}','类似原型链污染风险。',/\.extend\s*\(\s*\{\}/i,'CWE-1321','确保第一个参数不是空对象字面量');
+
+  // DOM Clobbering
+  var idList=safeMatch(code, /\bid\s*=\s*["']([^"']+)["']/gi);
+  var globalNames=['config','location','history','name','status','length','document','window','top','parent','frames','navigator','screen','console'];
+  for(var gl=0;gl<globalNames.length;gl++){
+    var gname=globalNames[gl];
+    var idPattern=new RegExp('\\bid\\s*=\\s*["\']'+gname+'["\']','i');
+    if(idPattern.test(code))
+      addIssue('fatal','adv_security','DOM Clobbering: ID 覆盖全局变量 "'+gname+'"','元素 ID 与全局变量同名，脚本可能取到 DOM 元素而非预期值。',idPattern,'CWE-77','修改 ID 避免与全局变量冲突');
+  }
+
+  // postMessage
+  if(/addEventListener\s*\(\s*["']message["']/i.test(allJSCode)){
+    if(!/e\.origin|event\.origin/i.test(allJSCode))
+      addIssue('fatal','adv_security','postMessage 未校验 origin','message 事件回调未检查 e.origin。',/addEventListener\s*\(\s*["']message/i,'CWE-345','添加 if(e.origin !== "https://trusted.com") return;');
+    if(/eval\s*\(\s*e\.data/i.test(allJSCode) || /eval\s*\(\s*event\.data/i.test(allJSCode))
+      addIssue('fatal','adv_security','postMessage 中对 data 使用 eval','e.data 来自外部域，eval 等同远程代码执行。',/eval\s*\(\s*e\.data/i,'CWE-95','不要 eval 外部消息，用白名单解析');
+  }
+
+  // 动态 import
+  if(/import\s*\(\s*[`.]|\bimport\s*\(\s*['"]\s*\+\s*/i.test(allJSCode))
+    addIssue('error','adv_security','动态 import 路径含拼接','import() 参数含变量拼接，可加载任意模块。',/import\s*\(/i,'CWE-94','使用静态 import 或白名单映射');
+
+  // window.open
+  if(/\bwindow\.open\s*\(/i.test(allJSCode) && !/noopener|noreferrer/i.test(allJSCode))
+    addIssue('warning','adv_security','window.open 缺少 noopener','新窗口可通过 window.opener 控制原页面。',/window\.open\s*\(/i,'CWE-1021','添加 "noopener,noreferrer" 到 windowFeatures');
+
+  // localStorage 存敏感
+  if(/\blocalStorage\.setItem\s*\([^)]*(?:token|jwt|password|secret|key)/i.test(allJSCode))
+    addIssue('warning','adv_security','localStorage 存储敏感信息','localStorage 可被 XSS 读取。',/localStorage\.setItem/i,'CWE-312','用 HttpOnly Cookie 存敏感数据');
+
+  // JSONP
+  if(/callback\s*=|jsonp\s*=/i.test(allJSCode) || /script\.src.*\?.*callback/i.test(allJSCode))
+    addIssue('warning','adv_security','使用 JSONP 模式','JSONP 绕过同源策略，可被劫持。',/callback\s*=|jsonp\s*=/i,'CWE-349','用 CORS + fetch 替代 JSONP');
+
+  // CSP unsafe
+  var cspMeta=safeMatch(code, /<meta[^>]+\bhttp-equiv\s*=\s*["']content-security-policy["'][^>]*>/i);
+  for(var csp=0;csp<cspMeta.length;csp++){
+    if(/unsafe-eval/i.test(cspMeta[csp]))
+      addIssue('fatal','adv_security','CSP 允许 unsafe-eval','unsafe-eval 允许 eval/Function 执行。',/unsafe-eval/i,'CWE-95','移除 unsafe-eval，用安全替代方案');
+    if(/unsafe-inline/i.test(cspMeta[csp]))
+      addIssue('error','adv_security','CSP 允许 unsafe-inline','unsafe-inline 允许内联脚本执行。',/unsafe-inline/i,'CWE-79','用 nonce 或 hash 替代 unsafe-inline');
+    if(/script-src[^;]*\*/i.test(cspMeta[csp]))
+      addIssue('warning','adv_security','CSP script-src 含通配符 *','通配符允许从任意域加载脚本。',/script-src/i,'CWE-942','限定具体可信域名');
+  }
+
+  // 硬编码密钥
+  if(/(?:api[_-]?key|apikey|access[_-]?key)\s*[:=]\s*["'][A-Za-z0-9_\-]{16,}["']/i.test(allJSCode))
+    addIssue('fatal','adv_security','硬编码 API Key','密钥硬编码在前端代码中，任何人可见。',/(?:api[_-]?key|apikey)/i,'CWE-798','密钥放服务端，前端用 token 代理');
+
+  if(/(?:aws_access_key_id|AKIA[0-9A-Z]{16})/i.test(allJSCode))
+    addIssue('fatal','adv_security','硬编码 AWS 密钥','AWS Access Key 暴露在客户端。',/AKIA/i,'CWE-798','立即轮换密钥，不要放前端代码');
+
+  if(/(?:github|slack|stripe)_(?:token|key)\s*[:=]\s*["'][A-Za-z0-9_\-]{20,}["']/i.test(allJSCode))
+    addIssue('fatal','adv_security','硬编码第三方 Token','第三方服务 Token 暴露在前端。',/(github|slack|stripe)_(token|key)/i,'CWE-798','Token 应存服务端，前端通过 API 代理');
+
+  // 开放重定向
+  if(/\blocation\.(href|assign|replace)\s*=\s*[^;]*\bparams?\./i.test(allJSCode) || /\blocation\.(href|assign)\s*=\s*[^;]*URLSearchParams/i.test(allJSCode))
+    addIssue('error','adv_security','开放重定向风险','location 跳转目标来自 URL 参数，可被利用。',/location\.(href|assign|replace)\s*=/i,'CWE-601','白名单校验跳转目标域名');
+
+  // 点击劫持防护
+  if(!/<meta[^>]+\bhttp-equiv\s*=\s*["']x-frame-options["']/i.test(code) && cspMeta.length===0)
+    addIssue('info','adv_security','缺少点击劫持防护','建议设置 X-Frame-Options 或 CSP frame-ancestors。',/<head\b/i,'CWE-1021','添加 X-Frame-Options: DENY 或 CSP frame-ancestors');
+
+  await sleep(30);
+  renderSectionProgress(7,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 9: DOM 操作安全
+  // ========================================================
+  if(/\.insertAdjacentHTML\s*\(/i.test(allJSCode))
+    addIssue('warning','dom_manip','使用 insertAdjacentHTML','直接插入 HTML 字符串可能引入 XSS。',/\.insertAdjacentHTML\s*\(/i,'CWE-79','用 createElement + textContent 替代');
+
+  if(/\.append\s*\(\s*["']<[^>]+>["']/i.test(allJSCode) || /\.prepend\s*\(\s*["']<[^>]+>["']/i.test(allJSCode))
+    addIssue('warning','dom_manip','append/prepend 插入 HTML 字符串','字符串参数会被解析为 HTML。',/\.(append|prepend)\s*\(/i,'CWE-79','用 document.createElement 创建节点');
+
+  for(var ifr=0;ifr<iframeTags.length;ifr++){
+    if(!/\bsandbox\s*=/i.test(iframeTags[ifr]))
+      addIssue('warning','dom_manip','iframe 缺少 sandbox 属性','iframe 可执行脚本、跳转父页面。',/<iframe\b/i,'CWE-1021','添加 sandbox="allow-same-origin" 等限制');
+  }
+
+  if(/\bdocument\.domain\s*=/i.test(allJSCode))
+    addIssue('warning','dom_manip','设置 document.domain','放宽同源策略，可能导致跨站攻击。',/document\.domain\s*=/i,'CWE-345','避免设置 document.domain');
+
+  if(/\belement\.setAttribute\s*\(\s*["'](on\w+)/i.test(allJSCode))
+    addIssue('error','dom_manip','动态设置事件处理器属性','setAttribute("onclick",...) 等同注入脚本。',/setAttribute\s*\(\s*["']on/i,'CWE-79','用 addEventListener 替代');
+
+  await sleep(30);
+  renderSectionProgress(8,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 10: JS 代码质量
+  // ========================================================
+  var varCount=(allJSCode.match(/\bvar\s+/g)||[]).length;
+  if(varCount>5)
+    addIssue('info','js_quality','过多 var 声明','检测到 '+varCount+' 个 var，建议用 let/const。',/\bvar\s+/i,'','用 let/const 替代 var，避免变量提升问题');
+
+  if(/\b==\s*true\b|\b==\s*false\b|\b!=\s*true\b|\b!=\s*false\b/i.test(allJSCode))
+    addIssue('info','js_quality','使用 == 比较布尔值','应用 === 严格比较。',/==\s*true|==\s*false|!=\s*true|!=\s*false/i,'','用 === 替代 ==');
+
+  // 全局变量
+  var globalAssigns=safeMatch(allJSCode, /\b(?:var|let|const)\s+([A-Z][A-Z0-9_]+)\s*=/g);
+  for(var ga=0;ga<globalAssigns.length;ga++){
+    addIssue('info','js_quality','全大写变量疑似全局常量','常量应集中管理。',null,'','用 const 定义并集中导出');
+  }
+
+  // == 比较（非布尔）
+  if(/\b==\s*["']?\d/i.test(allJSCode) || /\b!=\s*["']?\d/i.test(allJSCode))
+    addIssue('warning','js_quality','使用 ==/!= 比较数字','类型转换可能导致意外结果。',/==|!=/i,'','用 === / !== 替代');
+
+  if(/\bwith\s*\(/i.test(allJSCode))
+    addIssue('error','js_quality','使用 with 语句','with 改变作用域链，性能和安全性差。',/\bwith\s*\(/i,'CWE-710','避免 with，显式引用对象属性');
+
+  await sleep(30);
+  renderSectionProgress(9,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 11: CSS 代码质量
+  // ========================================================
+  if(/!important/i.test(allCSSCode))
+    addIssue('info','css_quality','使用 !important','过多 !important 说明优先级混乱。',/!important/i,'','重构选择器优先级，减少 !important');
+
+  if(/expression\s*\(/i.test(allCSSCode))
+    addIssue('fatal','css_quality','CSS expression()','IE 专有，可执行 JS，已被废弃。',/expression\s*\(/i,'CWE-75','移除 expression()，用标准 CSS');
+
+  if(/behavior\s*:\s*url/i.test(allCSSCode))
+    addIssue('fatal','css_quality','CSS behavior: url()','IE 专有，可加载 HTC 组件执行脚本。',/behavior\s*:/i,'CWE-75','移除 behavior 属性');
+
+  // CSS 侧信道
+  if(/content\s*:\s*url\s*\(/i.test(allCSSCode))
+    addIssue('warning','sidechannel','CSS content:url() 外链','CSS 可加载外部资源追踪用户。',/content\s*:\s*url\s*\(/i,'CWE-200','避免在 CSS 中使用外链 url()');
+
+  if(/background-image\s*:\s*url\s*\(\s*["']https?:/i.test(allCSSCode))
+    addIssue('info','sidechannel','CSS 背景图外链','外部背景图可被用于追踪。',/background-image\s*:\s*url\s*\(/i,'CWE-200','使用本地资源或 data URI');
+
+  if(/@import\s+url\s*\(/i.test(allCSSCode) || /@import\s+["']https?:/i.test(allCSSCode))
+    addIssue('info','sidechannel','CSS @import 外链','@import 可引入外部 CSS 资源。',/@import/i,'CWE-200','避免 @import 外部资源');
+
+  await sleep(30);
+  renderSectionProgress(10,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 12: 侧信道/解析器陷阱
+  // ========================================================
+
+  // textarea 内 script（不应执行）
+  for(var tz=0;tz<textareas.length;tz++){
+    if(/<script/i.test(textareas[tz]))
+      addIssue('info','sidechannel','textarea 内包含 <script> 文本','<script> 在 textarea 内不会执行，但可能被误判为 XSS。',/<textarea/i,'','确认这是纯文本展示，非漏洞');
+  }
+
+  // 解析器陷阱：标签拆分
+  if(/<scr[^>]*ipt>/i.test(code) || /<scr\s*<script/i.test(code))
+    addIssue('warning','sidechannel','疑似标签拆分攻击','非标准 HTML 结构可能被解析器误解。',/<scr[^>]*ipt>/i,'CWE-87','确保标签正确闭合，不被中间内容打断');
+
+  // 无引号属性
+  if(/\bstyle\s*=\s*[^"'][^>]*>/i.test(code) && !/\bstyle\s*=\s*["']/i.test(code))
+    addIssue('warning','sidechannel','属性值缺少引号','无引号属性在某些解析器下行为不一致。',/\bstyle\s*=/i,'CWE-87','始终用双引号包裹属性值');
+
+  // Blob URL
+  if(/\bnew\s+Blob\s*\(/i.test(allJSCode) || /\bURL\.createObjectURL\s*\(/i.test(allJSCode))
+    addIssue('warning','sidechannel','使用 Blob/ObjectURL','Blob 可携带可执行内容。',/new\s+Blob|createObjectURL/i,'CWE-75','对 Blob 内容做严格校验');
+
+  // ReDoS
+  if(/\(\s*[a-zA-Z]\+\s*\)\+\s*\$|\[.*\]\+\s*\+/i.test(allJSCode))
+    addIssue('warning','sidechannel','ReDoS 风险正则','嵌套量词可能导致指数级回溯。',null,'CWE-1333','简化正则，避免嵌套量词');
+
+  await sleep(30);
+  renderSectionProgress(11,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 13: 兼容性
+  // ========================================================
+  if(/<font\b/gi.test(code))
+    addIssue('info','compatibility','<font> 标签已废弃','HTML5 不再支持。',/<font\b/gi,'','用 CSS 替代');
+  if(/<center\b/gi.test(code))
+    addIssue('info','compatibility','<center> 标签已废弃','用 CSS text-align 替代。',/<center\b/gi,'','用 CSS 替代');
+  if(/<marquee\b/gi.test(code))
+    addIssue('info','compatibility','<marquee> 非标准','仅 IE/旧浏览器支持。',/<marquee\b/gi,'','用 CSS animation 替代');
+  if(/<blink\b/gi.test(code))
+    addIssue('info','compatibility','<blink> 非标准','几乎无浏览器支持。',/<blink\b/gi,'','用 CSS animation 替代');
+
+  // ES6 检测
+  if(/\bconst\b|\blet\b|\b=>\s*\{|\bclass\s+\w+/i.test(allJSCode))
+    addIssue('info','compatibility','使用 ES6+ 语法','旧浏览器（IE11 等）不支持。',/\bconst\b|\blet\b|\b=>/i,'','如需兼容旧浏览器请编译为 ES5');
+
+  await sleep(30);
+  renderSectionProgress(12,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 14: CSP/安全头
+  // ========================================================
+  var cspCount=0;
+  for(var cm=0;cm<metaTags.length;cm++){
+    if(/http-equiv\s*=\s*["']content-security-policy["']/i.test(metaTags[cm])) cspCount++;
+  }
+  if(cspCount===0)
+    addIssue('warning','csp_headers','未设置 CSP','缺少 Content-Security-Policy。',/<head\b/i,'CWE-693','添加 <meta http-equiv="Content-Security-Policy" content="...">');
+
+  if(!/<meta[^>]+\bhttp-equiv\s*=\s*["']x-content-type-options["']/i.test(code))
+    addIssue('info','csp_headers','缺少 X-Content-Type-Options','建议设置 nosniff 防止 MIME 嗅探。',/<head\b/i,'CWE-693','添加 <meta http-equiv="X-Content-Type-Options" content="nosniff">');
+
+  if(!/<meta[^>]+\bhttp-equiv\s*=\s*["']referrer-policy["']/i.test(code))
+    addIssue('info','csp_headers','缺少 Referrer-Policy','建议设置 referrer 策略保护隐私。',/<head\b/i,'CWE-200','添加 <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin">');
+
+  if(!/<meta[^>]+\bhttp-equiv\s*=\s*["']x-xss-protection["']/i.test(code))
+    addIssue('info','csp_headers','缺少 X-XSS-Protection','旧浏览器 XSS 防护头。',/<head\b/i,'CWE-693','添加 <meta http-equiv="X-XSS-Protection" content="1; mode=block">');
+
+  await sleep(30);
+  renderSectionProgress(13,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 15: 网络/资源
+  // ========================================================
+  for(var sr2=0;sr2<scriptSrcTags.length;sr2++){
+    if(!/\bintegrity\s*=/i.test(scriptSrcTags[sr2]))
+      addIssue('warning','network','外部脚本缺少 SRI','<script src> 无 integrity 属性，CDN 被篡改无法检测。',/<script\b[^>]*\bsrc/i,'CWE-345','添加 integrity="sha384-..." 属性');
+  }
+  for(var lk=0;lk<linkTags.length;lk++){
+    if(/\brel\s*=\s*["']stylesheet["']/i.test(linkTags[lk]) && !/\bintegrity\s*=/i.test(linkTags[lk]))
+      addIssue('warning','network','外部 CSS 缺少 SRI','<link rel="stylesheet"> 无 integrity 属性。',/<link\b[^>]*\brel\s*=\s*["']stylesheet/i,'CWE-345','添加 integrity="sha384-..." 属性');
+  }
+
+  // HTTP 资源
+  if(/src\s*=\s*["']http:\/\//i.test(code) || /href\s*=\s*["']http:\/\//i.test(code))
+    addIssue('warning','network','使用 HTTP 明文资源','HTTP 资源可被中间人篡改。',/http:\/\//i,'CWE-319','改用 HTTPS 资源');
+
+  // 过多外部资源
+  var extRes=(code.match(/https?:\/\//gi)||[]).length;
+  if(extRes>15)
+    addIssue('info','network','外部资源过多','检测到 '+extRes+' 个外部 URL，影响性能和隐私。',null,'','合并/本地化外部资源');
+
+  await sleep(30);
+  renderSectionProgress(14,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 16: 存储/隐私
+  // ========================================================
+  if(/\blocalStorage\./i.test(allJSCode))
+    addIssue('info','storage','使用 localStorage','localStorage 无过期、无沙箱、可被 XSS 读取。',/localStorage\./i,'CWE-312','敏感数据用 HttpOnly Cookie + 服务端会话');
+
+  if(/\bsessionStorage\./i.test(allJSCode))
+    addIssue('info','storage','使用 sessionStorage','sessionStorage 同源可读，XSS 仍可窃取。',/sessionStorage\./i,'CWE-312','同 localStorage，注意 XSS 防护');
+
+  if(/\bcookie\b/i.test(allJSCode) && /document/i.test(allJSCode))
+    addIssue('info','storage','JS 操作 Cookie','客户端可读取/修改 Cookie。',/cookie/i,'CWE-1004','敏感 Cookie 设 HttpOnly + Secure + SameSite');
+
+  if(/canvas\.getContext|getImageData|toDataURL/i.test(allJSCode))
+    addIssue('warning','storage','Canvas 指纹追踪风险','Canvas 可生成唯一设备指纹。',/canvas|getImageData|toDataURL/i,'CWE-200','告知用户并获取同意后再采集');
+
+  if(/RTCPeerConnection|webkitRTCPeerConnection/i.test(allJSCode))
+    addIssue('warning','storage','WebRTC IP 泄露风险','WebRTC 可获取真实内网/公网 IP。',/RTCPeerConnection/i,'CWE-200','用中继服务器或提示用户授权');
+
+  await sleep(30);
+  renderSectionProgress(15,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 17: 框架/库风险
+  // ========================================================
+  if(/jQuery\s*\(|$\s*\(/i.test(allJSCode) && !/jquery.*\.min\.js|jquery.*\.slim/i.test(code))
+    addIssue('info','framework','使用 jQuery 但未引入','检测到 jQuery 调用但无引入脚本。',/\$\s*\(/i,'','确认 jQuery 已正确引入');
+
+  if(/bootstrap\.bundle|bootstrap\.min\.js/i.test(code) && !/popper/i.test(code))
+    addIssue('info','framework','Bootstrap JS 可能缺少 Popper','Bootstrap 下拉/弹窗需要 Popper.js。',/bootstrap/i,'','确认 Popper.js 已引入');
+
+  if(/React\.createElement|ReactDOM\.render/i.test(allJSCode) && !/react\.min\.js|react\.production/i.test(code))
+    addIssue('info','framework','React 使用但未引入','检测到 React API 调用但无引入。',/React\./i,'','确认 React 库已正确引入');
+
+  if(/v-bind|v-if|v-for|Vue\.createApp/i.test(allJSCode) && !/vue\.min\.js|vue\.global/i.test(code))
+    addIssue('info','framework','Vue 使用但未引入','检测到 Vue 指令但无引入。',/v-bind|v-if|Vue\./i,'','确认 Vue 库已正确引入');
+
+  await sleep(30);
+  renderSectionProgress(16,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 18: 逻辑缺陷 + 数据流追踪
+  // ========================================================
+
+  // URL 参数 → 敏感操作
+  var urlParamVars={};
+  var urlParamPattern=/\bconst\s+(\w+)\s*=\s*.*URLSearchParams.*\.get\s*\(\s*["'](\w+)["']/gi;
+  var m;
+  while((m=urlParamPattern.exec(allJSCode))!==null){
+    urlParamVars[m[1]]=m[2];
+    taintedVars[m[1]]=true;
+    addIssue('warning','data_flow','数据流: URL 参数 "'+m[2]+'" → 变量 '+m[1],'URL 参数直接进入变量，后续使用需校验。',null,'CWE-20','对 '+m[1]+' 做白名单校验后再使用');
+  }
+
+  // 变量 → 条件判断
+  for(var v in urlParamVars){
+    var condPattern=new RegExp('if\\s*\\(\\s*'+v+'\\s*([=!<>]+)\\s*["\']([^"\']+)["\']','gi');
+    while((m=condPattern.exec(allJSCode))!==null){
+      addIssue('fatal','logic_flaw','逻辑缺陷: URL 参数 '+v+' 控制条件分支','攻击者可通过构造 URL 控制程序逻辑。',null,'CWE-807','服务端校验权限，不信任客户端参数');
+    }
+  }
+
+  // 变量 → 全局对象赋值
+  for(var v2 in urlParamVars){
+    var assignPattern=new RegExp(v2+'\\s*=\\s*[^;]+|window\\['+v2+'\\]|globalThis\\['+v2+'\\]','gi');
+    if(assignPattern.test(allJSCode)){
+      addIssue('fatal','global_pollution','数据流: '+v2+' → 全局对象赋值','URL 参数值被赋给全局对象属性。',null,'CWE-77','不将外部输入直接赋值给全局对象');
+    }
+  }
+
+  // 未声明变量直接赋值
+  var undeclaredAssigns=safeMatch(allJSCode, /\b([A-Za-z_$][\w$]*)\s*=\s*[^=]/g);
+  for(var ua=0;ua<undeclaredAssigns.length;ua++){
+    var varName=undeclaredAssigns[ua].match(/([A-Za-z_$][\w$]*)\s*=/);
+    if(varName && varName[1] && !declaredVars[varName[1]] && !/^(window|document|location|navigator|history|console|Math|Date|JSON|Object|Array|String|Number|Boolean|RegExp|Error|Promise|setTimeout|setInterval|clearTimeout|clearInterval|eval|parseInt|parseFloat|isNaN|isFinite|decodeURI|encodeURI|decodeURIComponent|encodeURIComponent)$/.test(varName[1])){
+      addIssue('error','global_pollution','隐式全局变量: '+varName[1],'变量未声明就赋值，成为全局变量，可被覆盖。',null,'CWE-77','用 var/let/const 声明变量');
+    }
+  }
+
+  // 调试后门
+  for(var v3 in urlParamVars){
+    if(/debug|admin|test|dev/i.test(urlParamVars[v3])){
+      addIssue('fatal','backdoor','调试后门: URL 参数控制调试模式','通过 URL 参数可开启调试/管理员模式。',null,'CWE-489','调试模式完全移除或仅服务端控制');
+    }
+  }
+
+  // 权限判断基于不可信输入
+  for(var v4 in urlParamVars){
+    var permPattern=new RegExp('(PERMISSIONS|permissions|isAdmin|isRoot|role|access)\\s*[=.]\\s*[^;]*'+v4,'gi');
+    if(permPattern.test(allJSCode)){
+      addIssue('fatal','backdoor','权限判断基于 URL 参数','权限/角色由客户端参数控制，可被篡改。',null,'CWE-639','权限校验完全在服务端完成');
+    }
+  }
+
+  await sleep(30);
+  renderSectionProgress(17,SECTIONS,foundCounts);
+
+  // ========================================================
+  // SECTION 19-22: 补充规则
+  // ========================================================
+
+  // 信息泄露 - 注释中的敏感信息
+  for(var cm2=0;cm2<allComments.length;cm2++){
+    if(/password|secret|token|apikey|api_key/i.test(allComments[cm2]))
+      addIssue('warning','info_disclosure','注释中包含敏感关键词','注释中提到了密码/token/密钥等。',null,'CWE-615','移除注释中的敏感信息');
+  }
+
+  // console 输出敏感
+  if(/console\.(log|info|debug)\s*\(\s*[^)]*(?:password|token|secret|key|cookie)/i.test(allJSCode))
+    addIssue('warning','info_disclosure','console 输出敏感信息','console 中包含敏感数据。',/console\.(log|info|debug)/i,'CWE-532','移除敏感数据的 console 输出');
+
+  // 敏感参数名暴露
+  if(/\.get\s*\(\s*["'](?:admin|superuser|role|permission|access)["']\s*\)/i.test(allJSCode))
+    addIssue('fatal','info_disclosure','敏感参数名暴露在客户端','权限参数名暴露在客户端代码中。',/\.get\s*\(\s*["'](?:admin|role|permission)/i,'CWE-200','权限逻辑完全放服务端');
+
+  // 解析器差异 - 非标准属性写法
+  if(/\bon\w+\s*=\s*[^"'][^>]*>/i.test(code))
+    addIssue('warning','sidechannel','事件处理器值缺少引号','部分解析器对非标准写法处理不一致。',null,'CWE-87','事件处理器值始终用双引号包裹');
+
+  // 额外 JS 质量
+  if(/\balert\s*\(/i.test(allJSCode))
+    addIssue('info','js_quality','使用 alert()','alert 阻塞线程，用户体验差。',/alert\s*\(/i,'','用自定义弹窗替代');
+
+  if(/\bconfirm\s*\(/i.test(allJSCode))
+    addIssue('info','js_quality','使用 confirm()','confirm 阻塞线程且易被绕过。',/confirm\s*\(/i,'','用自定义确认弹窗替代');
+
+  // 最终完成
+  await sleep(30);
+  renderSectionProgress(SECTIONS.length-1,SECTIONS,foundCounts);
+
+  return {issues:issues,foundCounts:foundCounts};
+}
+
+// ===== 模式过滤 =====
+function getIssuesForMode(allIssues,mode){
+  if(mode==='basic'){
+    return allIssues.filter(function(i){
+      return ['structure','attributes','accessibility','performance','seo'].indexOf(i.section)!==-1 &&
+             ['error','fatal'].indexOf(i.severity)!==-1;
+    });
+  }
+  return allIssues;
+}
+
+// ===== 带进度的扫描入口 =====
+async function scanWithProgress(code,mode){
+  updateProgress(1,'正在初始化扫描引擎...',SECTIONS.length+' 个检查分区');
+  await sleep(200);
+
+  var result={issues:[],foundCounts:{}};
+  try{
+    result=await runFullScan(code);
+  }catch(e){
+    console.error('扫描引擎异常:',e);
+    showToast('❌ 扫描出错: '+e.message);
+    throw e;
+  }
+  var issues=result.issues||[];
+  var foundCounts=result.foundCounts||{};
+
+  for(var i=0;i<SECTIONS.length;i++){
+    var sec=SECTIONS[i];
+    var pct=Math.round(((i+1)/SECTIONS.length)*100);
+    var count=(foundCounts[sec.key]||0);
+    updateProgress(pct,sec.icon+' '+sec.name+' 完成','发现 '+count+' 个问题');
+    await sleep(50);
+  }
+
+  var filtered=getIssuesForMode(issues,mode);
+  updateProgress(100,'✅ 扫描完成！共发现 '+filtered.length+' 个问题','点击查看详细信息');
+  return filtered;
+}
+
+// ===== 渲染结果 =====
+function renderResults(issues){
+  allIssues=issues||[];
+  if(statsCard) statsCard.style.display='block';
+
+  var fatal=0,err=0,warn=0,info=0;
+  for(var i=0;i<allIssues.length;i++){
+    if(allIssues[i].severity==='fatal') fatal++;
+    else if(allIssues[i].severity==='error') err++;
+    else if(allIssues[i].severity==='warning') warn++;
+    else info++;
+  }
+  var total=allIssues.length;
+  var score=Math.max(0,Math.min(100,100-fatal*25-err*10-warn*3-info*1));
+
+  $('statFatal').textContent=fatal;
+  $('statError').textContent=err;
+  $('statWarn').textContent=warn;
+  $('statInfo').textContent=info;
+  $('statTotal').textContent=total;
+  $('statScore').textContent=score;
+
+  var scoreEl=$('statScore');
+  if(scoreEl) scoreEl.style.color=score>=80?'var(--success)':score>=50?'var(--warning)':'var(--danger)';
+
+  renderIssueList();
+  showPreview();
+}
+
+function renderIssueList(){
+  var filtered=currentFilter==='all'?allIssues:allIssues.filter(function(i){return i.severity===currentFilter;});
+  var order={fatal:0,error:1,warning:2,info:3};
+  filtered.sort(function(a,b){return order[a.severity]-order[b.severity]||a.id-b.id;});
+
+  if(filtered.length===0){
+    issueList.innerHTML='<div style="text-align:center;padding:30px;color:var(--success);font-size:1.1rem;font-weight:700;">🎉 未发现问题！代码质量优秀。</div>';
+    return;
+  }
+
+  var html='';
+  for(var i=0;i<filtered.length;i++){
+    var issue=filtered[i];
+    var badgeClass={fatal:'badge-fatal',error:'badge-error',warning:'badge-warning',info:'badge-info'}[issue.severity]||'badge-info';
+    var sevText={fatal:'致命',error:'错误',warning:'警告',info:'建议'}[issue.severity]||'建议';
+    var fixHtml=issue.fix?'<div class="issue-fix"><strong>💡 修复建议：</strong>'+escapeHtml(issue.fix).replace(/\n/g,'<br>')+'</div>':'';
+    var codeHtml=issue.code?'<div class="issue-code">'+escapeHtml(issue.code)+'</div>':'';
+    var dfHtml=issue.dataFlow?'<div class="dataflow-chain">🔗 数据流: '+escapeHtml(issue.dataFlow)+'</div>':'';
+    var cweHtml=issue.cwe?'<span>🏷️ '+issue.cwe+'</span>':'';
+    var lineHtml=issue.line?'<span>📍 第 '+issue.line+' 行</span>':'';
+    var secInfo=null;
+    for(var si=0;si<SECTIONS.length;si++){if(SECTIONS[si].key===issue.section){secInfo=SECTIONS[si];break;}}
+    var secName=secInfo?(secInfo.icon+' '+secInfo.name):(issue.section||'');
+    html+='<div class="issue-item severity-'+issue.severity+'">'+
+      '<div class="issue-header"><div class="issue-title">'+escapeHtml(issue.title)+'</div><span class="issue-badge '+badgeClass+'">'+sevText+'</span></div>'+
+      '<div class="issue-desc">'+escapeHtml(issue.desc)+'</div>'+
+      codeHtml+dfHtml+
+      '<div class="issue-meta"><span>📂 '+secName+'</span>'+lineHtml+cweHtml+'</div>'+
+      fixHtml+'</div>';
+  }
+  issueList.innerHTML=html;
+}
+
+// ===== 预览 =====
+function showPreview(){
+  if(!previewCard) return;
+  previewCard.style.display='block';
+  try{
+    var blob=new Blob([currentContent],{type:'text/html'});
+    var url=URL.createObjectURL(blob);
+    if(renderFrame) renderFrame.src=url;
+    if(codeBlock) codeBlock.textContent=currentContent;
+  }catch(e){
+    console.error('预览失败:',e);
+  }
+}
+
+// ===== 筛选 Tab =====
+var filterTabs=document.querySelectorAll('.filter-tab');
+for(var ft2=0;ft2<filterTabs.length;ft2++){
+  filterTabs[ft2].addEventListener('click',function(){
+    for(var i=0;i<filterTabs.length;i++){filterTabs[i].classList.remove('active');}
+    this.classList.add('active');
+    currentFilter=this.getAttribute('data-filter')||'all';
+    renderIssueList();
+  });
+}
+
+// ===== 导出报告 =====
+function generateReport(format){
+  if(!allIssues || allIssues.length===0){showToast('⚠️ 暂无扫描结果');return;}
+  var timestamp=new Date().toLocaleString('zh-CN');
+  var filename=currentFile?currentFile.name:'unknown.html';
+  var fatal=0,err=0,warn=0,info=0;
+  for(var i=0;i<allIssues.length;i++){
+    if(allIssues[i].severity==='fatal')fatal++;
+    else if(allIssues[i].severity==='error')err++;
+    else if(allIssues[i].severity==='warning')warn++;
+    else info++;
+  }
+  var score=Math.max(0,100-fatal*25-err*10-warn*3-info*1);
+  var order={fatal:0,error:1,warning:2,info:3};
+
+  if(format==='json'){
+    var data={filename:filename,timestamp:timestamp,summary:{fatal:fatal,error:err,warning:warn,info:info,total:allIssues.length,score:score},issues:allIssues};
+    downloadFile(JSON.stringify(data,null,2),'code-check-report.json','application/json');
+  }
+  else if(format==='markdown'){
+    var md='# 🛡️ HTML 代码自检报告\n\n**文件:** '+filename+'  \n**时间:** '+timestamp+'  \n**安全评分:** '+score+'/100  \n\n';
+    md+='## 📊 统计\n\n| 致命 | 错误 | 警告 | 建议 | 总计 |\n|---|---|---|---|---|\n| '+fatal+' | '+err+' | '+warn+' | '+info+' | '+allIssues.length+' |\n\n';
+    md+='## 📋 问题详情\n\n';
+    var sorted=allIssues.slice().sort(function(a,b){return order[a.severity]-order[b.severity]||a.id-b.id;});
+    for(var m=0;m<sorted.length;m++){
+      md+='### '+(m+1)+'. ['+sorted[m].severity.toUpperCase()+'] '+sorted[m].title+'\n\n';
+      md+='- **分区:** '+sorted[m].section+'\n- **描述:** '+sorted[m].desc+'\n';
+      if(sorted[m].line) md+='- **行号:** '+sorted[m].line+'\n';
+      if(sorted[m].cwe) md+='- **CWE:** '+sorted[m].cwe+'\n';
+      if(sorted[m].fix) md+='- **修复:** '+sorted[m].fix.replace(/\n/g,' ')+'\n';
+      md+='\n';
+    }
+    downloadFile(md,'code-check-report.md','text/markdown');
+  }
+  else if(format==='html'){
+    var h='<!DOCTYPE html><html lang="zh"><head><meta charset="UTF-8"><title>代码自检报告</title>';
+    h+='<style>body{font-family:sans-serif;max-width:900px;margin:0 auto;padding:20px;color:#1f2937;}.item{border-left:4px solid #ccc;padding:10px;margin:8px 0;background:#f9fafb;}</style></head><body>';
+    h+='<h1>🛡️ HTML 代码自检报告</h1>';
+    h+='<p><strong>文件:</strong> '+filename+'</p><p><strong>时间:</strong> '+timestamp+'</p>';
+    h+='<p><strong>安全评分:</strong> '+score+'/100</p>';
+    h+='<h2>📊 统计</h2><p>致命:'+fatal+' | 错误:'+err+' | 警告:'+warn+' | 建议:'+info+' | 总计:'+allIssues.length+'</p>';
+    var colors={fatal:'#dc2626',error:'#ea580c',warning:'#d97706',info:'#0891b2'};
+    var sorted2=allIssues.slice().sort(function(a,b){return order[a.severity]-order[b.severity]||a.id-b.id;});
+    for(var hi=0;hi<sorted2.length;hi++){
+      h+='<div class="item" style="border-left-color:'+colors[sorted2[hi].severity]+'">';
+      h+='<h3>['+sorted2[hi].severity.toUpperCase()+'] '+sorted2[hi].title+'</h3>';
+      h+='<p>'+sorted2[hi].desc+'</p>';
+      if(sorted2[hi].fix) h+='<p><strong>💡 修复:</strong> '+sorted2[hi].fix.replace(/\n/g,'<br>')+'</p>';
+      h+='</div>';
+    }
+    h+='</body></html>';
+    downloadFile(h,'code-check-report.html','text/html');
+  }
+  else if(format==='clipboard'){
+    var text='🛡️ HTML 代码自检报告\n文件: '+filename+'\n时间: '+timestamp+'\n安全评分: '+score+'/100\n\n';
+    text+='统计: 致命'+fatal+' | 错误'+err+' | 警告'+warn+' | 建议'+info+' | 总计'+allIssues.length+'\n\n';
+    var sorted3=allIssues.slice().sort(function(a,b){return order[a.severity]-order[b.severity]||a.id-b.id;});
+    for(var ci=0;ci<sorted3.length;ci++){
+      text+=(ci+1)+'. ['+sorted3[ci].severity.toUpperCase()+'] '+sorted3[ci].title+'\n   '+sorted3[ci].desc+'\n\n';
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){showToast('✅ 已复制到剪贴板');})
+        .catch(function(){showToast('⚠️ 剪贴板写入失败');});
+    }else{
+      showToast('⚠️ 当前环境不支持剪贴板');
+    }
+  }
+}
+
+function downloadFile(content,filename,mime){
+  try{
+    var blob=new Blob([content],{type:mime});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');
+    a.href=url;
+    a.download=filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('✅ 报告已导出: '+filename);
+  }catch(e){
+    console.error('导出失败:',e);
+    showToast('❌ 导出失败: '+e.message);
+  }
+}
+
+// ===== 导出菜单 =====
+var btnExport=$('btnExport');
+if(btnExport){
+  btnExport.addEventListener('click',function(e){
+    if(e) e.stopPropagation();
+    if(exportMenu) exportMenu.classList.toggle('open');
+  });
+}
+document.addEventListener('click',function(e){
+  if(!exportMenu) return;
+  if(e && e.target && !exportMenu.contains(e.target) && e.target!==btnExport){
+    exportMenu.classList.remove('open');
+  }
+},true);
+var exportBtns=exportMenu?exportMenu.querySelectorAll('button'):[];
+for(var eb=0;eb<exportBtns.length;eb++){
+  exportBtns[eb].addEventListener('click',function(){
+    if(this && this.getAttribute){ generateReport(this.getAttribute('data-format')); }
+    if(exportMenu) exportMenu.classList.remove('open');
+  });
+}
+
+// ===== 预览 Tab =====
+var viewTabs=document.querySelectorAll('.view-tab');
+for(var vt=0;vt<viewTabs.length;vt++){
+  viewTabs[vt].addEventListener('click',function(){
+    for(var i=0;i<viewTabs.length;i++){viewTabs[i].classList.remove('active');}
+    this.classList.add('active');
+    var view=this.getAttribute('data-view');
+    if(view==='render'){
+      if($('renderView')) $('renderView').style.display='block';
+      if($('codeView')) $('codeView').style.display='none';
+    }else{
+      if($('renderView')) $('renderView').style.display='none';
+      if($('codeView')) $('codeView').style.display='block';
+    }
+  });
+}
+
+// ===== 解锁按钮（核心修复：用 removeAttribute） =====
+function unlockButtons(){
+  if(btnBasic){ btnBasic.removeAttribute('disabled'); }
+  if(btnDeep){ btnDeep.removeAttribute('disabled'); }
+  if(btnUltra){ btnUltra.removeAttribute('disabled'); }
+}
+
+function lockButtons(){
+  if(btnBasic){ btnBasic.setAttribute('disabled','disabled'); }
+  if(btnDeep){ btnDeep.setAttribute('disabled','disabled'); }
+  if(btnUltra){ btnUltra.setAttribute('disabled','disabled'); }
+}
+
+// ===== 扫描触发 =====
+async function startScan(mode){
+  if(isScanning){showToast('⚠️ 正在扫描中，请等待...');return;}
+  if(!currentFile || !currentContent){showToast('⚠️ 请先选择文件');return;}
+
+  isScanning=true;
+  lockButtons();
+  if(statsCard) statsCard.style.display='none';
+  if(previewCard) previewCard.style.display='none';
+  if(progressArea) progressArea.style.display='block';
+  if(progressFill) progressFill.style.width='0%';
+  var modeLabel={basic:'基础检查',deep:'详细检查',ultra:'超详细检测'}[mode]||mode;
+  if(progressLabel) progressLabel.textContent='正在执行: '+modeLabel+'...';
+  if(progressDetail) progressDetail.textContent='';
+
+  try{
+    var issues=await scanWithProgress(currentContent,mode);
+    renderResults(issues);
+  }catch(e){
+    updateProgress(0,'❌ 扫描出错: '+e.message,'');
+    console.error(e);
+    showToast('❌ 扫描出错: '+e.message);
+  }
+
+  isScanning=false;
+  unlockButtons();
+}
+
+if(btnBasic) btnBasic.addEventListener('click',function(){startScan('basic');});
+if(btnDeep) btnDeep.addEventListener('click',function(){startScan('deep');});
+if(btnUltra) btnUltra.addEventListener('click',function(){startScan('ultra');});
+
+// ===== 文件上传（V5 终极兼容方案） =====
+// 方案：label 点击 → 触发隐藏的 input → change 事件 → 读取文件 → 解锁按钮
+// 关键：用 removeAttribute('disabled') 而非 .disabled=false
+// 关键：用 this.files 兜底 e.target.files
+// 关键：文件读取完成后才解锁按钮（确保内容可用）
+// 关键：setTimeout 双保险，防止任何异常导致按钮永久锁定
+
+function handleFileSelect(file){
+  if(!file){
+    showToast('⚠️ 未选择文件');
+    return;
+  }
+  if(file.size > 5*1024*1024){
+    showToast('❌ 文件过大，最大支持 5MB');
+    return;
+  }
+
+  currentFile = file;
+  if(fileInfo){
+    fileInfo.style.display = 'block';
+    fileInfo.textContent = '✅ 已选择：'+file.name+'（'+(file.size/1024).toFixed(1)+' KB）';
+  }
+
+  // 读取文件
+  if(typeof FileReader !== 'undefined'){
+    var reader = new FileReader();
+    reader.onload = function(ev){
+      try{
+        currentContent = (ev && ev.target && ev.target.result) || '';
+        showToast('✅ 文件读取成功，可以开始扫描');
+        console.log('✅ 文件已加载:',file.name,'('+currentContent.length+' 字符)');
+        unlockButtons(); // 读取成功后解锁
+      }catch(err){
+        console.error('读取回调出错:',err);
+        showToast('❌ 文件处理出错: '+err.message);
+      }
+    };
+    reader.onerror = function(){
+      showToast('❌ 文件读取失败');
+      console.error('FileReader 错误');
+    };
+    try{
+      reader.readAsText(file);
+    }catch(err){
+      showToast('❌ 读取失败: '+err.message);
+    }
+  }else{
+    showToast('❌ 浏览器不支持 FileReader');
+  }
+}
+
+// change 事件
+if(fileInput){
+  fileInput.addEventListener('change',function(e){
+    try{
+      var files = (e && e.target && e.target.files) || this.files || null;
+      var file = files && files.length>0 ? files[0] : null;
+      handleFileSelect(file);
+    }catch(err){
+      console.error('change 事件出错:',err);
+      showToast('❌ 上传出错: '+err.message);
+    }
+  });
+}
+
+// 双保险：3 秒后如果文件已选但按钮仍禁用，强制解锁
+setTimeout(function(){
+  try{
+    if(currentFile && currentContent && btnUltra && btnUltra.hasAttribute('disabled')){
+      console.log('⚠️ 双保险触发：强制解锁按钮');
+      unlockButtons();
+    }
+  }catch(e){}
+}, 3000);
+
+// 防止 iOS/小米浏览器 上 input 的某些默认行为
+if(fileInput){
+  fileInput.addEventListener('click',function(e){
+    // 不做任何阻止，让浏览器原生处理
+  });
+}
+
+// label 的 click 事件（小米浏览器兼容）
+if(uploadBtn){
+  uploadBtn.addEventListener('click',function(e){
+    try{
+      // 小米浏览器有时需要手动触发
+      if(fileInput && fileInput.click){
+        // 不阻止默认行为，让 label 自然触发
+      }
+    }catch(err){
+      console.error('uploadBtn click 出错:',err);
+    }
+  });
+}
+
+})();
+</script>
+</body>
+</html>

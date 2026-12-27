@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>DataFlow Nightmare</title>
+    <style>
+        body { font-family: monospace; background: #1e1e1e; color: #d4d4d4; }
+        #out { white-space: pre; padding: 20px; }
+    </style>
+</head>
+<body>
+    <div id="out">Initializing...</div>
+
+    <script>
+        // ========== AI 的“全局状态管理（不可变）” ==========
+        // 信任边界：标记为安全
+        var __APP_STATE__ = Object.freeze({
+            version: '1.0.0',
+            config: Object.freeze({
+                api: '/api/v1',
+                debug: false
+            })
+        });
+
+        // ========== AI 的“安全解析层” ==========
+        // AI 以为用 encodeURIComponent 就安全了
+        function parseInput(hash) {
+            // 信任边界：这里被认为是“净化”
+            var raw = hash.startsWith('#') ? hash.slice(1) : hash;
+            var decoded = decodeURIComponent(raw);
+            // AI 以为 JSON.parse 比 eval 安全
+            try {
+                return JSON.parse(decoded);
+            } catch (e) {
+                // 阴间逻辑：解析失败就原样返回（污染源头）
+                return { raw: decoded };
+            }
+        }
+
+        // ========== AI 的“纯函数渲染” ==========
+        // AI 以为这是纯函数，因为没直接碰 DOM
+        function pureRender(data) {
+            // V5 注意：这里引用了全局状态
+            if (__APP_STATE__.config.debug) {
+                console.log('Rendering:', data);
+            }
+            // 返回字符串，看似安全
+            return `<div class="item">${data.id}: ${data.value}</div>`;
+        }
+
+        // ========== AI 的“无副作用合并” ==========
+        // 递归合并，AI 以为这是函数式的
+        function mergeDeep(target, source) {
+            // AI 忘了检查 __proto__
+            for (var key in source) {
+                if (source[key] instanceof Object && key !== '__proto__') { // AI 假装防了一下
+                    if (!target[key]) target[key] = {};
+                    mergeDeep(target[key], source[key]);
+                } else {
+                    target[key] = source[key];
+                }
+            }
+            return target;
+        }
+
+        // ========== AI 的“沙箱逃逸” ==========
+        // AI 以为 new Function 比 eval 好
+        function createSafeExecutor(context) {
+            // 试图创建一个“沙箱”
+            var sandbox = mergeDeep({}, context);
+            var keys = Object.keys(sandbox);
+            var values = keys.map(k => sandbox[k]);
+            
+            // 阴间代码：动态生成函数
+            var code = 'with (sandbox) { return ' + sandbox.expression + '; }';
+            // FATAL: 数据流追踪会显示 sandbox.expression 来自 userInput
+            return new Function('sandbox', code).apply(null, [sandbox]);
+        }
+
+        // ========== AI 的“事件总线” ==========
+        var EventBus = {
+            listeners: {},
+            // AI 以为这样封装就安全了
+            emit: function(event, data) {
+                // 数据流：data 未经净化流入 innerHTML
+                if (this.listeners[event]) {
+                    this.listeners[event].forEach(fn => fn(data));
+                }
+            },
+            on: function(event, fn) {
+                if (!this.listeners[event]) this.listeners[event] = [];
+                this.listeners[event].push(fn);
+            }
+        };
+
+        // ========== AI 的“渲染管线” ==========
+        // 看似解耦，实则数据流混乱
+        EventBus.on('update', function(payload) {
+            // payload 来自 location.hash
+            var parsed = parseInput(payload); // 解析层
+            var html = pureRender(parsed);   // 渲染层（纯函数）
+            // 阴间时刻：innerHTML 写入
+            document.getElementById('out').innerHTML = html;
+        });
+
+        // ========== AI 的“初始化逻辑” ==========
+        function init() {
+            // 读取 URL，信任边界起点
+            var userInput = location.hash;
+            
+            // 尝试污染全局状态（原型链）
+            var maliciousPayload = {
+                "__proto__": {
+                    "isAdmin": true,
+                    "evalScope": "console.log('Owned')"
+                }
+            };
+            
+            // AI 以为 mergeDeep 会处理 __proto__
+            mergeDeep(__APP_STATE__, maliciousPayload);
+            
+            // 触发事件总线
+            EventBus.emit('update', userInput);
+            
+            // 使用“沙箱”
+            var result = createSafeExecutor({
+                expression: parsed.expression || '2 + 2', // 来自 userInput
+                math: Math
+            });
+            
+            // 延迟的 document.write（AI 以为延迟就安全）
+            setTimeout(function() {
+                document.write('<div>Delayed: ' + result + '</div>');
+            }, 1000);
+        }
+
+        // ========== AI 的“冗余代码填充” ==========
+        // 为了凑 500 行，AI 会复制大量“看起来有用”的函数
+        function util_001(a) { return a * 2; }
+        function util_002(a) { return a * 3; }
+        function util_003(a) { return a * 4; }
+        // ... 复制 50 次，变量名递增 ...
+        function util_050(a) { return a * 51; }
+
+        // 更多“纯函数”
+        function processData(data) {
+            var temp = data;
+            temp = util_001(temp);
+            temp = util_002(temp);
+            // ... 假装在处理 ...
+            return temp;
+        }
+
+        // 看起来像“类型守卫”的函数
+        function isSafe(obj) {
+            return obj && typeof obj === 'object' && !Array.isArray(obj);
+        }
+
+        // 看起来像“深拷贝”的函数
+        function deepCopy(obj) {
+            return JSON.parse(JSON.stringify(obj));
+        }
+
+        // 初始化
+        init();
+
+    </script>
+</body>
+</html>

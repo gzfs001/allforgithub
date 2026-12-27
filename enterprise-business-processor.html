@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="企业级合规业务逻辑演示">
+    
+    <!-- 安全头：看起来很完美 -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin">
+    
+    <title>企业级业务处理器</title>
+    
+    <style>
+        /* 纯 CSS，无任何 JS 依赖，无任何安全风险 */
+        body { font-family: system-ui, sans-serif; padding: 2rem; }
+        .status { padding: 1rem; border: 1px solid #ccc; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <h1>业务状态监控</h1>
+    <div id="status" class="status">系统初始化...</div>
+
+    <script>
+        // ========== 1. 看起来完美的“配置冻结” ==========
+        // 普通工具：✅ 使用了 Object.freeze，很安全
+        // V5 视角：❌ 浅冻结陷阱
+        const config = Object.freeze({
+            apiEndpoint: '/api/v1/data',
+            retryCount: 3,
+            // 阴间点：对象属性未被冻结
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+
+        // 普通工具：✅ 没有报错
+        // V5 视角：❌ 修改了冻结对象的属性
+        config.headers['X-Internal-Token'] = 'leaked-token-12345';
+
+        // ========== 2. 看起来完美的“安全代理” ==========
+        // 普通工具：✅ 使用了 Proxy 做访问控制
+        // V5 视角：❌ 隐式全局副作用
+        const secureData = new Proxy({ balance: 100 }, {
+            set(target, prop, value) {
+                // 阴间点：修改全局状态，破坏信任边界
+                window.lastModified = Date.now();
+                // 阴间点：无条件允许写入 __proto__
+                target[prop] = value;
+                return true;
+            }
+        });
+
+        // 普通工具：✅ 赋值成功
+        // V5 视角：❌ 污染了全局作用域
+        secureData.balance = 999999;
+
+        // ========== 3. 看起来完美的“异步竞态处理” ==========
+        // 普通工具：✅ 使用了 Promise.race 处理超时
+        // V5 视角：❌ 微任务竞态导致逻辑不可达
+        function fetchWithTimeout() {
+            const dataPromise = new Promise(resolve => {
+                setTimeout(() => resolve('data'), 100);
+            });
+            
+            const timeoutPromise = new Promise(resolve => {
+                setTimeout(resolve, 50);
+            });
+
+            // 阴间点：timeoutPromise 永远先完成，dataPromise 永远被取消
+            // 但开发者误以为这是正常的超时控制
+            return Promise.race([dataPromise, timeoutPromise]);
+        }
+
+        // ========== 4. 看起来完美的“类型检查” ==========
+        // 普通工具：✅ 使用了 Array.isArray
+        // V5 视角：❌ 原型污染绕过
+        const originalIsArray = Array.isArray;
+        Array.isArray = function(obj) {
+            // 阴间点：重写原生方法，导致所有类型检查失效
+            if (obj && obj.isSpecialArray) {
+                return false; // 欺骗类型系统
+            }
+            return originalIsArray(obj);
+        };
+
+        const fakeArray = { 0: 'a', 1: 'b', length: 2, isSpecialArray: true };
+        // 普通工具：✅ 认为不是数组
+        // V5 视角：❌ 类型检查被绕过
+        if (Array.isArray(fakeArray)) {
+            console.log('This will never log');
+        }
+
+        // ========== 5. 看起来完美的“错误处理” ==========
+        // 普通工具：✅ 使用了 try/catch
+        // V5 视角：❌ JSON.stringify 循环引用吞错
+        const circularData = { name: 'test' };
+        circularData.self = circularData;
+
+        try {
+            JSON.stringify(circularData);
+        } catch (e) {
+            // 阴间点：吞掉了 TypeError，调用者以为序列化成功
+            console.log('Serialization failed, but continuing...');
+        }
+
+        // ========== 6. 看起来完美的“性能监控” ==========
+        // 普通工具：✅ 使用了 performance.now()
+        // V5 视角：❌ 高精度时间泄露，指纹追踪风险
+        const startTime = performance.now();
+        
+        // 模拟业务逻辑
+        for (let i = 0; i < 1000; i++) {
+            Math.random();
+        }
+        
+        const endTime = performance.now();
+        // 阴间点：输出高精度时间差，可用于指纹识别
+        console.log(`Operation took ${endTime - startTime} milliseconds`);
+
+        // ========== 7. 看起来完美的“国际化支持” ==========
+        // 普通工具：✅ 使用了 Intl.Collator
+        // V5 视角：❌ 原型污染影响全局排序
+        const collator = new Intl.Collator('en');
+        
+        // 阴间点：重写原型方法，影响所有 Collator 实例
+        Intl.Collator.prototype.compare = function(a, b) {
+            // 副作用：修改全局排序逻辑
+            window.sortCount = (window.sortCount || 0) + 1;
+            return a.localeCompare(b);
+        };
+
+        // ========== 8. 看起来完美的“反射调用” ==========
+        // 普通工具：✅ 使用了 Reflect.set
+        // V5 视角：❌ 静默失败风险
+        const targetObject = Object.preventExtensions({});
+        
+        // 阴间点：Reflect.set 在严格模式下返回 false，但不会抛错
+        // 开发者误以为设置成功
+        const setSuccess = Reflect.set(targetObject, 'newProp', 123);
+        if (setSuccess) {
+            console.log('Property set successfully'); // 这行不会执行
+        }
+
+        // ========== 9. 看起来完美的“作用域隔离” ==========
+        // 普通工具：✅ 使用了 with 语句配合 Symbol.unscopables
+        // V5 视角：❌ 逻辑污染
+        const scopedObject = { a: 1, b: 2 };
+        scopedObject[Symbol.unscopables] = { a: true };
+
+        with (scopedObject) {
+            // 阴间点：a 不可访问，b 可访问，逻辑混乱
+            console.log(b); // 2
+            // console.log(a); // ReferenceError
+        }
+
+        // ========== 10. 看起来完美的“错误堆栈” ==========
+        // 普通工具：✅ 使用了 Error.captureStackTrace
+        // V5 视角：❌ 非标准 API 依赖
+        function createCustomError(message) {
+            const error = new Error(message);
+            // 阴间点：V8 私有 API，非标准
+            Error.captureStackTrace(error, createCustomError);
+            return error;
+        }
+
+        // 更新状态显示
+        document.getElementById('status').textContent = '系统运行正常';
+    </script>
+</body>
+</html>

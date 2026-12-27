@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gongzhan OS 16</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Segoe UI', 'PingFang SC', sans-serif; background: #0f172a; color: #fff; overflow: hidden; height: 100vh; }
+        
+        /* 状态栏 */
+        .status-bar { height: 24px; background: #020617; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 12px; }
+        .status-left { display: flex; align-items: center; gap: 6px; }
+        .status-right { display: flex; align-items: center; gap: 6px; }
+        .signal, .wifi, .battery { font-size: 14px; }
+        
+        /* 顶部标题栏 */
+        .header { height: 48px; background: #020617; display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid #1e293b; }
+        .logo { font-weight: bold; font-size: 16px; color: #38bdf8; }
+        
+        /* 锁屏/桌面背景 */
+        .lock-screen, .desktop { position: absolute; top: 0; left: 0; width: 100%; height: calc(100% - 72px); background: linear-gradient(135deg, #0f172a, #1e293b); display: flex; flex-direction: column; justify-content: center; align-items: center; transition: transform 0.3s; }
+        .desktop { display: none; }
+        .time-display { font-size: 96px; font-weight: 300; letter-spacing: -2px; margin-bottom: 8px; }
+        .date-display { font-size: 20px; opacity: 0.8; margin-bottom: 40px; }
+        .unlock-hint { font-size: 16px; opacity: 0.6; animation: pulse 2s infinite; }
+        
+        @keyframes pulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+        
+        /* 底部 Dock */
+        .dock { position: absolute; bottom: 0; left: 0; width: 100%; height: 72px; background: rgba(2, 6, 23, 0.9); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: space-around; padding: 0 16px; border-top: 1px solid #1e293b; }
+        .dock-icon { width: 48px; height: 48px; border-radius: 12px; background: linear-gradient(135deg, #334155, #475569); display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; }
+        .dock-icon.lock { background: linear-gradient(135deg, #dc2626, #ef4444); }
+        
+        /* 多任务 */
+        .multitask { position: absolute; bottom: 72px; left: 0; width: 100%; background: rgba(2, 6, 23, 0.95); backdrop-filter: blur(10px); display: none; flex-direction: column; padding: 16px; gap: 12px; }
+        .multitask-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .multitask-title { font-size: 16px; font-weight: bold; }
+        .multitask-clear { background: #dc2626; padding: 4px 12px; border-radius: 8px; font-size: 12px; cursor: pointer; }
+        .multitask-cards { display: flex; gap: 12px; overflow-x: auto; }
+        .multitask-card { min-width: 120px; height: 80px; background: #1e293b; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 14px; cursor: pointer; position: relative; }
+        .multitask-card .close { position: absolute; top: -8px; right: -8px; width: 20px; height: 20px; background: #dc2626; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; cursor: pointer; }
+        
+        /* 应用网格 */
+        .app-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 16px; width: 100%; max-width: 400px; }
+        .app-item { width: 64px; height: 64px; border-radius: 16px; background: linear-gradient(135deg, #334155, #475569); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; cursor: pointer; margin: 0 auto; }
+        .app-item span { margin-top: 4px; text-align: center; }
+        
+        /* 设置页面 */
+        .settings-page { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #0f172a; display: none; flex-direction: column; padding: 72px 16px 72px; }
+        .settings-header { position: fixed; top: 72px; left: 0; width: 100%; background: #020617; padding: 12px 16px; border-bottom: 1px solid #1e293b; display: flex; align-items: center; }
+        .settings-back { font-size: 20px; cursor: pointer; margin-right: 12px; }
+        .settings-title { font-size: 18px; font-weight: bold; }
+        .settings-list { list-style: none; margin-top: 16px; }
+        .settings-item { padding: 16px; border-bottom: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+        .settings-item:hover { background: #1e293b; border-radius: 8px; }
+        .settings-sub { font-size: 14px; opacity: 0.7; }
+        
+        /* 设置子页面 */
+        .settings-subpage { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #0f172a; display: none; flex-direction: column; padding: 72px 16px 72px; }
+        .settings-subpage-header { position: fixed; top: 72px; left: 0; width: 100%; background: #020617; padding: 12px 16px; border-bottom: 1px solid #1e293b; display: flex; align-items: center; }
+        .settings-subpage-back { font-size: 20px; cursor: pointer; margin-right: 12px; }
+        .settings-subpage-title { font-size: 18px; font-weight: bold; }
+        .settings-content { margin-top: 16px; }
+        .setting-row { display: flex; align-items: center; justify-content: space-between; padding: 16px 0; border-bottom: 1px solid #1e293b; }
+        .setting-label { font-size: 16px; }
+        .setting-value { font-size: 14px; opacity: 0.7; }
+        .slider { width: 100%; height: 6px; background: #334155; border-radius: 3px; position: relative; margin-top: 8px; }
+        .slider-thumb { width: 16px; height: 16px; background: #38bdf8; border-radius: 50%; position: absolute; top: -5px; left: 50%; cursor: pointer; }
+        .toggle { width: 40px; height: 20px; background: #334155; border-radius: 10px; position: relative; cursor: pointer; }
+        .toggle.active { background: #38bdf8; }
+        .toggle::after { content: ''; width: 16px; height: 16px; background: #fff; border-radius: 50%; position: absolute; top: 2px; left: 2px; transition: left 0.2s; }
+        .toggle.active::after { left: 22px; }
+        .btn { padding: 8px 16px; background: #38bdf8; border-radius: 8px; font-size: 14px; cursor: pointer; margin-top: 8px; text-align: center; }
+        .btn.danger { background: #dc2626; }
+        
+        /* 密码验证弹窗 */
+        .password-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 1000; }
+        .password-input { display: flex; gap: 8px; margin: 16px 0; }
+        .password-digit { width: 40px; height: 40px; background: #1e293b; border: 1px solid #334155; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 20px; color: #fff; cursor: pointer; }
+        .password-digit.active { border-color: #38bdf8; }
+        .password-error { color: #dc2626; font-size: 14px; margin-top: 8px; display: none; }
+        
+        /* Toast 提示 */
+        .toast { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); padding: 8px 16px; border-radius: 8px; font-size: 14px; display: none; z-index: 1000; }
+        
+        /* 应用商店 */
+        .store-search { width: 100%; padding: 12px; background: #1e293b; border-radius: 12px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+        .store-search input { flex: 1; background: transparent; border: none; color: #fff; font-size: 16px; outline: none; }
+        .store-list { display: flex; flex-direction: column; gap: 12px; }
+        .store-app { display: flex; align-items: center; padding: 12px; background: #1e293b; border-radius: 12px; cursor: pointer; }
+        .store-app-icon { width: 40px; height: 40px; border-radius: 8px; background: linear-gradient(135deg, #334155, #475569); margin-right: 12px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+        .store-app-info { flex: 1; }
+        .store-app-name { font-size: 16px; }
+        .store-app-desc { font-size: 12px; opacity: 0.7; margin-top: 2px; }
+        .store-install-btn { padding: 6px 12px; background: #38bdf8; border-radius: 8px; font-size: 12px; cursor: pointer; }
+        .store-install-btn.installed { background: #10b981; }
+        .store-install-btn.downloading { background: #f59e0b; }
+        
+        /* 安装进度页 */
+        .install-progress { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #020617; display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 1000; }
+        .install-app-icon { width: 64px; height: 64px; border-radius: 16px; background: linear-gradient(135deg, #334155, #475569); margin-bottom: 16px; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+        .install-app-name { font-size: 20px; font-weight: bold; margin-bottom: 8px; }
+        .install-permission { font-size: 14px; opacity: 0.7; margin-bottom: 16px; text-align: center; }
+        .install-progress-bar { width: 200px; height: 6px; background: #334155; border-radius: 3px; margin-bottom: 8px; overflow: hidden; }
+        .install-progress-fill { height: 100%; background: #38bdf8; width: 0%; transition: width 0.3s; }
+        .install-progress-text { font-size: 12px; opacity: 0.7; }
+        
+        /* 游戏容器 */
+        .game-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #0f172a; display: none; flex-direction: column; padding: 72px 16px 72px; z-index: 100; }
+        .game-header { position: fixed; top: 72px; left: 0; width: 100%; background: #020617; padding: 12px 16px; border-bottom: 1px solid #1e293b; display: flex; align-items: center; }
+        .game-back { font-size: 20px; cursor: pointer; margin-right: 12px; }
+        .game-title { font-size: 18px; font-weight: bold; }
+        .game-content { margin-top: 16px; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        
+        /* 秒表 */
+        .stopwatch-display { font-size: 48px; font-weight: 300; margin: 16px 0; }
+        .stopwatch-controls { display: flex; gap: 8px; margin: 16px 0; }
+        .stopwatch-btn { padding: 8px 16px; background: #38bdf8; border-radius: 8px; font-size: 14px; cursor: pointer; }
+        .stopwatch-btn.stop { background: #dc2626; }
+        .stopwatch-btn.lap { background: #f59e0b; }
+        .stopwatch-laps { margin-top: 16px; max-height: 150px; overflow-y: auto; width: 100%; }
+        .stopwatch-lap { padding: 8px; border-bottom: 1px solid #1e293b; display: flex; justify-content: space-between; }
+        
+        /* 画板 */
+        .canvas-container { width: 100%; height: 300px; background: #fff; border-radius: 12px; margin: 16px 0; overflow: hidden; position: relative; }
+        canvas { width: 100%; height: 100%; cursor: crosshair; }
+        .canvas-tools { display: flex; gap: 8px; margin: 16px 0; }
+        .canvas-tool { width: 32px; height: 32px; border-radius: 8px; background: #334155; display: flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer; }
+        .canvas-tool.active { background: #38bdf8; }
+        .canvas-color { width: 24px; height: 24px; border-radius: 50%; cursor: pointer; margin: 0 4px; }
+        
+        /* 天气 */
+        .weather-current { font-size: 32px; font-weight: bold; margin: 16px 0; }
+        .weather-desc { font-size: 16px; opacity: 0.7; margin-bottom: 16px; }
+        .weather-forecast { display: flex; gap: 16px; margin-top: 16px; overflow-x: auto; }
+        .weather-day { min-width: 80px; text-align: center; padding: 8px; background: #1e293b; border-radius: 8px; }
+        .weather-day-temp { font-size: 16px; font-weight: bold; margin-top: 4px; }
+        
+        /* 抖音 */
+        .douyin-container { width: 100%; height: 300px; background: #000; border-radius: 12px; margin: 16px 0; overflow: hidden; position: relative; }
+        .douyin-video { width: 100%; height: 100%; background: url('https://picsum.photos/400/300') center/cover no-repeat; }
+        .douyin-controls { position: absolute; bottom: 16px; left: 0; width: 100%; display: flex; justify-content: center; gap: 16px; }
+        .douyin-btn { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.2); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; font-size: 20px; color: #fff; cursor: pointer; }
+        
+        /* 电源管理 */
+        .power-options { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
+        .power-option { padding: 16px; background: #1e293b; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+        .power-option:hover { background: #334155; }
+        
+        /* 进度环 */
+        .progress-ring { width: 60px; height: 60px; border-radius: 50%; background: conic-gradient(#38bdf8 0deg, #334155 0deg); display: flex; align-items: center; justify-content: center; font-size: 12px; }
+        .progress-ring-inner { width: 44px; height: 44px; background: #020617; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+        
+        /* 输入框 */
+        .input-field { width: 100%; padding: 12px; background: #1e293b; border-radius: 8px; border: 1px solid #334155; color: #fff; font-size: 16px; margin: 8px 0; outline: none; }
+        
+        /* 隐藏类 */
+        .hidden { display: none !important; }
+        
+        /* 响应式 */
+        @media (max-width: 400px) {
+            .time-display { font-size: 72px; }
+            .date-display { font-size: 16px; }
+            .app-item { width: 56px; height: 56px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- 状态栏 -->
+    <div class="status-bar">
+        <div class="status-left">
+            <span>🛡️</span>
+            <span>Gongzhan</span>
+        </div>
+        <div class="status-right">
+            <span class="signal">📶</span>
+            <span class="wifi">📡</span>
+            <span class="battery">🔋 60%</span>
+        </div>
+    </div>
+
+    <!-- 顶部标题栏 -->
+    <div class="header">
+        <div class="logo">Gongzhan OS 16</div>
+    </div>
+
+    <!-- 锁屏 -->
+    <div class="lock-screen" id="lockScreen">
+        <div class="time-display" id="lockTime">00:00:00</div>
+        <div class="date-display" id="lockDate">----年--月--日 星期-</div>
+        <div class="unlock-hint" id="unlockHint">上滑解锁</div>
+    </div>
+
+    <!-- 桌面 -->
+    <div class="desktop" id="desktop">
+        <div class="time-display" id="desktopTime">00:00</div>
+        <div class="date-display" id="desktopDate">----年--月--日 星期-</div>
+        <div class="app-grid" id="appGrid"></div>
+        <div class="dock">
+            <div class="dock-icon" onclick="openApp('settings')">⚙️</div>
+            <div class="dock-icon" onclick="openApp('stopwatch')">⏱️</div>
+            <div class="dock-icon" onclick="openApp('canvas')">🎨</div>
+            <div class="dock-icon" onclick="openApp('douyin')">🎵</div>
+            <div class="dock-icon lock" onclick="lockScreen()">🔒</div>
+        </div>
+        <div class="multitask" id="multitask">
+            <div class="multitask-header">
+                <div class="multitask-title">最近任务</div>
+                <div class="multitask-clear" onclick="clearAllApps()">一键清理</div>
+            </div>
+            <div class="multitask-cards" id="multitaskCards"></div>
+        </div>
+    </div>
+
+    <!-- 设置页面 -->
+    <div class="settings-page" id="settingsPage">
+        <div class="settings-header">
+            <div class="settings-back" onclick="backToDesktop()">←</div>
+            <div class="settings-title">设置</div>
+        </div>
+        <ul class="settings-list">
+            <li class="settings-item" onclick="openSettingsSub('display')">
+                <div>显示</div>
+                <div class="settings-sub">字体 / 亮度 / 对比度</div>
+            </li>
+            <li class="settings-item" onclick="openSettingsSub('storage')">
+                <div>存储</div>
+                <div class="settings-sub">16GB 总量</div>
+            </li>
+            <li class="settings-item" onclick="openSettingsSub('apps')">
+                <div>应用</div>
+                <div class="settings-sub">管理应用</div>
+            </li>
+            <li class="settings-item" onclick="openSettingsSub('security')">
+                <div>安全</div>
+                <div class="settings-sub">密码 / 隐私</div>
+            </li>
+            <li class="settings-item" onclick="openSettingsSub('language')">
+                <div>语言</div>
+                <div class="settings-sub">中文 / English</div>
+            </li>
+            <li class="settings-item" onclick="openSettingsSub('theme')">
+                <div>主题</div>
+                <div class="settings-sub">壁纸 / 风格</div>
+            </li>
+            <li class="settings-item" onclick="openSettingsSub('usage')">
+                <div>使用时长</div>
+                <div class="settings-sub">累计时间</div>
+            </li>
+            <li class="settings-item" onclick="openSettingsSub('about')">
+                <div>关于</div>
+                <div class="settings-sub">共展第16代</div>
+            </li>
+        </ul>
+    </div>
+
+    <!-- 设置子页面 - 显示 -->
+    <div class="settings-subpage" id="settingsDisplay">
+        <div class="settings-subpage-header">
+            <div class="settings-subpage-back" onclick="backToSettings()">←</div>
+            <div class="settings-subpage-title">显示</div>
+        </div>
+        <div class="settings-content">
+            <div class="setting-row">
+                <div class="setting-label">字体大小</div>
+                <div class="setting-value">中</div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">屏幕亮度</div>
+                <div class="slider">
+                    <div class="slider-thumb" style="left: 50%;" onclick="adjustBrightness(this)"></div>
+                </div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">对比度</div>
+                <div class="slider">
+                    <div class="slider-thumb" style="left: 50%;" onclick="adjustContrast(this)"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 设置子页面 - 存储 -->
+    <div class="settings-subpage" id="settingsStorage">
+        <div class="settings-subpage-header">
+            <div class="settings-subpage-back" onclick="backToSettings()">←</div>
+            <div class="settings-subpage-title">存储</div>
+        </div>
+        <div class="settings-content">
+            <div class="setting-row">
+                <div class="setting-label">总容量</div>
+                <div class="setting-value">16GB</div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">已使用</div>
+                <div class="progress-ring" id="storageRing">
+                    <div class="progress-ring-inner">5.2GB</div>
+                </div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">清理缓存</div>
+                <button class="btn" onclick="clearCache()">清理</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 设置子页面 - 应用 -->
+    <div class="settings-subpage" id="settingsApps">
+        <div class="settings-subpage-header">
+            <div class="settings-subpage-back" onclick="backToSettings()">←</div>
+            <div class="settings-subpage-title">应用</div>
+        </div>
+        <div class="settings-content">
+            <div class="setting-row">
+                <div class="setting-label">系统应用 (不可卸载)</div>
+                <div class="setting-value">6个</div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">用户应用 (可卸载)</div>
+                <div class="setting-value" id="userAppsCount">0个</div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">已安装应用</div>
+                <div class="setting-value" id="installedAppsList"></div>
+            </div>
+            <button class="btn" onclick="showInstalledApps()">查看所有应用</button>
+        </div>
+    </div>
+
+    <!-- 设置子页面 - 安全 -->
+    <div class="settings-subpage" id="settingsSecurity">
+        <div class="settings-subpage-header">
+            <div class="settings-subpage-back" onclick="backToSettings()">←</div>
+            <div class="settings-subpage-title">安全</div>
+        </div>
+        <div class="settings-content">
+            <div class="setting-row">
+                <div class="setting-label">密码状态</div>
+                <div class="setting-value" id="securityStatus">未设置</div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">查找我的设备</div>
+                <div class="toggle" id="findDeviceToggle" onclick="toggleFindDevice(this)"></div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">应用锁</div>
+                <div class="toggle" id="appLockToggle" onclick="toggleAppLock(this)"></div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">安全更新</div>
+                <div class="setting-value">已是最新</div>
+            </div>
+            <div class="setting-row" id="setPasswordRow" style="display: none;">
+                <div class="setting-label">设置密码</div>
+                <button class="btn" onclick="showSetPassword()">设置</button>
+            </div>
+            <div class="setting-row" id="changePasswordRow" style="display: none;">
+                <div class="setting-label">更改密码</div>
+                <button class="btn" onclick="showChangePassword()">更改</button>
+            </div>
+            <div class="setting-row" id="removePasswordRow" style="display: none;">
+                <div class="setting-label">移除密码</div>
+                <button class="btn danger" onclick="showRemovePassword()">移除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 设置子页面 - 语言 -->
+    <div class="settings-subpage" id="settingsLanguage">
+        <div class="settings-subpage-header">
+            <div class="settings-subpage-back" onclick="backToSettings()">←</div>
+            <div class="settings-subpage-title">语言</div>
+        </div>
+        <div class="settings-content">
+            <div class="setting-row">
+                <div class="setting-label">系统语言</div>
+                <div class="setting-value" id="currentLanguage">中文</div>
+            </div>
+            <button class="btn" onclick="changeLanguage('zh')">中文</button>
+            <button class="btn" onclick="changeLanguage('en')">English</button>
+        </div>
+    </div>
+
+    <!-- 设置子页面 - 主题 -->
+    <div class="settings-subpage" id="settingsTheme">
+        <div class="settings-subpage-header">
+            <div class="settings-subpage-back" onclick="backToSettings()">←</div>
+            <div class="settings-subpage-title">主题</div>
+        </div>
+        <div class="settings-content">
+            <div class="setting-row">
+                <div class="setting-label">壁纸</div>
+                <div class="setting-value" id="currentWallpaper">默认</div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">纯色壁纸</div>
+                <div style="display: flex; gap: 8px;">
+                    <div class="canvas-color" style="background: #020617;" onclick="changeWallpaper('dark')"></div>
+                    <div class="canvas-color" style="background: #0f172a;" onclick="changeWallpaper('navy')"></div>
+                    <div class="canvas-color" style="background: #1e293b;" onclick="changeWallpaper('slate')"></div>
+                    <div class="canvas-color" style="background: #334155;" onclick="changeWallpaper('gray')"></div>
+                </div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">渐变壁纸</div>
+                <div style="display: flex; gap: 8px;">
+                    <div class="canvas-color" style="background: linear-gradient(135deg, #38bdf8, #0ea5e9);" onclick="changeWallpaper('blue')"></div>
+                    <div class="canvas-color" style="background: linear-gradient(135deg, #f472b6, #ec4899);" onclick="changeWallpaper('pink')"></div>
+                    <div class="canvas-color

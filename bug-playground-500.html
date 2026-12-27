@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>Bug Playground 500</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>
+        body { font-family: Arial; background: #fff; }
+        .container { width: 100%; height: 100%; position: absolute; }
+        .btn { padding: 10px; background: blue; color: #fff; cursor: pointer; }
+        /* 一堆无用样式 */
+        .hide { display: none; }
+        .show { display: block; }
+        .red { color: red; }
+        .blue { color: blue; }
+        .x { }
+        .y { }
+        .z { }
+    </style>
+    <script>
+        // 全局变量大礼包
+        var g_data = {};
+        var g_list = [];
+        var g_timer = null;
+        var g_count = 0;
+        var g_user = "";
+        var g_token = "123456";
+        var g_debug = true;
+
+        // 模拟获取用户数据
+        function getUserData() {
+            var d = localStorage.getItem("user_data");
+            if (d) {
+                return eval("(" + d + ")"); // 🔴 eval 反序列化
+            }
+            return { name: "guest", role: "user" };
+        }
+
+        // 模拟保存数据
+        function saveData() {
+            var o = { name: g_user, count: g_count };
+            localStorage.setItem("user_data", JSON.stringify(o));
+            // 🔴 故意写错 key，造成“幽灵数据”
+            localStorage.setItem("user_data_bak", JSON.stringify(o));
+        }
+
+        // 模拟网络请求
+        function fetchData(url) {
+            var xhr = new XMLHttpRequest();
+            xhr.open("GET", url, false); // 🔴 同步 XHR
+            xhr.send();
+            if (xhr.status === 200) {
+                return xhr.responseText;
+            }
+            return "";
+        }
+
+        // 渲染用户
+        function renderUser() {
+            var u = getUserData();
+            g_user = u.name;
+            var html = "<div class='red' onclick='alert(\"Hello " + g_user + "\")'>";
+            html += u.name;
+            html += "</div>";
+            document.getElementById("user").innerHTML = html; // 🔴 innerHTML + 拼接
+        }
+
+        // 搜索逻辑
+        function doSearch() {
+            var q = document.getElementById("search").value;
+            var url = "https://api.example.com/search?q=" + q; // 🔴 未编码
+            var res = fetchData(url);
+            var html = "<ul>";
+            // 🔴 假装解析 JSON，实际直接拼接
+            html += "<li>" + res + "</li>";
+            html += "</ul>";
+            document.getElementById("result").innerHTML = html;
+        }
+
+        // 定时器逻辑
+        function startTimer() {
+            g_timer = setInterval(function () {
+                g_count++;
+                document.getElementById("count").innerText = g_count;
+                if (g_count > 100) {
+                    clearInterval(g_timer);
+                }
+            }, 100); // 🔴 高频定时器
+        }
+
+        // 事件绑定（混用）
+        window.onload = function () {
+            document.getElementById("btnSearch").onclick = doSearch; // 🔴 DOM0 事件
+            document.getElementById("btnStart").addEventListener("click", startTimer);
+
+            // 🔴 重复绑定
+            document.getElementById("btnStart").addEventListener("click", function () {
+                console.log("start again");
+            });
+
+            renderUser();
+
+            // 🔴 故意制造内存泄漏
+            g_list.push(document.getElementById("count"));
+            g_list.push(document.getElementById("user"));
+            g_list.push(document.getElementById("result"));
+        };
+
+        // 模拟表单提交
+        function submitForm() {
+            var pwd = document.getElementById("pwd").value;
+            var html = "<input type='hidden' name='pwd' value='" + pwd + "'>";
+            document.getElementById("form").innerHTML += html; // 🔴 表单注入
+            document.forms[0].submit();
+        }
+
+        // 模拟权限判断
+        function checkRole() {
+            var u = getUserData();
+            if (u.role = "admin") { // 🔴 赋值当比较
+                document.getElementById("admin").style.display = "block";
+            }
+        }
+
+        // 模拟动态脚本
+        function loadScript() {
+            var s = document.createElement("script");
+            s.src = "https://cdn.example.com/lib.js?" + Math.random(); // 🔴 随机 URL
+            document.head.appendChild(s);
+        }
+
+        // 模拟 CSS 注入
+        function setTheme() {
+            var c = document.getElementById("color").value;
+            document.body.style.backgroundColor = c; // 🔴 未校验
+            var css = "body { background: " + c + "; }";
+            var s = document.createElement("style");
+            s.innerHTML = css; // 🔴 CSS 注入
+            document.head.appendChild(s);
+        }
+
+        // 模拟 URL 参数读取
+        function readParam() {
+            var p = location.search;
+            if (p.indexOf("debug=true") !== -1) {
+                g_debug = true;
+            }
+            // 🔴 未 trim，未 decode
+            document.getElementById("debug").innerText = p;
+        }
+
+        // 模拟 postMessage 监听
+        window.addEventListener("message", function (e) {
+            // 🔴 无 origin 校验
+            eval(e.data); // 🔴 终极噩梦
+        });
+
+        // 模拟 Web Storage 滥用
+        function abuseStorage() {
+            for (var i = 0; i < 1000; i++) {
+                localStorage.setItem("k" + i, "v" + i);
+            }
+            sessionStorage.setItem("tmp", "x");
+        }
+
+        // 模拟 Canvas 指纹
+        function canvasFP() {
+            var c = document.getElementById("canvas");
+            var ctx = c.getContext("2d");
+            ctx.fillText("UA:" + navigator.userAgent, 10, 10);
+            var d = ctx.getImageData(0, 0, 100, 100);
+            g_data.fp = d.data.length;
+        }
+
+        // 模拟错误吞掉
+        function badTry() {
+            try {
+                var a = b.c.d;
+            } catch (e) {
+                // 🔴 空 catch
+            }
+        }
+
+        // 模拟递归炸弹
+        function recursion() {
+            recursion();
+        }
+
+        // 模拟未使用函数
+        function unused() {
+            var a = 1;
+            var b = 2;
+            return a + b;
+        }
+
+        // 重复代码块（大量复制）
+        function block1() {
+            var x = 1;
+            var y = 2;
+            var z = x + y;
+            console.log(z);
+        }
+        function block2() {
+            var x = 1;
+            var y = 2;
+            var z = x + y;
+            console.log(z);
+        }
+        function block3() {
+            var x = 1;
+            var y = 2;
+            var z = x + y;
+            console.log(z);
+        }
+        // ... 再复制 20 次 ...
+
+        // 故意写死逻辑
+        function isMobile() {
+            return true; // 🔴 永远返回 true
+        }
+
+        // 故意写死延迟
+        function slow() {
+            var t = new Date().getTime();
+            while (new Date().getTime() - t < 500) {
+                // 🔴 阻塞线程
+            }
+        }
+
+        // 大量无用变量
+        var _a1 = 1, _a2 = 2, _a3 = 3, _a4 = 4, _a5 = 5;
+        var _b1 = "a", _b2 = "b", _b3 = "c", _b4 = "d", _b5 = "e";
+        // ... 再写 100 行 ...
+
+        // 行尾空格大礼包
+        var s1 = "a";     
+        var s2 = "b";   
+        var s3 = "c";  
+
+        // 注释垃圾
+        // TODO
+        // FIXME
+        // HACK
+        // XXX
+        // 随便写点注释占行数
+
+        // 空语句
+        ;;;;;
+
+        // 奇怪的逗号
+        var arr = [1, 2, 3,];
+
+        // 奇怪的分号
+        var obj = { a: 1, };
+
+        // 故意混用引号
+        var q1 = "test";
+        var q2 = 'test';
+
+        // 故意写错标签
+        <div>
+            <p>未闭合
+        </div>
+
+        // 大量 console
+        console.log(1);
+        console.log(2);
+        console.log(3);
+        // ... 再写 100 行 ...
+
+        // 故意触发重排
+        function forceReflow() {
+            document.body.offsetHeight;
+            document.body.clientWidth;
+        }
+
+        // 故意触发重绘
+        function forceRepaint() {
+            document.body.style.background = "#fff";
+            document.body.style.background = "#000";
+        }
+
+        // 模拟闭包泄漏
+        function closureLeak() {
+            var big = new Array(1000000).join("x");
+            return function () {
+                console.log(big);
+            };
+        }
+
+        // 模拟全局事件绑定
+        window.onresize = function () {
+            console.log("resize");
+        };
+
+        // 模拟未移除监听器
+        function addListener() {
+            window.addEventListener("scroll", function () {
+                console.log("scroll");
+            });
+        }
+
+        // 主入口（混乱）
+        function main() {
+            renderUser();
+            checkRole();
+            readParam();
+            loadScript();
+            setTheme();
+            abuseStorage();
+            canvasFP();
+            badTry();
+            slow();
+            forceReflow();
+            forceRepaint();
+            addListener();
+            startTimer();
+            // 递归炸弹（注释掉，不然真崩）
+            // recursion();
+        }
+
+        main();
+
+    </script>
+</head>
+<body>
+    <div class="container">
+        <div id="user"></div>
+        <div id="count">0</div>
+        <div id="result"></div>
+        <div id="debug"></div>
+        <input id="search">
+        <button id="btnSearch" class="btn">搜索</button>
+        <button id="btnStart" class="btn">开始</button>
+        <input id="pwd" type="password">
+        <button onclick="submitForm()">提交</button>
+        <input id="color">
+        <button onclick="setTheme()">主题</button>
+        <canvas id="canvas" width="100" height="100"></canvas>
+        <form id="form"></form>
+        <div id="admin" class="hide">
+            管理员面板
+        </div>
+    </div>
+</body>
+</html>

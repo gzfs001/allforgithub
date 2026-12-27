@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>看似无害的文件上传预览</title>
+    <!-- 看起来很严格的 CSP -->
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self'; script-src 'self'">
+    <!-- 告诉浏览器别乱猜类型 -->
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+</head>
+<body>
+    <h1>文件预览</h1>
+
+    <!-- 
+        后端逻辑：
+        1. 用户上传文件
+        2. 文件名被编码进 URL（但做了过滤）
+        3. 文件内容直接输出，Content-Type: text/plain
+    -->
+
+    <!-- 攻击者构造的文件名（URL编码后）： -->
+    <!-- normal.html%00.jpg -->
+    
+    <!-- 最终渲染的 HTML -->
+    <iframe 
+        src="/uploads/normal.html%00.jpg"
+        width="800"
+        height="600">
+    </iframe>
+
+    <!-- 
+        浏览器行为：
+        1. URL 解析器：看到 .jpg → 认为是图片
+        2. 网络请求：发送请求
+        3. 服务器响应：Content-Type: text/plain
+        4. X-Content-Type-Options: nosniff → 应该阻止
+        5. 但如果服务器没发这个头，或者浏览器兼容性...
+        6. %00 (空字节) 在某些旧浏览器/解析器中截断文件名
+        7. 最终可能把 normal.html%00.jpg 当成 normal.html 执行
+    -->
+
+    <!-- 更隐蔽的变体：SVG + XML 声明 -->
+    <img src="/uploads/user-avatar.svg%00.png">
+    <!-- SVG 内容： -->
+    <!-- <svg onload="alert(document.domain)"></svg> -->
+
+</body>
+</html>

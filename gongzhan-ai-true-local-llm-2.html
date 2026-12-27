@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#1a1a2e" />
+    <title>共展 AI · 真本地大模型</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #f0f2f5;
+            --header-bg: #1a1a2e;
+            --header-text: #fff;
+            --user-bubble: #95ec69;
+            --ai-bubble: #fff;
+            --text: #1a1a2e;
+            --text-light: #888;
+            --border: #e0e0e0;
+            --accent: #4f46e5;
+            --accent-hover: #4338ca;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --success: #10b981;
+        }
+        [data-theme="dark"] {
+            --bg: #0f0f1a;
+            --header-bg: #16213e;
+            --header-text: #e0e0e0;
+            --user-bubble: #2d5a3d;
+            --ai-bubble: #1e1e3a;
+            --text: #e0e0e0;
+            --text-light: #888;
+            --border: #2a2a4a;
+            --accent: #6366f1;
+            --accent-hover: #818cf8;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: background 0.3s, color 0.3s;
+        }
+        /* Header */
+        header {
+            background: var(--header-bg);
+            color: var(--header-text);
+            padding: 0.75rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+        }
+        header h1 { font-size: 1.2rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; }
+        header h1 .logo { font-size: 1.5rem; }
+        .header-actions { display: flex; gap: 0.5rem; align-items: center; }
+        .header-btn {
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: var(--header-text);
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-size: 1rem;
+        }
+        .header-btn:hover { background: rgba(255,255,255,0.2); }
+        .status-badge {
+            font-size: 0.7rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.15);
+            color: var(--header-text);
+            white-space: nowrap;
+        }
+        .status-badge.loading { background: rgba(245,158,11,0.3); color: #fbbf24; }
+        .status-badge.ready { background: rgba(16,185,129,0.3); color: #34d399; }
+        .status-badge.error { background: rgba(239,68,68,0.3); color: #f87171; }
+
+        /* Main chat area */
+        main {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            scroll-behavior: smooth;
+        }
+        main::-webkit-scrollbar { width: 4px; }
+        main::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+        /* Welcome screen */
+        .welcome {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 2rem;
+            gap: 1rem;
+        }
+        .welcome .icon { font-size: 4rem; margin-bottom: 0.5rem; }
+        .welcome h2 { font-size: 1.5rem; font-weight: 700; }
+        .welcome p { color: var(--text-light); max-width: 400px; line-height: 1.6; }
+        .quick-prompts {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+            width: 100%;
+            max-width: 500px;
+            margin-top: 1rem;
+        }
+        .quick-prompt {
+            background: var(--ai-bubble);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 0.75rem 1rem;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.9rem;
+        }
+        .quick-prompt:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        .quick-prompt .qp-icon { font-size: 1.2rem; margin-bottom: 0.3rem; }
+        .quick-prompt .qp-title { font-weight: 600; margin-bottom: 0.2rem; }
+        .quick-prompt .qp-desc { font-size: 0.75rem; color: var(--text-light); }
+
+        /* Messages */
+        .msg { display: flex; gap: 0.5rem; max-width: 85%; animation: fadeIn 0.3s ease; }
+        .msg.user { margin-left: auto; flex-direction: row-reverse; }
+        .msg.ai { margin-right: auto; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .avatar {
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.1rem;
+            flex-shrink: 0;
+        }
+        .msg.user .avatar { background: var(--accent); color: #fff; }
+        .msg.ai .avatar { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; }
+        .bubble {
+            padding: 0.75rem 1rem;
+            border-radius: 18px;
+            line-height: 1.6;
+            word-break: break-word;
+            white-space: pre-wrap;
+        }
+        .msg.user .bubble { background: var(--user-bubble); border-radius: 18px 18px 4px 18px; }
+        .msg.ai .bubble { background: var(--ai-bubble); border-radius: 18px 18px 18px 4px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+        [data-theme="dark"] .msg.user .bubble { color: #e0e0e0; }
+
+        /* Typing indicator */
+        .typing { display: flex; gap: 4px; padding: 0.5rem 0; }
+        .typing span {
+            width: 8px; height: 8px;
+            background: var(--text-light);
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+        .typing span:nth-child(2) { animation-delay: 0.2s; }
+        .typing span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes typing {
+            0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+            30% { transform: translateY(-6px); opacity: 1; }
+        }
+
+        /* Progress bar */
+        .progress-wrap {
+            background: var(--ai-bubble);
+            border-radius: 12px;
+            padding: 1rem;
+            margin: 0.5rem auto;
+            max-width: 400px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .progress-wrap .progress-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+        .progress-bar {
+            height: 8px;
+            background: var(--border);
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 0.5rem 0;
+        }
+        .progress-bar .fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent), #8b5cf6);
+            border-radius: 4px;
+            transition: width 0.3s;
+            width: 0%;
+        }
+        .progress-text { font-size: 0.8rem; color: var(--text-light); }
+
+        /* Footer / Input */
+        footer {
+            padding: 0.75rem 1rem;
+            background: var(--ai-bubble);
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 0.5rem;
+            align-items: flex-end;
+        }
+        .input-wrap {
+            flex: 1;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 0.6rem 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: border-color 0.2s;
+        }
+        .input-wrap:focus-within { border-color: var(--accent); }
+        .input-wrap textarea {
+            flex: 1;
+            border: none;
+            background: transparent;
+            outline: none;
+            resize: none;
+            font-size: 0.95rem;
+            color: var(--text);
+            max-height: 120px;
+            min-height: 24px;
+            line-height: 1.5;
+            font-family: inherit;
+        }
+        .send-btn {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            width: 44px; height: 44px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 1.1rem;
+            flex-shrink: 0;
+        }
+        .send-btn:hover:not(:disabled) { background: var(--accent-hover); transform: scale(1.05); }
+        .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        /* Toast */
+        .toast-container {
+            position: fixed;
+            top: 4rem;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            pointer-events: none;
+        }
+        .toast {
+            background: var(--ai-bubble);
+            color: var(--text);
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+            font-size: 0.85rem;
+            animation: toastIn 0.3s ease, toastOut 0.3s ease 2.7s forwards;
+            border-left: 4px solid var(--accent);
+            max-width: 90vw;
+        }
+        .toast.error { border-left-color: var(--danger); }
+        .toast.success { border-left-color: var(--success); }
+        .toast.warning { border-left-color: var(--warning); }
+        @keyframes toastIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes toastOut { from { opacity: 1; } to { opacity: 0; transform: translateY(-10px); } }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 9998;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .modal {
+            background: var(--ai-bubble);
+            border-radius: 16px;
+            padding: 1.5rem;
+            max-width: 420px;
+            width: 100%;
+            max-height: 80vh;
+            overflow-y: auto;
+            transform: scale(0.9);
+            transition: transform 0.3s;
+        }
+        .modal-overlay.active .modal { transform: scale(1); }
+        .modal h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+        .modal label { display: block; font-size: 0.85rem; color: var(--text-light); margin-bottom: 0.3rem; margin-top: 0.8rem; }
+        .modal select, .modal input[type="range"] {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg);
+            color: var(--text);
+            font-size: 0.9rem;
+        }
+        .modal .btn-row { display: flex; gap: 0.5rem; margin-top: 1.5rem; }
+        .modal .btn {
+            flex: 1;
+            padding: 0.6rem;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .btn-primary { background: var(--accent); color: #fff; }
+        .btn-primary:hover { background: var(--accent-hover); }
+        .btn-secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border) !important; }
+
+        /* Code block */
+        .code-block {
+            background: #1e1e2e;
+            color: #cdd6f4;
+            border-radius: 8px;
+            padding: 0.75rem 1rem;
+            margin: 0.5rem 0;
+            overflow-x: auto;
+            font-family: "Fira Code", "Consolas", monospace;
+            font-size: 0.82rem;
+            line-height: 1.5;
+            position: relative;
+        }
+        .code-block .copy-btn {
+            position: absolute;
+            top: 0.4rem; right: 0.4rem;
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: #cdd6f4;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            cursor: pointer;
+        }
+        .code-block .copy-btn:hover { background: rgba(255,255,255,0.2); }
+
+        /* Markdown */
+        .md h1, .md h2, .md h3 { font-weight: 700; margin: 0.5rem 0 0.3rem; }
+        .md h1 { font-size: 1.2rem; }
+        .md h2 { font-size: 1.1rem; }
+        .md h3 { font-size: 1rem; }
+        .md ul, .md ol { padding-left: 1.5rem; margin: 0.3rem 0; }
+        .md li { margin: 0.2rem 0; }
+        .md strong { font-weight: 700; }
+        .md em { font-style: italic; }
+        .md code:not(pre code) {
+            background: rgba(99,102,241,0.1);
+            padding: 0.1rem 0.3rem;
+            border-radius: 4px;
+            font-family: "Fira Code", monospace;
+            font-size: 0.85em;
+        }
+        .md a { color: var(--accent); text-decoration: underline; }
+
+        /* Bottom nav */
+        .bottom-nav {
+            display: flex;
+            background: var(--ai-bubble);
+            border-top: 1px solid var(--border);
+            padding: 0.4rem 0;
+            padding-bottom: calc(0.4rem + env(safe-area-inset-bottom));
+        }
+        .bottom-nav button {
+            flex: 1;
+            background: none;
+            border: none;
+            padding: 0.5rem;
+            color: var(--text-light);
+            font-size: 0.75rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.2rem;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .bottom-nav button.active { color: var(--accent); }
+        .bottom-nav button i { font-size: 1.2rem; }
+
+        /* Settings page */
+        .settings-page { padding: 1rem; max-width: 500px; margin: 0 auto; width: 100%; }
+        .settings-page h2 { font-size: 1.2rem; font-weight: 700; margin-bottom: 1rem; }
+        .settings-card {
+            background: var(--ai-bubble);
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+        }
+        .settings-card h4 { font-size: 0.9rem; font-weight: 600; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem; }
+        .settings-card p { font-size: 0.8rem; color: var(--text-light); margin-bottom: 0.5rem; }
+        .settings-card select, .settings-card input[type="range"] {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg);
+            color: var(--text);
+            font-size: 0.85rem;
+        }
+        .settings-card .value-display {
+            font-size: 0.8rem;
+            color: var(--accent);
+            font-weight: 600;
+            float: right;
+        }
+        .settings-card .btn {
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 0.85rem;
+            margin-right: 0.5rem;
+            margin-top: 0.5rem;
+            transition: all 0.2s;
+        }
+        .btn-danger { background: #fee2e2; color: var(--danger); }
+        .btn-danger:hover { background: #fecaca; }
+        .btn-info { background: #dbeafe; color: #2563eb; }
+        .btn-info:hover { background: #bfdbfe; }
+
+        /* Error display */
+        .error-box {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            border-radius: 12px;
+            padding: 1rem;
+            margin: 0.5rem auto;
+            max-width: 500px;
+            text-align: left;
+        }
+        [data-theme="dark"] .error-box { background: #2d1b1b; border-color: #5c2a2a; }
+        .error-box .err-icon { font-size: 1.5rem; margin-bottom: 0.5rem; }
+        .error-box .err-title { font-weight: 700; color: var(--danger); margin-bottom: 0.3rem; }
+        .error-box .err-msg { font-size: 0.8rem; color: var(--text-light); line-height: 1.5; }
+        .error-box .err-steps { font-size: 0.8rem; margin-top: 0.5rem; padding-left: 1.2rem; }
+        .error-box .err-steps li { margin: 0.2rem 0; }
+
+        /* Hidden */
+        .hidden { display: none !important; }
+
+        /* Streaming cursor */
+        .streaming-cursor::after {
+            content: "▊";
+            animation: blink 1s infinite;
+            color: var(--accent);
+        }
+        @keyframes blink { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0; } }
+    </style>
+</head>
+<body>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Header -->
+<header>
+    <h1><span class="logo">🧠</span> 共展 AI</h1>
+    <div class="header-actions">
+        <span class="status-badge" id="statusBadge">检测环境中...</span>
+        <button class="header-btn" onclick="toggleTheme()" title="切换深色模式">🌙</button>
+        <button class="header-btn" onclick="openSettings()" title="设置">⚙️</button>
+        <button class="header-btn" onclick="newChat()" title="新建对话">➕</button>
+    </div>
+</header>
+
+<!-- Main Chat -->
+<main id="chatMain">
+    <!-- Welcome Screen -->
+    <div class="welcome" id="welcomeScreen">
+        <div class="icon">🧠</div>
+        <h2>共展 AI</h2>
+        <p>真·本地大模型，无需联网，保护隐私。模型加载后即可开始对话。</p>
+        <div class="quick-prompts">
+            <div class="quick-prompt" onclick="quickAsk('用 Python 写一个快速排序')">
+                <div class="qp-icon">🐍</div>
+                <div class="qp-title">写代码</div>
+                <div class="qp-desc">Python 快速排序</div>
+            </div>
+            <div class="quick-prompt" onclick="quickAsk('帮我解释一下什么是Transformer架构')">
+                <div class="qp-icon">📚</div>
+                <div class="qp-title">学知识</div>
+                <div class="qp-desc">Transformer 架构</div>
+            </div>
+            <div class="quick-prompt" onclick="quickAsk('写一首关于秋天的七言绝句')">
+                <div class="qp-icon">✍️</div>
+                <div class="qp-title">写诗</div>
+                <div class="qp-desc">七言绝句·秋</div>
+            </div>
+            <div class="quick-prompt" onclick="quickAsk('帮我制定一个7天健身计划')">
+                <div class="qp-icon">💪</div>
+                <div class="qp-title">做计划</div>
+                <div class="qp-desc">7天健身计划</div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- Footer Input -->
+<footer id="footerBar">
+    <div class="input-wrap">
+        <textarea id="inputBox" placeholder="输入消息...（Enter 发送 / Shift+Enter 换行）" rows="1"></textarea>
+    </div>
+    <button class="send-btn" id="sendBtn" onclick="sendMessage()">➤</button>
+</footer>
+
+<!-- Bottom Nav -->
+<div class="bottom-nav" id="bottomNav">
+    <button class="active" onclick="switchTab('chat', this)">💬<span>对话</span></button>
+    <button onclick="switchTab('settings', this)">⚙️<span>设置</span></button>
+</div>
+
+<!-- Settings Page -->
+<div id="settingsPage" class="hidden" style="flex:1; overflow-y:auto;">
+    <div class="settings-page">
+        <h2>⚙️ 设置</h2>
+
+        <div class="settings-card">
+            <h4>🤖 模型选择</h4>
+            <p>选择本地运行的模型。切换模型需要重新加载。</p>
+            <select id="modelSelect">
+                <option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC">Qwen2.5 0.5B（最快，推荐）</option>
+                <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 1.5B（更聪明）</option>
+                <option value="Qwen2.5-1B-Instruct-q4f16_1-MLC">Qwen2.5 1B（均衡）</option>
+                <option value="Llama-3.2-1B-Instruct-q4f16_1-MLC">Llama 3.2 1B（英文强）</option>
+                <option value="Phi-3.5-mini-instruct-q4f16_1-MLC">Phi 3.5 Mini（微软）</option>
+            </select>
+            <button class="btn btn-info" onclick="reloadModel()" style="margin-top:0.5rem;">🔄 重新加载模型</button>
+        </div>
+
+        <div class="settings-card">
+            <h4>🌡️ 温度（创造力）</h4>
+            <p>越高越有创意，越低越确定。</p>
+            <input type="range" id="tempSlider" min="0" max="1" step="0.05" value="0.7" oninput="updateTemp(this.value)">
+            <span class="value-display" id="tempValue">0.70</span>
+        </div>
+
+        <div class="settings-card">
+            <h4>📏 最大输出长度</h4>
+            <p>单次回复的最大 token 数。</p>
+            <input type="range" id="maxTokensSlider" min="256" max="2048" step="128" value="1024" oninput="updateMaxTokens(this.value)">
+            <span class="value-display" id="maxTokensValue">1024</span>
+        </div>
+
+        <div class="settings-card">
+            <h4>🧠 上下文窗口</h4>
+            <p>记住的对话轮数。</p>
+            <input type="range" id="contextSlider" min="1" max="10" step="1" value="6" oninput="updateContext(this.value)">
+            <span class="value-display" id="contextValue">6 轮</span>
+        </div>
+
+        <div class="settings-card">
+            <h4>🔗 模型路径</h4>
+            <p>通过共展协议转换工具映射的模型目录地址。</p>
+            <input type="text" id="modelPathInput" placeholder="https://your-mapped-path/models/" 
+                style="width:100%; padding:0.5rem; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); font-size:0.85rem;">
+            <button class="btn btn-info" onclick="saveModelPath()" style="margin-top:0.5rem;">💾 保存路径</button>
+        </div>
+
+        <div class="settings-card">
+            <h4>🗑️ 数据管理</h4>
+            <p>清除所有对话记录和设置。</p>
+            <button class="btn btn-danger" onclick="clearAllData()">🗑️ 清空所有数据</button>
+        </div>
+
+        <div class="settings-card">
+            <h4>ℹ️ 关于</h4>
+            <p>共展 AI · 真本地大模型 v2.0</p>
+            <p>基于 WebLLM + WASM/WebGPU 推理<br>无需联网 · 保护隐私 · 单文件部署</p>
+        </div>
+    </div>
+</div>
+
+<!-- Settings Modal (for in-chat access) -->
+<div class="modal-overlay" id="settingsModal">
+    <div class="modal">
+        <h3>⚙️ 快速设置</h3>
+        <label>模型</label>
+        <select id="modalModelSelect">
+            <option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC">Qwen2.5 0.5B（最快）</option>
+            <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 1.5B（更聪明）</option>
+            <option value="Qwen2.5-1B-Instruct-q4f16_1-MLC">Qwen2.5 1B（均衡）</option>
+            <option value="Llama-3.2-1B-Instruct-q4f16_1-MLC">Llama 3.2 1B（英文强）</option>
+        </select>
+        <label>温度：<span id="modalTempVal">0.70</span></label>
+        <input type="range" id="modalTempSlider" min="0" max="1" step="0.05" value="0.7" oninput="document.getElementById('modalTempVal').textContent=this.value">
+        <label>最大输出：<span id="modalMaxVal">1024</span></label>
+        <input type="range" id="modalMaxSlider" min="256" max="2048" step="128" value="1024" oninput="document.getElementById('modalMaxVal').textContent=this.value">
+        <div class="btn-row">
+            <button class="btn btn-secondary" onclick="closeModal('settingsModal')">取消</button>
+            <button class="btn btn-primary" onclick="applyModalSettings()">应用</button>
+        </div>
+    </div>
+</div>
+
+<!-- Confirm Modal -->
+<div class="modal-overlay" id="confirmModal">
+    <div class="modal">
+        <h3>⚠️ 确认</h3>
+        <p id="confirmText" style="font-size:0.9rem; line-height:1.6; margin-bottom:1rem;">确定要执行此操作吗？</p>
+        <div class="btn-row">
+            <button class="btn btn-secondary" onclick="closeModal('confirmModal')">取消</button>
+            <button class="btn btn-danger" id="confirmBtn" style="background:var(--danger); color:#fff;">确认</button>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+// ============================================================
+//  共展 AI · 真本地大模型 v2.0
+//  修复：动态 ESM import 兜底，解决 webllm is not defined
+// ============================================================
+
+// ---- 全局状态 ----
+let engine = null;
+let isReady = false;
+let isGenerating = false;
+let chatHistory = []; // [{role:'user'|'assistant', content:'...'}]
+let currentModel = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
+let temperature = 0.7;
+let maxTokens = 1024;
+let contextRounds = 6;
+let modelBaseUrl = localStorage.getItem('gongzhan_model_path') || "https://cdn.jsdelivr.net/npm/@mlc-ai/model-weights@latest/";
+
+// ---- DOM 引用 ----
+const $ = id => document.getElementById(id);
+const chatMain = $('chatMain');
+const welcomeScreen = $('welcomeScreen');
+const inputBox = $('inputBox');
+const sendBtn = $('sendBtn');
+const statusBadge = $('statusBadge');
+
+// ---- 动态加载 WebLLM（双 CDN 兜底）----
+async function loadWebLLM() {
+    const cdns = [
+        "https://esm.run/@mlc-ai/web-llm@0.2.84",
+        "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.84/+esm",
+        "https://unpkg.com/@mlc-ai/web-llm@0.2.84/dist/web-llm.esm.js"
+    ];
+    let lastErr = null;
+    for (const url of cdns) {
+        try {
+            console.log(`[共展AI] 尝试加载 WebLLM: ${url}`);
+            const mod = await import(/* @vite-ignore */ url);
+            console.log(`[共展AI] ✅ WebLLM 加载成功: ${url}`);
+            return mod;
+        } catch (e) {
+            console.warn(`[共展AI] ❌ ${url} 失败: ${e.message}`);
+            lastErr = e;
+        }
+    }
+    throw new Error(`所有 CDN 均失败。最后错误: ${lastErr?.message}\n请检查网络或共展协议工具是否放行了 ESM 模块加载。`);
+}
+
+// ---- 初始化 ----
+async function init() {
+    setStatus('loading', '加载 WebLLM 引擎...');
+    try {
+        const webllm = await loadWebLLM();
+        window.webllm = webllm; // 挂到全局，方便调试
+        window.CreateMLCEngine = webllm.CreateMLCEngine;
+        console.log('[共展AI] WebLLM 就绪，开始加载模型...');
+        await loadModel();
+    } catch (e) {
+        console.error('[共展AI] 初始化失败:', e);
+        setStatus('error', '加载失败');
+        showError(e);
+    }
+}
+
+// ---- 加载模型 ----
+async function loadModel() {
+    if (!window.CreateMLCEngine) {
+        throw new Error('CreateMLCEngine 未定义，WebLLM 未正确加载');
+    }
+    setStatus('loading', '加载模型中...');
+    showProgress('🧠', '正在加载模型...', 0);
+
+    const modelId = currentModel;
+    const modelUrl = modelBaseUrl.endsWith('/') ? modelBaseUrl : modelBaseUrl + '/';
+    const modelPath = modelUrl + modelId + '/';
+
+    // 模型库（WASM/WebGPU runtime）用 CDN
+    const modelLib = `https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.84/dist/${modelId.replace('-q4f16_1-MLC','')}-webgpu.wasm`;
+
+    const appConfig = {
+        model_list: [{
+            model_id: modelId,
+            model: modelPath,
+            model_lib: modelLib,
+            vram_required_MB: modelId.includes('1.5B') ? 1500 : modelId.includes('360M') ? 500 : 900,
+        }]
+    };
+
+    try {
+        engine = await window.CreateMLCEngine(
+            modelId,
+            {
+                initProgressCallback: (report) => {
+                    const pct = Math.round((report.progress || 0) * 100);
+                    updateProgress(pct, report.text || '加载中...');
+                },
+                appConfig: appConfig
+            }
+        );
+        isReady = true;
+        setStatus('ready', '✅ 就绪');
+        hideProgress();
+        showToast('success', `模型 ${modelId} 加载完成！`);
+        welcomeScreen?.classList.add('hidden');
+    } catch (e) {
+        console.error('[共展AI] 模型加载失败:', e);
+        setStatus('error', '模型加载失败');
+        hideProgress();
+        showError(new Error(`模型加载失败: ${e.message}\n\n请检查：\n1. 共展协议工具是否正常运行\n2. MODEL_BASE_URL 是否指向正确的模型目录\n3. 模型目录包含 ndarray-cache/、tokenizer.json、mlc-chat-config.json`));
+    }
+}
+
+// ---- 发送消息 ----
+async function sendMessage() {
+    const text = inputBox.value.trim();
+    if (!text || !isReady || isGenerating) return;
+
+    // 隐藏欢迎页
+    welcomeScreen?.classList.add('hidden');
+
+    // 添加用户消息
+    addMessage('user', text);
+    chatHistory.push({ role: 'user', content: text });
+    inputBox.value = '';
+    autoResize();
+
+    // 限制上下文窗口
+    const recentHistory = chatHistory.slice(-contextRounds * 2);
+
+    // 显示 AI 正在输入
+    const aiMsgEl = addMessage('ai', '', true);
+    isGenerating = true;
+    sendBtn.disabled = true;
+
+    try {
+        const chunks = await engine.chat.completions.create({
+            messages: recentHistory,
+            temperature: temperature,
+            max_tokens: maxTokens,
+            stream: true,
+        });
+
+        let fullReply = '';
+        for await (const chunk of chunks) {
+            const delta = chunk.choices[0]?.delta?.content || '';
+            fullReply += delta;
+            aiMsgEl.querySelector('.bubble').innerHTML = renderMarkdown(fullReply) + '<span class="streaming-cursor"></span>';
+            chatMain.scrollTop = chatMain.scrollHeight;
+        }
+
+        // 移除光标，保存最终内容
+        aiMsgEl.querySelector('.bubble').innerHTML = renderMarkdown(fullReply);
+        chatHistory.push({ role: 'assistant', content: fullReply });
+        saveChatHistory();
+    } catch (e) {
+        console.error('[共展AI] 推理出错:', e);
+        aiMsgEl.querySelector('.bubble').innerHTML = `<span style="color:var(--danger)">推理出错: ${e.message}</span>`;
+    }
+
+    isGenerating = false;
+    sendBtn.disabled = false;
+    inputBox.focus();
+}
+
+// ---- 添加消息到界面 ----
+function addMessage(role, text, isStreaming = false) {
+    const msg = document.createElement('div');
+    msg.className = `msg ${role}`;
+    const avatar = role === 'user' ? '🧑' : '🤖';
+    const bubbleClass = isStreaming ? 'bubble streaming' : 'bubble';
+    msg.innerHTML = `
+        <div class="avatar">${avatar}</div>
+        <div class="${bubbleClass}">${isStreaming ? '<div class="typing"><span></span><span></span><span></span></div>' : renderMarkdown(text)}</div>
+    `;
+    chatMain.appendChild(msg);
+    chatMain.scrollTop = chatMain.scrollHeight;
+    return msg;
+}
+
+// ---- Markdown 渲染（轻量版）----
+function renderMarkdown(text) {
+    if (!text) return '';
+    let html = text
+        // 代码块
+        .replace(/```(\w*)\n([\s\S]*?)```/g, '<div class="code-block"><button class="copy-btn" onclick="copyCode(this)">📋 复制</button><code>$2</code></div>')
+        // 行内代码
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        // 标题
+        .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+        .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+        .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+        // 粗体
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        // 斜体
+        .replace(/\*(.+?)\*/g, '<em>$1</em>')
+        // 有序列表
+        .replace(/^\d+\. (.+)$/gm, '<li>$1</li>')
+        // 无序列表
+        .replace(/^[-*] (.+)$/gm, '<li>$1</li>')
+        // 换行
+        .replace(/\n/g, '<br>');
+    return html;
+}
+
+// ---- 复制到剪贴板 ----
+window.copyCode = function(btn) {
+    const code = btn.parentElement.querySelector('code').textContent;
+    navigator.clipboard.writeText(code).then(() => {
+        btn.textContent = '✅ 已复制';
+        setTimeout(() => btn.textContent = '📋 复制', 2000);
+    });
+};
+
+// ---- 进度条 ----
+function showProgress(icon, text, pct) {
+    let wrap = $('progressWrap');
+    if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'progressWrap';
+        wrap.className = 'progress-wrap';
+        chatMain.appendChild(wrap);
+    }
+    wrap.innerHTML = `
+        <div class="progress-icon">${icon}</div>
+        <div style="font-size:0.9rem; font-weight:600;">${text}</div>
+        <div class="progress-bar"><div class="fill" style="width:${pct}%"></div></div>
+        <div class="progress-text" id="progressText">${pct}%</div>
+    `;
+    chatMain.scrollTop = chatMain.scrollHeight;
+}
+
+function updateProgress(pct, text) {
+    const wrap = $('progressWrap');
+    if (!wrap) return;
+    const fill = wrap.querySelector('.fill');
+    const txt = wrap.querySelector('#progressText');
+    if (fill) fill.style.width = pct + '%';
+    if (txt) txt.textContent = `${pct}% - ${text}`;
+}
+
+function hideProgress() {
+    $('progressWrap')?.remove();
+}
+
+// ---- 状态栏 ----
+function setStatus(type, text) {
+    statusBadge.className = 'status-badge ' + type;
+    statusBadge.textContent = text;
+}
+
+// ---- Toast ----
+window.showToast = function(type, text) {
+    const c = $('toastContainer');
+    const t = document.createElement('div');
+    t.className = `toast ${type}`;
+    t.textContent = text;
+    c.appendChild(t);
+    setTimeout(() => t.remove(), 3000);
+};
+
+// ---- 错误显示 ----
+function showError(err) {
+    welcomeScreen?.classList.add('hidden');
+    const div = document.createElement('div');
+    div.className = 'error-box';
+    div.innerHTML = `
+        <div class="err-icon">⚠️</div>
+        <div class="err-title">模型加载失败</div>
+        <div class="err-msg">${err.message.replace(/\n/g,'<br>')}</div>
+        <div style="font-size:0.8rem; margin-top:0.5rem; font-weight:600;">排查步骤：</div>
+        <ol class="err-steps">
+            <li>确认共展协议转换工具正在运行</li>
+            <li>检查模型路径是否正确指向模型目录</li>
+            <li>确认模型目录包含完整文件（ndarray-cache/、tokenizer.json 等）</li>
+            <li>尝试切换模型或刷新页面</li>
+            <li>使用 Chrome 浏览器打开（不支持小米浏览器）</li>
+        </ol>
+    `;
+    chatMain.appendChild(div);
+    chatMain.scrollTop = chatMain.scrollHeight;
+}
+
+// ---- 快捷提问 ----
+window.quickAsk = function(q) {
+    inputBox.value = q;
+    sendMessage();
+};
+
+// ---- 新建对话 ----
+window.newChat = function() {
+    if (chatHistory.length === 0) return;
+    showConfirm('确定要新建对话吗？当前对话将被清除。', () => {
+        chatHistory = [];
+        chatMain.innerHTML = '';
+        chatMain.appendChild(welcomeScreen);
+        welcomeScreen.classList.remove('hidden');
+        saveChatHistory();
+        showToast('success', '已创建新对话');
+    });
+};
+
+// ---- 设置面板 ----
+window.openSettings = function() {
+    $('settingsModal').classList.add('active');
+};
+
+window.closeModal = function(id) {
+    $(id).classList.remove('active');
+};
+
+window.applyModalSettings = function() {
+    currentModel = $('modalModelSelect').value;
+    temperature = parseFloat($('modalTempSlider').value);
+    maxTokens = parseInt($('modalMaxSlider').value);
+    saveSettings();
+    closeModal('settingsModal');
+    showToast('success', '设置已应用，重新加载模型生效');
+    setTimeout(() => reloadModel(), 1000);
+};
+
+// ---- 底部导航切换 ----
+window.switchTab = function(tab, btn) {
+    document.querySelectorAll('.bottom-nav button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (tab === 'chat') {
+        $('settingsPage').classList.add('hidden');
+        chatMain.classList.remove('hidden');
+        $('footerBar').classList.remove('hidden');
+    } else {
+        $('settingsPage').classList.remove('hidden');
+        chatMain.classList.add('hidden');
+        $('footerBar').classList.add('hidden');
+        // 同步设置值
+        $('modelPathInput').value = modelBaseUrl;
+    }
+};
+
+// ---- 设置项更新 ----
+window.updateTemp = function(v) { $('tempValue').textContent = parseFloat(v).toFixed(2); temperature = parseFloat(v); saveSettings(); };
+window.updateMaxTokens = function(v) { $('maxTokensValue').textContent = v; maxTokens = parseInt(v); saveSettings(); };
+window.updateContext = function(v) { $('contextValue').textContent = v + ' 轮'; contextRounds = parseInt(v); saveSettings(); };
+
+window.saveModelPath = function() {
+    modelBaseUrl = $('modelPathInput').value.trim();
+    localStorage.setItem('gongzhan_model_path', modelBaseUrl);
+    showToast('success', '模型路径已保存，重新加载模型生效');
+};
+
+window.reloadModel = function() {
+    isReady = false;
+    engine = null;
+    init();
+};
+
+// ---- 确认对话框 ----
+window.showConfirm = function(text, onConfirm) {
+    $('confirmText').textContent = text;
+    $('confirmBtn').onclick = () => { closeModal('confirmModal'); onConfirm(); };
+    $('confirmModal').classList.add('active');
+};
+
+// ---- 清空数据 ----
+window.clearAllData = function() {
+    showConfirm('确定要清空所有数据吗？包括对话记录、设置、模型缓存。此操作不可恢复。', () => {
+        localStorage.removeItem('gongzhan_chat');
+        localStorage.removeItem('gongzhan_settings');
+        localStorage.removeItem('gongzhan_model_path');
+        showToast('success', '数据已清空，刷新页面后生效');
+        setTimeout(() => location.reload(), 1500);
+    });
+};
+
+// ---- 深色模式 ----
+window.toggleTheme = function() {
+    const cur = document.body.getAttribute('data-theme');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.body.setAttribute('data-theme', next);
+    localStorage.setItem('gongzhan_theme', next);
+    showToast('success', next === 'dark' ? '🌙 深色模式' : '☀️ 浅色模式');
+};
+
+// ---- 自动调整输入框高度 ----
+function autoResize() {
+    inputBox.style.height = 'auto';
+    inputBox.style.height = Math.min(inputBox.scrollHeight, 120) + 'px';
+}
+
+// ---- 保存/加载 ----
+function saveChatHistory() {
+    localStorage.setItem('gongzhan_chat', JSON.stringify(chatHistory.slice(-20)));
+}
+
+function saveSettings() {
+    const s = { temperature, maxTokens, contextRounds, currentModel };
+    localStorage.setItem('gongzhan_settings', JSON.stringify(s));
+}
+
+function loadSettings() {
+    try {
+        const s = JSON.parse(localStorage.getItem('gongzhan_settings') || '{}');
+        temperature = s.temperature || 0.7;
+        maxTokens = s.maxTokens || 1024;
+        contextRounds = s.contextRounds || 6;
+        currentModel = s.currentModel || currentModel;
+        // 同步 UI
+        $('tempSlider').value = temperature;
+        $('tempValue').textContent = temperature.toFixed(2);
+        $('maxTokensSlider').value = maxTokens;
+        $('maxTokensValue').textContent = maxTokens;
+        $('contextSlider').value = contextRounds;
+        $('contextValue').textContent = contextRounds + ' 轮';
+        $('modelSelect').value = currentModel;
+        $('modalModelSelect').value = currentModel;
+        $('modalTempSlider').value = temperature;
+        $('modalTempVal').textContent = temperature.toFixed(2);
+        $('modalMaxSlider').value = maxTokens;
+        $('modalMaxVal').textContent = maxTokens;
+    } catch(e) {}
+    // 主题
+    const theme = localStorage.getItem('gongzhan_theme') || 'light';
+    document.body.setAttribute('data-theme', theme);
+}
+
+function loadChatHistory() {
+    try {
+        const h = JSON.parse(localStorage.getItem('gongzhan_chat') || '[]');
+        if (h.length > 0) {
+            welcomeScreen?.classList.add('hidden');
+            chatHistory = h;
+            for (const m of h) addMessage(m.role, m.content);
+        }
+    } catch(e) {}
+}
+
+// ---- 键盘事件 ----
+inputBox.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+    }
+});
+inputBox.addEventListener('input', autoResize);
+
+// ---- 启动 ----
+loadSettings();
+loadChatHistory();
+// 暴露给全局（非 module 脚本也能调用）
+window.sendMessage = sendMessage;
+window.quickAsk = quickAsk;
+window.newChat = newChat;
+window.openSettings = openSettings;
+window.closeModal = closeModal;
+window.applyModalSettings = applyModalSettings;
+window.switchTab = switchTab;
+window.updateTemp = updateTemp;
+window.updateMaxTokens = updateMaxTokens;
+window.updateContext = updateContext;
+window.saveModelPath = saveModelPath;
+window.reloadModel = reloadModel;
+window.showConfirm = showConfirm;
+window.clearAllData = clearAllData;
+window.toggleTheme = toggleTheme;
+window.copyCode = window.copyCode;
+window.showToast = window.showToast;
+
+// 检查 WebGPU 支持
+if (!navigator.gpu) {
+    console.warn('[共展AI] WebGPU 不可用，将使用 WASM 回退（较慢）');
+    showToast('warning', 'WebGPU 不可用，将使用 WASM 模式（速度较慢）');
+}
+
+// 启动初始化
+init();
+</script>
+
+</body>
+</html>

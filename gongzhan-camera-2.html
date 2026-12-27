@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>共展相机</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body {
+    position:fixed; top:0; left:0; width:100%; height:100%;
+    overflow:hidden; touch-action:pan-x pan-y;
+    font-family:'PingFang SC','Microsoft YaHei',sans-serif;
+    background:#000; color:#fff; user-select:none; -webkit-user-select:none;
+  }
+
+  /* ===== 取景器 ===== */
+  #viewer {
+    position:absolute; top:0; left:0; width:100%; height:100%;
+    background:#111; display:flex; align-items:center; justify-content:center;
+    overflow:hidden;
+  }
+  #video {
+    width:100%; height:100%; object-fit:cover; display:block;
+    transform:scaleX(-1); /* 前置镜像 */
+  }
+  /* 后置不镜像 */
+  #video.back-cam { transform:scaleX(1); }
+
+  /* 拍照后预览层 */
+  #preview-layer {
+    position:absolute; top:0; left:0; width:100%; height:100%;
+    display:none; z-index:50; background:#000;
+  }
+  #preview-layer img { width:100%; height:100%; object-fit:contain; }
+  #preview-layer .preview-bar {
+    position:absolute; bottom:0; left:0; width:100%;
+    display:flex; justify-content:center; gap:30px; padding:20px;
+    background:linear-gradient(transparent, rgba(0,0,0,0.7));
+  }
+  #preview-layer .preview-bar button {
+    width:56px; height:56px; border-radius:50%; border:none; font-size:24px;
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+  }
+  .btn-retake { background:#333; color:#fff; }
+  .btn-save { background:#4caf50; color:#fff; }
+  .btn-delete-photo { background:#f44336; color:#fff; }
+
+  /* ===== 网格线 ===== */
+  .grid-overlay {
+    position:absolute; top:0; left:0; width:100%; height:100%;
+    pointer-events:none; display:none; z-index:5;
+  }
+  .grid-overlay.show { display:block; }
+  .grid-overlay .hline { position:absolute; left:0; width:100%; height:1px; background:rgba(255,255,255,0.3); }
+  .grid-overlay .vline { position:absolute; top:0; height:100%; width:1px; background:rgba(255,255,255,0.3); }
+  .grid-overlay .hline:nth-child(1) { top:33.33%; }
+  .grid-overlay .hline:nth-child(2) { top:66.66%; }
+  .grid-overlay .vline:nth-child(3) { left:33.33%; }
+  .grid-overlay .vline:nth-child(4) { left:66.66%; }
+
+  /* ===== 对焦框 ===== */
+  .focus-box {
+    position:absolute; width:60px; height:60px; border:2px solid #ffeb3b;
+    border-radius:4px; pointer-events:none; z-index:6; display:none;
+    animation:focusFade 1.2s ease forwards;
+  }
+  @keyframes focusFade {
+    0% { opacity:0; transform:scale(1.5); }
+    20% { opacity:1; transform:scale(1); }
+    80% { opacity:1; }
+    100% { opacity:0; }
+  }
+
+  /* ===== 闪光 ===== */
+  .flash-overlay {
+    position:absolute; top:0; left:0; width:100%; height:100%;
+    background:#fff; z-index:999; opacity:0; pointer-events:none;
+  }
+  .flash-overlay.flash { animation:flashAnim 300ms ease; }
+  @keyframes flashAnim {
+    0% { opacity:0; }
+    30% { opacity:1; }
+    100% { opacity:0; }
+  }
+
+  /* ===== 顶部状态栏 ===== */
+  .top-bar {
+    position:absolute; top:0; left:0; width:100%; z-index:20;
+    display:flex; justify-content:space-between; align-items:center;
+    padding:12px 16px; padding-top:max(12px, env(safe-area-inset-top));
+    background:linear-gradient(rgba(0,0,0,0.5), transparent);
+  }
+  .top-bar button {
+    width:40px; height:40px; border-radius:50%; border:none;
+    background:rgba(0,0,0,0.4); color:#fff; font-size:18px;
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+  .top-bar .center-info {
+    font-size:12px; color:rgba(255,255,255,0.8); letter-spacing:1px;
+  }
+
+  /* ===== 底部控制栏 ===== */
+  .bottom-bar {
+    position:absolute; bottom:0; left:0; width:100%; z-index:20;
+    display:flex; justify-content:space-around; align-items:center;
+    padding:16px; padding-bottom:max(16px, env(safe-area-inset-bottom));
+    background:linear-gradient(transparent, rgba(0,0,0,0.6));
+  }
+
+  /* 缩略图 */
+  .thumb-btn {
+    width:48px; height:48px; border-radius:8px; border:2px solid rgba(255,255,255,0.6);
+    overflow:hidden; cursor:pointer; background:rgba(0,0,0,0.4);
+    display:flex; align-items:center; justify-content:center;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+  .thumb-btn img { width:100%; height:100%; object-fit:cover; }
+  .thumb-btn .placeholder { font-size:20px; color:rgba(255,255,255,0.5); }
+
+  /* 快门按钮 */
+  .shutter-btn {
+    width:72px; height:72px; border-radius:50%; border:4px solid #fff;
+    background:rgba(255,255,255,0.15); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+    transition:transform 0.15s, background 0.15s;
+  }
+  .shutter-btn:active { transform:scale(0.88); background:rgba(255,255,255,0.4); }
+  .shutter-inner {
+    width:56px; height:56px; border-radius:50%; background:#fff;
+    transition:transform 0.15s;
+  }
+  .shutter-btn:active .shutter-inner { transform:scale(0.9); }
+
+  /* 右侧小按钮 */
+  .side-btns { display:flex; flex-direction:column; gap:12px; align-items:center; }
+  .side-btns button {
+    width:44px; height:44px; border-radius:50%; border:none;
+    background:rgba(0,0,0,0.4); color:#fff; font-size:20px;
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+
+  /* ===== 滤镜条 ===== */
+  .filter-strip {
+    position:absolute; bottom:100px; left:0; width:100%; z-index:20;
+    display:none; overflow-x:auto; padding:8px 12px;
+    scrollbar-width:none; -ms-overflow-style:none;
+  }
+  .filter-strip::-webkit-scrollbar { display:none; }
+  .filter-strip.show { display:flex; gap:10px; }
+  .filter-chip {
+    flex:0 0 auto; padding:6px 14px; border-radius:20px;
+    background:rgba(0,0,0,0.5); color:#fff; font-size:13px;
+    border:1px solid rgba(255,255,255,0.2); cursor:pointer; white-space:nowrap;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+  .filter-chip.active { background:#ffeb3b; color:#000; border-color:#ffeb3b; font-weight:bold; }
+
+  /* ===== 贴纸面板 ===== */
+  .sticker-panel {
+    position:absolute; bottom:100px; left:0; width:100%; z-index:20;
+    display:none; padding:12px; background:rgba(0,0,0,0.7);
+    backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+    border-radius:16px 16px 0 0;
+  }
+  .sticker-panel.show { display:block; }
+  .sticker-panel .panel-title {
+    font-size:13px; color:rgba(255,255,255,0.6); margin-bottom:8px; text-align:center;
+  }
+  .sticker-grid {
+    display:grid; grid-template-columns:repeat(10, 1fr); gap:6px;
+  }
+  .sticker-item {
+    font-size:26px; text-align:center; cursor:pointer; padding:4px;
+    border-radius:8px; transition:background 0.2s;
+  }
+  .sticker-item:active { background:rgba(255,255,255,0.2); }
+
+  /* 画面上的贴纸 */
+  .sticker-on-canvas {
+    position:absolute; font-size:48px; cursor:move; z-index:15;
+    user-select:none; -webkit-user-select:none; touch-action:none;
+    animation:stickerPop 0.3s cubic-bezier(0.175,0.885,0.32,1.275);
+  }
+  @keyframes stickerPop {
+    0% { transform:scale(0); }
+    100% { transform:scale(1); }
+  }
+  .sticker-on-canvas .del-btn {
+    position:absolute; top:-8px; right:-8px; width:20px; height:20px;
+    border-radius:50%; background:#f44336; color:#fff; font-size:12px;
+    display:none; align-items:center; justify-content:center; cursor:pointer;
+    border:none; z-index:2;
+  }
+  .sticker-on-canvas.selected .del-btn { display:flex; }
+  .sticker-on-canvas.selected { filter:drop-shadow(0 0 6px #ffeb3b); }
+
+  /* ===== 水印面板 ===== */
+  .watermark-panel {
+    position:absolute; bottom:100px; left:0; width:100%; z-index:20;
+    display:none; padding:16px; background:rgba(0,0,0,0.85);
+    backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+    border-radius:16px 16px 0 0; max-height:50vh; overflow-y:auto;
+  }
+  .watermark-panel.show { display:block; }
+  .watermark-panel h3 { font-size:15px; margin-bottom:12px; color:#ffeb3b; }
+  .wm-field { margin-bottom:12px; }
+  .wm-field label { display:block; font-size:12px; color:rgba(255,255,255,0.6); margin-bottom:4px; }
+  .wm-field input, .wm-field select {
+    width:100%; padding:8px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.2);
+    background:rgba(255,255,255,0.1); color:#fff; font-size:14px; outline:none;
+  }
+  .wm-field input:focus { border-color:#ffeb3b; }
+  .wm-row { display:flex; gap:10px; }
+  .wm-row .wm-field { flex:1; }
+  .wm-color-picker { display:flex; gap:6px; flex-wrap:wrap; }
+  .wm-color-dot {
+    width:28px; height:28px; border-radius:50%; cursor:pointer; border:2px solid transparent;
+  }
+  .wm-color-dot.active { border-color:#ffeb3b; transform:scale(1.15); }
+  .wm-pos-picker { display:flex; gap:6px; flex-wrap:wrap; }
+  .wm-pos-dot {
+    padding:6px 12px; border-radius:6px; background:rgba(255,255,255,0.1);
+    font-size:12px; cursor:pointer; border:1px solid transparent;
+  }
+  .wm-pos-dot.active { background:rgba(255,235,59,0.2); border-color:#ffeb3b; color:#ffeb3b; }
+  .wm-toggle { display:flex; align-items:center; gap:8px; margin-top:8px; }
+  .wm-toggle input[type=checkbox] { width:18px; height:18px; accent-color:#ffeb3b; }
+  .wm-toggle label { font-size:13px; color:rgba(255,255,255,0.8); }
+
+  /* 画面上实时水印预览 */
+  .live-watermark {
+    position:absolute; z-index:12; pointer-events:none;
+    font-family:'PingFang SC','Microsoft YaHei',sans-serif;
+    text-shadow:0 1px 3px rgba(0,0,0,0.6);
+    display:none; line-height:1.3;
+  }
+  .live-watermark.show { display:block; }
+  .live-watermark .wm-main { font-weight:bold; }
+  .live-watermark .wm-sub { font-size:0.7em; opacity:0.85; }
+
+  /* ===== 相册面板 ===== */
+  .gallery-panel {
+    position:absolute; top:0; left:0; width:100%; height:100%; z-index:100;
+    background:#000; display:none; flex-direction:column;
+  }
+  .gallery-panel.show { display:flex; }
+  .gallery-header {
+    display:flex; justify-content:space-between; align-items:center;
+    padding:14px 16px; padding-top:max(14px, env(safe-area-inset-top));
+    background:rgba(0,0,0,0.8);
+  }
+  .gallery-header h3 { font-size:16px; color:#fff; }
+  .gallery-header button {
+    width:36px; height:36px; border-radius:50%; border:none;
+    background:rgba(255,255,255,0.15); color:#fff; font-size:18px; cursor:pointer;
+  }
+  .gallery-body {
+    flex:1; overflow-y:auto; padding:8px;
+    display:grid; grid-template-columns:repeat(3, 1fr); gap:4px;
+  }
+  .gallery-item {
+    aspect-ratio:1; border-radius:4px; overflow:hidden; position:relative;
+    cursor:pointer; background:#222;
+  }
+  .gallery-item img { width:100%; height:100%; object-fit:cover; }
+  .gallery-item .del-x {
+    position:absolute; top:4px; right:4px; width:22px; height:22px;
+    border-radius:50%; background:rgba(244,67,54,0.9); color:#fff;
+    font-size:12px; display:none; align-items:center; justify-content:center;
+    cursor:pointer; border:none; z-index:2;
+  }
+  .gallery-item:active .del-x { display:flex; }
+
+  /* 大图查看 */
+  .fullscreen-view {
+    position:fixed; top:0; left:0; width:100%; height:100%; z-index:200;
+    background:#000; display:none; align-items:center; justify-content:center;
+  }
+  .fullscreen-view.show { display:flex; }
+  .fullscreen-view img { max-width:100%; max-height:100%; object-fit:contain; }
+  .fullscreen-view .fs-bar {
+    position:absolute; bottom:0; left:0; width:100%;
+    display:flex; justify-content:center; gap:30px; padding:20px;
+    background:linear-gradient(transparent, rgba(0,0,0,0.7));
+  }
+  .fullscreen-view .fs-bar button {
+    width:52px; height:52px; border-radius:50%; border:none; font-size:22px;
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+  }
+  .fs-download { background:#4caf50; color:#fff; }
+  .fs-close { background:#333; color:#fff; }
+
+  /* ===== 提示弹窗 ===== */
+  .toast {
+    position:fixed; top:50%; left:50%; transform:translate(-50%,-50%) scale(0.8);
+    background:rgba(0,0,0,0.85); color:#fff; padding:16px 28px;
+    border-radius:12px; font-size:15px; z-index:9999; opacity:0;
+    transition:all 0.3s; pointer-events:none; text-align:center;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+  .toast.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+
+  /* ===== 错误/提示浮层 ===== */
+  .perm-prompt {
+    position:absolute; top:0; left:0; width:100%; height:100%; z-index:300;
+    background:rgba(0,0,0,0.92); display:flex; flex-direction:column;
+    align-items:center; justify-content:center; padding:40px 30px; text-align:center;
+  }
+  .perm-prompt .icon { font-size:64px; margin-bottom:20px; }
+  .perm-prompt h2 { font-size:20px; margin-bottom:12px; color:#ffeb3b; }
+  .perm-prompt p { font-size:14px; color:rgba(255,255,255,0.7); line-height:1.8; margin-bottom:24px; }
+  .perm-prompt button {
+    padding:14px 40px; border-radius:30px; border:none; font-size:16px;
+    background:linear-gradient(135deg, #ffeb3b, #f9a825); color:#000;
+    font-weight:bold; cursor:pointer; letter-spacing:1px;
+  }
+  .perm-prompt button:active { transform:scale(0.95); }
+
+  /* ===== 拍摄模式指示 ===== */
+  .mode-indicator {
+    position:absolute; top:60px; left:50%; transform:translateX(-50%);
+    z-index:20; font-size:12px; color:rgba(255,255,255,0.7);
+    background:rgba(0,0,0,0.4); padding:4px 12px; border-radius:10px;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+
+  @media (max-width:360px) {
+    .shutter-btn { width:64px; height:64px; }
+    .shutter-inner { width:48px; height:48px; }
+    .sticker-grid { grid-template-columns:repeat(8, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- 权限提示浮层 -->
+<div class="perm-prompt" id="permPrompt">
+  <div class="icon">📷</div>
+  <h2>需要相机权限</h2>
+  <p>共展相机需要访问你的摄像头才能拍照<br>所有照片仅在本地处理，不会上传任何服务器<br><br>点击下方按钮授权相机权限</p>
+  <button id="btnGrant">授权并开启相机</button>
+</div>
+
+<!-- 取景器 -->
+<div id="viewer">
+  <video id="video" autoplay playsinline muted></video>
+
+  <!-- 网格线 -->
+  <div class="grid-overlay" id="gridOverlay">
+    <div class="hline"></div>
+    <div class="hline"></div>
+    <div class="vline"></div>
+    <div class="vline"></div>
+  </div>
+
+  <!-- 实时水印 -->
+  <div class="live-watermark" id="liveWatermark">
+    <div class="wm-main"></div>
+    <div class="wm-sub"></div>
+  </div>
+
+  <!-- 对焦框 -->
+  <div class="focus-box" id="focusBox"></div>
+
+  <!-- 闪光 -->
+  <div class="flash-overlay" id="flashOverlay"></div>
+</div>
+
+<!-- 拍照预览层 -->
+<div id="preview-layer">
+  <img id="previewImg" src="" alt="preview">
+  <div class="preview-bar">
+    <button class="btn-retake" id="btnRetake" title="重拍">↺</button>
+    <button class="btn-save" id="btnSave" title="保存">⬇</button>
+    <button class="btn-delete-photo" id="btnDiscard" title="删除">🗑</button>
+  </div>
+</div>
+
+<!-- 顶部栏 -->
+<div class="top-bar" id="topBar">
+  <button id="btnClose" title="关闭">✕</button>
+  <div class="center-info" id="camInfo">共展相机</div>
+  <button id="btnGrid" title="网格">⊞</button>
+</div>
+
+<!-- 模式指示 -->
+<div class="mode-indicator" id="modeIndicator">拍照模式</div>
+
+<!-- 底部栏 -->
+<div class="bottom-bar" id="bottomBar">
+  <div class="thumb-btn" id="btnGallery">
+    <span class="placeholder">🖼</span>
+  </div>
+
+  <div class="shutter-btn" id="btnShutter">
+    <div class="shutter-inner"></div>
+  </div>
+
+  <div class="side-btns">
+    <button id="btnFlip" title="切换摄像头">🔄</button>
+  </div>
+</div>
+
+<!-- 滤镜条 -->
+<div class="filter-strip" id="filterStrip"></div>
+
+<!-- 贴纸面板 -->
+<div class="sticker-panel" id="stickerPanel">
+  <div class="panel-title">选择贴纸添加到画面</div>
+  <div class="sticker-grid" id="stickerGrid"></div>
+</div>
+
+<!-- 水印面板 -->
+<div class="watermark-panel" id="watermarkPanel">
+  <h3>🔖 水印设置</h3>
+  <div class="wm-field">
+    <label>主文字</label>
+    <input type="text" id="wmText" placeholder="共展相机 · GONGZHAN CAM" value="共展相机 · GONGZHAN CAM">
+  </div>
+  <div class="wm-field">
+    <label>副文字</label>
+    <input type="text" id="wmSubtext" placeholder="2026.08.19" value="2026.08.19">
+  </div>
+  <div class="wm-row">
+    <div class="wm-field">
+      <label>字号</label>
+      <input type="number" id="wmSize" min="10" max="40" value="16">
+    </div>
+    <div class="wm-field">
+      <label>透明度</label>
+      <input type="number" id="wmOpacity" min="20" max="100" value="80">
+    </div>
+  </div>
+  <div class="wm-field">
+    <label>颜色</label>
+    <div class="wm-color-picker" id="wmColorPicker"></div>
+  </div>
+  <div class="wm-field">
+    <label>位置</label>
+    <div class="wm-pos-picker" id="wmPosPicker"></div>
+  </div>
+  <div class="wm-toggle">
+    <input type="checkbox" id="wmEnabled" checked>
+    <label for="wmEnabled">开启水印</label>
+  </div>
+</div>
+
+<!-- 相册面板 -->
+<div class="gallery-panel" id="galleryPanel">
+  <div class="gallery-header">
+    <h3>📷 相册</h3>
+    <button id="btnGalleryClose">✕</button>
+  </div>
+  <div class="gallery-body" id="galleryBody"></div>
+</div>
+
+<!-- 大图查看 -->
+<div class="fullscreen-view" id="fullscreenView">
+  <img id="fullscreenImg" src="" alt="">
+  <div class="fs-bar">
+    <button class="fs-download" id="fsDownload">⬇</button>
+    <button class="fs-close" id="fsClose">✕</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<canvas id="captureCanvas" style="display:none;"></canvas>
+
+<script>
+// ===== 全局状态 =====
+var state = {
+  stream: null,
+  facingMode: 'environment', // 默认后置
+  filter: 'none',
+  gridOn: false,
+  wmEnabled: true,
+  wmText: '共展相机 · GONGZHAN CAM',
+  wmSubtext: '2026.08.19',
+  wmSize: 16,
+  wmOpacity: 0.8,
+  wmColor: '#ffffff',
+  wmPos: 'bottom-right',
+  photos: [],
+  stickers: [],
+  selectedSticker: null,
+  currentCapture: null // 当前拍照的base64
+};
+
+// ===== DOM =====
+var video = document.getElementById('video');
+var viewer = document.getElementById('viewer');
+var previewLayer = document.getElementById('preview-layer');
+var previewImg = document.getElementById('previewImg');
+var flashOverlay = document.getElementById('flashOverlay');
+var focusBox = document.getElementById('focusBox');
+var gridOverlay = document.getElementById('gridOverlay');
+var liveWm = document.getElementById('liveWatermark');
+var permPrompt = document.getElementById('permPrompt');
+var toast = document.getElementById('toast');
+var filterStrip = document.getElementById('filterStrip');
+var stickerPanel = document.getElementById('stickerPanel');
+var watermarkPanel = document.getElementById('watermarkPanel');
+var galleryPanel = document.getElementById('galleryPanel');
+var galleryBody = document.getElementById('galleryBody');
+var fullscreenView = document.getElementById('fullscreenView');
+var fullscreenImg = document.getElementById('fullscreenImg');
+var captureCanvas = document.getElementById('captureCanvas');
+var modeIndicator = document.getElementById('modeIndicator');
+var camInfo = document.getElementById('camInfo');
+
+// ===== 滤镜定义 =====
+var FILTERS = [
+  { id:'none', name:'原图', css:'none' },
+  { id:'grayscale', name:'黑白', css:'grayscale(100%)' },
+  { id:'sepia', name:'复古', css:'sepia(80%) saturate(120%)' },
+  { id:'vibrant', name:'鲜艳', css:'saturate(160%) contrast(110%)' },
+  { id:'cool', name:'冷调', css:'hue-rotate(180deg) saturate(120%)' },
+  { id:'warm', name:'暖调', css:'sepia(30%) saturate(140%) hue-rotate(-20deg)' },
+  { id:'dark', name:'暗调', css:'brightness(70%) contrast(130%)' },
+  { id:'film', name:'胶片', css:'sepia(20%) contrast(120%) brightness(90%) saturate(110%)' },
+  { id:'teal', name:'青橙', css:'hue-rotate(140deg) saturate(130%)' },
+  { id:'soft', name:'柔光', css:'brightness(110%) contrast(90%) saturate(110%)' },
+  { id:'invert', name:'负片', css:'invert(100%)' },
+  { id:'vignette', name:'暗角', css:'brightness(85%) contrast(120%)' }
+];
+
+// ===== 贴纸列表 =====
+var STICKERS = ['⭐','❤️','🔥','🌸','👑','🦋','🎉','✨','💎','🍀','🌙','☀️','⚡','🎵','🎀','🐱','🦊','🐼','🌈','☕'];
+
+// ===== 水印颜色选项 =====
+var WM_COLORS = ['#ffffff','#ffff00','#ffeb3b','#4fc3f7','#81c784','#ff8a65','#ce93d8','#f48fb1'];
+
+// ===== 水印位置选项 =====
+var WM_POSITIONS = [
+  { id:'top-left', label:'左上' },
+  { id:'top-right', label:'右上' },
+  { id:'center', label:'居中' },
+  { id:'bottom-left', label:'左下' },
+  { id:'bottom-right', label:'右下' }
+];
+
+// ===== Toast =====
+function showToast(msg, dur) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(function(){ toast.classList.remove('show'); }, dur || 2000);
+}
+
+// ===== 初始化滤镜条 =====
+function initFilters() {
+  filterStrip.innerHTML = '';
+  FILTERS.forEach(function(f, i) {
+    var chip = document.createElement('div');
+    chip.className = 'filter-chip' + (i === 0 ? ' active' : '');
+    chip.textContent = f.name;
+    chip.onclick = function() {
+      document.querySelectorAll('.filter-chip').forEach(function(c){ c.classList.remove('active'); });
+      chip.classList.add('active');
+      state.filter = f.id;
+      applyFilterToVideo();
+    };
+    filterStrip.appendChild(chip);
+  });
+}
+
+function applyFilterToVideo() {
+  var f = FILTERS.find(function(x){ return x.id === state.filter; });
+  if (f) video.style.filter = f.css;
+}
+
+// ===== 初始化贴纸面板 =====
+function initStickers() {
+  var grid = document.getElementById('stickerGrid');
+  grid.innerHTML = '';
+  STICKERS.forEach(function(s) {
+    var item = document.createElement('div');
+    item.className = 'sticker-item';
+    item.textContent = s;
+    item.onclick = function() { addStickerToCanvas(s); };
+    grid.appendChild(item);
+  });
+}
+
+function addStickerToCanvas(emoji) {
+  var rect = viewer.getBoundingClientRect();
+  var sticker = document.createElement('div');
+  sticker.className = 'sticker-on-canvas';
+  sticker.textContent = emoji;
+  sticker.style.left = (rect.width / 2 - 24) + 'px';
+  sticker.style.top = (rect.height / 2 - 24) + 'px';
+
+  var delBtn = document.createElement('button');
+  delBtn.className = 'del-btn';
+  delBtn.textContent = '✕';
+  delBtn.onclick = function(e) {
+    e.stopPropagation();
+    sticker.remove();
+    state.stickers = state.stickers.filter(function(s){ return s !== sticker; });
+  };
+  sticker.appendChild(delBtn);
+
+  // 选中
+  sticker.onclick = function(e) {
+    e.stopPropagation();
+    document.querySelectorAll('.sticker-on-canvas').forEach(function(s){ s.classList.remove('selected'); });
+    sticker.classList.add('selected');
+    state.selectedSticker = sticker;
+  };
+
+  // 拖动
+  var isDragging = false, startX, startY, origX, origY;
+  sticker.addEventListener('touchstart', function(e) {
+    e.preventDefault();
+    var t = e.touches[0];
+    isDragging = true;
+    startX = t.clientX; startY = t.clientY;
+    origX = parseInt(sticker.style.left) || 0;
+    origY = parseInt(sticker.style.top) || 0;
+    sticker.classList.add('selected');
+  }, {passive:false});
+  sticker.addEventListener('touchmove', function(e) {
+    e.preventDefault();
+    if (!isDragging) return;
+    var t = e.touches[0];
+    var dx = t.clientX - startX;
+    var dy = t.clientY - startY;
+    sticker.style.left = (origX + dx) + 'px';
+    sticker.style.top = (origY + dy) + 'px';
+  }, {passive:false});
+  sticker.addEventListener('touchend', function(e) {
+    isDragging = false;
+  });
+
+  // 鼠标拖动（PC调试）
+  sticker.addEventListener('mousedown', function(e) {
+    e.preventDefault();
+    isDragging = true;
+    startX = e.clientX; startY = e.clientY;
+    origX = parseInt(sticker.style.left) || 0;
+    origY = parseInt(sticker.style.top) || 0;
+  });
+  document.addEventListener('mousemove', function(e) {
+    if (!isDragging || !sticker.parentNode) return;
+    var dx = e.clientX - startX;
+    var dy = e.clientY - startY;
+    sticker.style.left = (origX + dx) + 'px';
+    sticker.style.top = (origY + dy) + 'px';
+  });
+  document.addEventListener('mouseup', function() { isDragging = false; });
+
+  viewer.appendChild(sticker);
+  state.stickers.push(sticker);
+}
+
+// ===== 初始化水印面板 =====
+function initWatermarkPanel() {
+  // 颜色
+  var colorBox = document.getElementById('wmColorPicker');
+  colorBox.innerHTML = '';
+  WM_COLORS.forEach(function(c) {
+    var dot = document.createElement('div');
+    dot.className = 'wm-color-dot' + (c === state.wmColor ? ' active' : '');
+    dot.style.background = c;
+    dot.onclick = function() {
+      document.querySelectorAll('.wm-color-dot').forEach(function(d){ d.classList.remove('active'); });
+      dot.classList.add('active');
+      state.wmColor = c;
+      updateLiveWatermark();
+    };
+    colorBox.appendChild(dot);
+  });
+
+  // 位置
+  var posBox = document.getElementById('wmPosPicker');
+  posBox.innerHTML = '';
+  WM_POSITIONS.forEach(function(p) {
+    var dot = document.createElement('div');
+    dot.className = 'wm-pos-dot' + (p.id === state.wmPos ? ' active' : '');
+    dot.textContent = p.label;
+    dot.onclick = function() {
+      document.querySelectorAll('.wm-pos-dot').forEach(function(d){ d.classList.remove('active'); });
+      dot.classList.add('active');
+      state.wmPos = p.id;
+      updateLiveWatermark();
+    };
+    posBox.appendChild(dot);
+  });
+
+  // 绑定输入
+  document.getElementById('wmText').oninput = function(e) {
+    state.wmText = e.target.value; updateLiveWatermark();
+  };
+  document.getElementById('wmSubtext').oninput = function(e) {
+    state.wmSubtext = e.target.value; updateLiveWatermark();
+  };
+  document.getElementById('wmSize').oninput = function(e) {
+    state.wmSize = parseInt(e.target.value) || 16; updateLiveWatermark();
+  };
+  document.getElementById('wmOpacity').oninput = function(e) {
+    state.wmOpacity = (parseInt(e.target.value) || 80) / 100; updateLiveWatermark();
+  };
+  document.getElementById('wmEnabled').onchange = function(e) {
+    state.wmEnabled = e.target.checked; updateLiveWatermark();
+  };
+
+  updateLiveWatermark();
+}
+
+function updateLiveWatermark() {
+  if (!state.wmEnabled || !state.wmText) {
+    liveWm.classList.remove('show');
+    return;
+  }
+  liveWm.classList.add('show');
+  liveWm.querySelector('.wm-main').textContent = state.wmText;
+  liveWm.querySelector('.wm-sub').textContent = state.wmSubtext || '';
+  liveWm.style.color = state.wmColor;
+  liveWm.style.fontSize = state.wmSize + 'px';
+  liveWm.style.opacity = state.wmOpacity;
+
+  // 位置
+  var r = viewer.getBoundingClientRect();
+  liveWm.style.left = '';
+  liveWm.style.right = '';
+  liveWm.style.top = '';
+  liveWm.style.bottom = '';
+  liveWm.style.textAlign = 'center';
+  switch(state.wmPos) {
+    case 'top-left': liveWm.style.top='16px'; liveWm.style.left='16px'; liveWm.style.textAlign='left'; break;
+    case 'top-right': liveWm.style.top='16px'; liveWm.style.right='16px'; liveWm.style.textAlign='right'; break;
+    case 'center': liveWm.style.top='50%'; liveWm.style.left='50%'; liveWm.style.transform='translate(-50%,-50%)'; break;
+    case 'bottom-left': liveWm.style.bottom='100px'; liveWm.style.left='16px'; liveWm.style.textAlign='left'; break;
+    case 'bottom-right': liveWm.style.bottom='100px'; liveWm.style.right='16px'; liveWm.style.textAlign='right'; break;
+  }
+}
+
+// ===== 相机权限 & 启动 =====
+async function startCamera() {
+  try {
+    var constraints = {
+      video: {
+        facingMode: { ideal: state.facingMode },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 }
+      },
+      audio: false
+    };
+    state.stream = await navigator.mediaDevices.getUserMedia(constraints);
+    video.srcObject = state.stream;
+    await video.play();
+    permPrompt.style.display = 'none';
+    camInfo.textContent = state.facingMode === 'environment' ? '📷 后置' : '🤳 前置';
+    showToast('相机已就绪');
+  } catch (err) {
+    console.error('Camera error:', err);
+    permPrompt.querySelector('h2').textContent = '相机不可用';
+    permPrompt.querySelector('p').innerHTML =
+      '无法访问摄像头<br>可能原因：<br>• 未授予权限<br>• 浏览器不支持<br>• 非 HTTPS 环境<br><br>请检查后重试';
+    permPrompt.querySelector('button').textContent = '重试';
+  }
+}
+
+function stopCamera() {
+  if (state.stream) {
+    state.stream.getTracks().forEach(function(t){ t.stop(); });
+    state.stream = null;
+  }
+}
+
+// ===== 切换摄像头 =====
+function flipCamera() {
+  state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+  if (state.facingMode === 'user') {
+    video.classList.remove('back-cam');
+  } else {
+    video.classList.add('back-cam');
+  }
+  stopCamera();
+  startCamera();
+}
+
+// ===== 对焦 =====
+function doFocus(x, y) {
+  var rect = viewer.getBoundingClientRect();
+  var fx = x - rect.left - 30;
+  var fy = y - rect.top - 30;
+  focusBox.style.left = fx + 'px';
+  focusBox.style.top = fy + 'px';
+  focusBox.style.display = 'block';
+  focusBox.style.animation = 'none';
+  focusBox.offsetHeight; // reflow
+  focusBox.style.animation = null;
+  setTimeout(function(){ focusBox.style.display = 'none'; }, 1200);
+
+  // 尝试自动对焦（如果支持）
+  if (state.stream) {
+    var track = state.stream.getVideoTracks()[0];
+    if (track && track.applyConstraints) {
+      track.applyConstraints({ advanced: [{ focusMode: 'auto' }] }).catch(function(){});
+    }
+  }
+}
+
+// ===== 拍照 =====
+function takePhoto() {
+  if (!state.stream) { showToast('相机未就绪'); return; }
+
+  // 闪光
+  flashOverlay.classList.remove('flash');
+  flashOverlay.offsetHeight;
+  flashOverlay.classList.add('flash');
+
+  var w = video.videoWidth || 1920;
+  var h = video.videoHeight || 1080;
+  captureCanvas.width = w;
+  captureCanvas.height = h;
+  var ctx = captureCanvas.getContext('2d');
+
+  // 绘制视频帧（镜像修正）
+  ctx.save();
+  if (state.facingMode === 'user') {
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(video, 0, 0, w, h);
+  ctx.restore();
+
+  // 应用滤镜（用CSS filter的等效canvas操作）
+  applyFilterToCanvas(ctx, w, h, state.filter);
+
+  // 绘制贴纸
+  var stickersOnCanvas = viewer.querySelectorAll('.sticker-on-canvas');
+  stickersOnCanvas.forEach(function(s) {
+    var emoji = s.childNodes[0].textContent;
+    var rect = s.getBoundingClientRect();
+    var vRect = viewer.getBoundingClientRect();
+    var sx = rect.left - vRect.left;
+    var sy = rect.top - vRect.top;
+    var scaleX = w / vRect.width;
+    var scaleY = h / vRect.height;
+    ctx.font = '48px serif';
+    ctx.fillText(emoji, sx * scaleX, sy * scaleY + 40 * scaleY);
+  });
+
+  // 绘制水印
+  if (state.wmEnabled && state.wmText) {
+    drawWatermark(ctx, w, h);
+  }
+
+  var dataUrl = captureCanvas.toDataURL('image/jpeg', 0.92);
+  state.currentCapture = dataUrl;
+  previewImg.src = dataUrl;
+  previewLayer.style.display = 'block';
+
+  // 存入相册
+  state.photos.push({ data: dataUrl, time: new Date().toLocaleString() });
+  if (state.photos.length > 50) state.photos.shift();
+  updateGalleryThumb();
+}
+
+function drawWatermark(ctx, w, h) {
+  ctx.save();
+  ctx.font = 'bold ' + (state.wmSize * (w / viewer.clientWidth)) + 'px PingFang SC, Microsoft YaHei, sans-serif';
+  ctx.fillStyle = state.wmColor;
+  ctx.globalAlpha = state.wmOpacity;
+  ctx.shadowColor = 'rgba(0,0,0,0.6)';
+  ctx.shadowBlur = 4;
+
+  var pad = w * 0.03;
+  var lineH = parseInt(state.wmSize) * (w / viewer.clientWidth) * 1.4;
+  var x, y, align;
+
+  switch(state.wmPos) {
+    case 'top-left': x=pad; y=pad+lineH; align='left'; break;
+    case 'top-right': x=w-pad; y=pad+lineH; align='right'; break;
+    case 'center': x=w/2; y=h/2; align='center'; break;
+    case 'bottom-left': x=pad; y=h-pad-lineH*0.5; align='left'; break;
+    case 'bottom-right': x=w-pad; y=h-pad-lineH*0.5; align='right'; break;
+    default: x=w-pad; y=h-pad; align='right';
+  }
+  ctx.textAlign = align;
+  ctx.fillText(state.wmText, x, y);
+  if (state.wmSubtext) {
+    ctx.font = (state.wmSize * 0.7 * (w / viewer.clientWidth)) + 'px PingFang SC, Microsoft YaHei, sans-serif';
+    ctx.fillText(state.wmSubtext, x, y + lineH);
+  }
+  ctx.restore();
+}
+
+// ===== Canvas 滤镜（简化版像素操作） =====
+function applyFilterToCanvas(ctx, w, h, filterId) {
+  if (filterId === 'none') return;
+  try {
+    var imgData = ctx.getImageData(0, 0, w, h);
+    var d = imgData.data;
+    switch(filterId) {
+      case 'grayscale':
+        for (var i=0;i<d.length;i+=4) {
+          var g = 0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+          d[i]=d[i+1]=d[i+2]=g;
+        }
+        break;
+      case 'sepia':
+        for (var i=0;i<d.length;i+=4) {
+          var r=d[i],g=d[i+1],b=d[i+2];
+          d[i]=Math.min(255,r*0.393+g*0.769+b*0.189);
+          d[i+1]=Math.min(255,r*0.349+g*0.686+b*0.168);
+          d[i+2]=Math.min(255,r*0.272+g*0.534+b*0.131);
+        }
+        break;
+      case 'vibrant':
+        for (var i=0;i<d.length;i+=4) {
+          d[i]=Math.min(255,d[i]*1.2);
+          d[i+1]=Math.min(255,d[i+1]*1.1);
+          d[i+2]=Math.min(255,d[i+2]*1.2);
+        }
+        break;
+      case 'cool':
+        for (var i=0;i<d.length;i+=4) {
+          d[i]=Math.min(255,d[i]*0.7);
+          d[i+2]=Math.min(255,d[i+2]*1.3);
+        }
+        break;
+      case 'warm':
+        for (var i=0;i<d.length;i+=4) {
+          d[i]=Math.min(255,d[i]*1.2);
+          d[i+1]=Math.min(255,d[i+1]*1.05);
+          d[i+2]=Math.min(255,d[i+2]*0.85);
+        }
+        break;
+      case 'dark':
+        for (var i=0;i<d.length;i+=4) {
+          d[i]*=0.7; d[i+1]*=0.7; d[i+2]*=0.7;
+        }
+        break;
+      case 'invert':
+        for (var i=0;i<d.length;i+=4) {
+          d[i]=255-d[i]; d[i+1]=255-d[i+1]; d[i+2]=255-d[i+2];
+        }
+        break;
+      case 'film':
+        for (var i=0;i<d.length;i+=4) {
+          d[i]=Math.min(255,d[i]*0.9+20);
+          d[i+1]=Math.min(255,d[i+1]*0.85+15);
+          d[i+2]=Math.min(255,d[i+2]*0.8+10);
+        }
+        break;
+      case 'teal':
+        for (var i=0;i<d.length;i+=4) {
+          d[i]=Math.min(255,d[i]*0.5+30);
+          d[i+1]=Math.min(255,d[i+1]*0.9);
+          d[i+2]=Math.min(255,d[i+2]*1.2);
+        }
+        break;
+      case 'soft':
+        for (var i=0;i<d.length;i+=4) {
+          d[i]=Math.min(255,d[i]*1.1);
+          d[i+1]=Math.min(255,d[i+1]*1.05);
+          d[i+2]=Math.min(255,d[i+2]*1.05);
+        }
+        break;
+      case 'vignette':
+        var cx=w/2, cy=h/2, maxR=Math.sqrt(cx*cx+cy*cy);
+        for (var y=0;y<h;y++) {
+          for (var x=0;x<w;x++) {
+            var idx=((y*w+x)<<2);
+            var dist=Math.sqrt((x-cx)*(x-cx)+(y-cy)*(y-cy));
+            var factor=1-(dist/maxR)*0.4;
+            d[idx]*=factor; d[idx+1]*=factor; d[idx+2]*=factor;
+          }
+        }
+        break;
+    }
+    ctx.putImageData(imgData, 0, 0);
+  } catch(e) {
+    console.warn('Canvas filter failed:', e);
+  }
+}
+
+// ===== 保存照片 =====
+function savePhoto() {
+  if (!state.currentCapture) return;
+  var a = document.createElement('a');
+  a.href = state.currentCapture;
+  a.download = '共展相机_' + Date.now() + '.jpg';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  showToast('已保存到相册');
+  closePreview();
+}
+
+function closePreview() {
+  previewLayer.style.display = 'none';
+  state.currentCapture = null;
+}
+
+// ===== 相册 =====
+function updateGalleryThumb() {
+  var btn = document.getElementById('btnGallery');
+  if (state.photos.length > 0) {
+    btn.innerHTML = '<img src="' + state.photos[state.photos.length-1].data + '" alt="">';
+  }
+}
+
+function openGallery() {
+  galleryBody.innerHTML = '';
+  if (state.photos.length === 0) {
+    galleryBody.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px;color:rgba(255,255,255,0.4);">还没有照片<br>拍一张吧 📷</div>';
+  } else {
+    state.photos.forEach(function(p, i) {
+      var item = document.createElement('div');
+      item.className = 'gallery-item';
+      item.innerHTML = '<img src="' + p.data + '"><button class="del-x">✕</button>';
+      item.onclick = function() {
+        // 长按删除，单击查看
+        var pressTimer = setTimeout(function() {
+          state.photos.splice(i, 1);
+          openGallery();
+          updateGalleryThumb();
+          showToast('已删除');
+        }, 600);
+        item.onmouseup = function() { clearTimeout(pressTimer); };
+        // 单击查看
+        setTimeout(function() {
+          fullscreenImg.src = p.data;
+          fullscreenView.classList.add('show');
+        }, 50);
+      };
+      galleryBody.appendChild(item);
+    });
+  }
+  galleryPanel.classList.add('show');
+}
+
+// ===== 面板切换 =====
+var PANELS = {
+  filter: filterStrip,
+  sticker: stickerPanel,
+  watermark: watermarkPanel
+};
+var currentPanel = null;
+
+function togglePanel(name) {
+  // 如果点击的是当前已打开的面板，关闭它
+  if (currentPanel === name) {
+    Object.values(PANELS).forEach(function(p){ p.classList.remove('show'); });
+    currentPanel = null;
+    return;
+  }
+  // 关闭所有，打开目标
+  Object.values(PANELS).forEach(function(p){ p.classList.remove('show'); });
+  if (PANELS[name]) {
+    PANELS[name].classList.add('show');
+    currentPanel = name;
+  } else {
+    currentPanel = null;
+  }
+}
+
+// ===== 事件绑定 =====
+document.getElementById('btnGrant').onclick = function() { startCamera(); };
+document.getElementById('btnShutter').onclick = function() { takePhoto(); };
+document.getElementById('btnFlip').onclick = function() { flipCamera(); };
+document.getElementById('btnGallery').onclick = function() { openGallery(); };
+document.getElementById('btnGalleryClose').onclick = function() { galleryPanel.classList.remove('show'); };
+document.getElementById('btnRetake').onclick = function() { closePreview(); };
+document.getElementById('btnSave').onclick = function() { savePhoto(); };
+document.getElementById('btnDiscard').onclick = function() { closePreview(); };
+document.getElementById('btnClose').onclick = function() {
+  stopCamera();
+  showToast('相机已关闭');
+  setTimeout(function(){ startCamera(); }, 1000);
+};
+document.getElementById('btnGrid').onclick = function() {
+  state.gridOn = !state.gridOn;
+  gridOverlay.classList.toggle('show', state.gridOn);
+  document.getElementById('btnGrid').style.background = state.gridOn ? 'rgba(255,235,59,0.3)' : 'rgba(0,0,0,0.4)';
+};
+
+// 滤镜按钮（长按/点击切换面板）
+var filterBtn = document.createElement('button');
+filterBtn.textContent = '🎨';
+filterBtn.style.cssText = 'width:44px;height:44px;border-radius:50%;border:none;background:rgba(0,0,0,0.4);color:#fff;font-size:20px;cursor:pointer;backdrop-filter:blur(8px);';
+filterBtn.onclick = function() { togglePanel('filter'); };
+document.querySelector('.side-btns').appendChild(filterBtn);
+
+// 贴纸按钮
+var stickerBtn = document.createElement('button');
+stickerBtn.textContent = '✨';
+stickerBtn.style.cssText = 'width:44px;height:44px;border-radius:50%;border:none;background:rgba(0,0,0,0.4);color:#fff;font-size:20px;cursor:pointer;backdrop-filter:blur(8px);';
+stickerBtn.onclick = function() { togglePanel('sticker'); };
+document.querySelector('.side-btns').appendChild(stickerBtn);
+
+// 水印按钮
+var wmBtn = document.createElement('button');
+wmBtn.textContent = '🔖';
+wmBtn.style.cssText = 'width:44px;height:44px;border-radius:50%;border:none;background:rgba(0,0,0,0.4);color:#fff;font-size:20px;cursor:pointer;backdrop-filter:blur(8px);';
+wmBtn.onclick = function() { togglePanel('watermark'); };
+document.querySelector('.side-btns').appendChild(wmBtn);
+
+// 取景器点击对焦
+viewer.addEventListener('click', function(e) {
+  if (e.target !== viewer && e.target !== video) return;
+  doFocus(e.clientX, e.clientY);
+});
+viewer.addEventListener('touchstart', function(e) {
+  if (e.touches.length !== 1) return;
+  var t = e.touches[0];
+  // 延迟判断是否是拖动
+  setTimeout(function() {
+    if (Math.abs(t.clientX - (t.clientX)) < 5) {
+      doFocus(t.clientX, t.clientY);
+    }
+  }, 100);
+}, {passive:true});
+
+// 全屏查看
+document.getElementById('fsClose').onclick = function() { fullscreenView.classList.remove('show'); };
+document.getElementById('fsDownload').onclick = function() {
+  var a = document.createElement('a');
+  a.href = fullscreenImg.src;
+  a.download = '共展相机_' + Date.now() + '.jpg';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  showToast('已保存');
+};
+
+// 双击缩放拦截
+var lastTouchEnd = 0;
+document.addEventListener('touchend', function(e) {
+  var now = Date.now();
+  if (now - lastTouchEnd <= 300) { e.preventDefault(); }
+  lastTouchEnd = now;
+}, {passive:false});
+
+// 阻止默认双指缩放
+document.addEventListener('gesturestart', function(e) { e.preventDefault(); });
+
+// ===== 初始化 =====
+initFilters();
+initStickers();
+initWatermarkPanel();
+
+// 检测环境
+if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+  permPrompt.querySelector('h2').textContent = '浏览器不支持';
+  permPrompt.querySelector('p').innerHTML =
+    '当前浏览器不支持摄像头 API<br>请使用以下浏览器：<br>• Chrome 53+<br>• Safari 11+<br>• 小米浏览器 10+<br>• Edge 79+<br><br>且必须在 HTTPS 或 localhost 环境下';
+  permPrompt.querySelector('button').style.display = 'none';
+} else {
+  // 自动请求权限
+  startCamera();
+}
+</script>
+</body>
+</html>

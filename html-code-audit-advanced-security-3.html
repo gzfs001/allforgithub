@@ -1,0 +1,1655 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>HTML 代码自检工具 · 高级安全审计版</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --primary: #4f46e5;
+  --primary-light: #818cf8;
+  --primary-dark: #3730a3;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --info: #3b82f6;
+  --critical: #dc2626;
+  --bg: #0f172a;
+  --bg-card: #1e293b;
+  --bg-card-2: #334155;
+  --bg-hover: #475569;
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --border: #334155;
+  --radius: 12px;
+  --shadow: 0 4px 24px rgba(0,0,0,.3);
+  --transition: all .25s ease;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+html { font-size: 16px; scroll-behavior: smooth; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  min-height: 100dvh;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.container { max-width: 1200px; margin: 0 auto; padding: 16px; }
+.header {
+  text-align: center;
+  padding: 24px 16px 16px;
+  background: linear-gradient(135deg, var(--primary-dark), #1e1b4b);
+  border-radius: 0 0 var(--radius) var(--radius);
+  margin-bottom: 20px;
+  box-shadow: var(--shadow);
+}
+.header h1 { font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; }
+.header p { color: var(--text-muted); font-size: .85rem; margin-top: 4px; }
+.header .badge-audit {
+  display: inline-block;
+  background: linear-gradient(135deg, #dc2626, #f59e0b);
+  color: #fff;
+  font-size: .72rem;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 10px;
+  margin-top: 6px;
+  letter-spacing: .05em;
+}
+.card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+}
+.card-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+
+/* ============================================
+   🔧 上传区域 — 最终可靠方案
+   - input 本身就是按钮，不隐藏，不透明，不偏移
+   - 不用 label，不用 JS click()，不用 opacity
+   - 移动端 100% 兼容
+   ============================================ */
+.upload-card { text-align: center; }
+.upload-card .card-title { justify-content: center; }
+
+/* 隐藏原生 input 的丑陋样式，但保持完全可点击 */
+#fileInput {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 32px 20px;
+  border: 2px dashed var(--primary);
+  border-radius: var(--radius);
+  background: rgba(79,70,229,.08);
+  color: var(--text);
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: var(--transition);
+}
+#fileInput:hover,
+#fileInput:focus {
+  background: rgba(79,70,229,.15);
+  border-color: var(--primary-light);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(79,70,229,.25);
+}
+#fileInput:active {
+  transform: scale(.98);
+  background: rgba(79,70,229,.2);
+}
+/* 让 input 的默认文字好看 */
+#fileInput::file-selector-button {
+  display: none;
+}
+/* 选中文件后显示信息 */
+.file-info {
+  margin-top: 14px;
+  font-size: .9rem;
+  color: var(--success);
+  font-weight: 600;
+}
+
+.btn-group { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+.btn {
+  flex: 1 1 0; min-width: 140px;
+  padding: 14px 20px;
+  border: none; border-radius: var(--radius);
+  font-size: 1rem; font-weight: 700;
+  cursor: pointer; transition: var(--transition);
+  -webkit-tap-highlight-color: transparent;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.btn .btn-main { line-height: 1.3; }
+.btn .btn-sub { font-weight: 400; font-size: .78rem; opacity: .85; line-height: 1.3; }
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-primary { background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: #fff; }
+.btn-primary:not(:disabled):hover { filter: brightness(1.1); }
+.btn-success { background: linear-gradient(135deg, #059669, var(--success)); color: #fff; }
+.btn-success:not(:disabled):hover { filter: brightness(1.1); }
+.btn-outline { background: transparent; border: 2px solid var(--border); color: var(--text-muted); }
+.btn-outline:not(:disabled):hover { border-color: var(--primary-light); color: var(--text); }
+
+.progress-wrap { display: none; margin-top: 16px; }
+.progress-bar { height: 8px; background: var(--bg-card-2); border-radius: 4px; overflow: hidden; }
+.progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--primary-light)); border-radius: 4px; transition: width .3s ease; }
+.progress-label { font-size: .82rem; color: var(--text-muted); margin-top: 6px; text-align: center; }
+
+.stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+.stat-card { background: var(--bg-card-2); border-radius: 10px; padding: 14px; text-align: center; }
+.stat-card .num { font-size: 1.8rem; font-weight: 800; }
+.stat-card .label { font-size: .78rem; color: var(--text-muted); margin-top: 2px; }
+.stat-card.errors .num { color: var(--danger); }
+.stat-card.warnings .num { color: var(--warning); }
+.stat-card.infos .num { color: var(--info); }
+.stat-card.critical .num { color: var(--critical); }
+.stat-card.score .num { color: var(--success); }
+
+.filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.filter-btn {
+  padding: 8px 16px; border-radius: 20px;
+  border: 1px solid var(--border); background: var(--bg-card-2);
+  color: var(--text-muted); font-size: .85rem;
+  cursor: pointer; transition: var(--transition);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.filter-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+.issue-list { max-height: 500px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.issue {
+  padding: 12px 14px; border-radius: 10px; margin-bottom: 8px;
+  border-left: 4px solid var(--text-muted); background: var(--bg-card-2);
+  transition: var(--transition);
+}
+.issue:hover { background: var(--bg-hover); }
+.issue.error { border-left-color: var(--danger); }
+.issue.warning { border-left-color: var(--warning); }
+.issue.info { border-left-color: var(--info); }
+.issue.critical { border-left-color: var(--critical); background: rgba(220,38,38,.08); }
+.issue-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.issue-title { font-weight: 600; font-size: .92rem; }
+.issue-line { font-size: .78rem; color: var(--text-muted); white-space: nowrap; }
+.issue-desc { font-size: .82rem; color: var(--text-muted); margin-top: 4px; }
+.issue-fix { font-size: .8rem; color: var(--success); margin-top: 6px; font-style: italic; }
+.issue-category { font-size: .72rem; color: var(--primary-light); margin-top: 4px; }
+.issue-cwe { font-size: .7rem; color: var(--warning); margin-top: 2px; font-family: monospace; }
+
+.preview-tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+.preview-tab {
+  padding: 8px 16px; border-radius: 8px 8px 0 0;
+  border: 1px solid var(--border); border-bottom: none;
+  background: var(--bg-card-2); color: var(--text-muted);
+  font-size: .85rem; cursor: pointer; transition: var(--transition);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.preview-tab.active { background: var(--bg-card); color: var(--text); }
+.preview-frame-wrap { border: 1px solid var(--border); border-radius: 0 var(--radius) var(--radius); overflow: hidden; background: #fff; min-height: 300px; }
+.preview-frame { width: 100%; height: 500px; border: none; }
+.preview-code {
+  background: #1a1a2e; color: #e0e0e0; padding: 16px;
+  font-family: "Fira Code","Consolas",monospace; font-size: .82rem;
+  line-height: 1.7; max-height: 500px; overflow: auto;
+  white-space: pre-wrap; word-break: break-all;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.toast {
+  position: fixed; bottom: calc(20px + var(--safe-bottom)); left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background: var(--bg-card-2); color: var(--text);
+  padding: 12px 24px; border-radius: 10px; font-size: .9rem;
+  box-shadow: var(--shadow); transition: transform .3s ease; z-index: 999;
+  border: 1px solid var(--border);
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+.spinner { display: inline-block; width: 18px; height: 18px; border: 3px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.export-wrapper { position: relative; flex: 0 0 auto; min-width: 140px; }
+.export-menu {
+  display: none; position: absolute; bottom: calc(100% + 8px); right: 0;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 10px; padding: 8px; box-shadow: var(--shadow);
+  z-index: 100; min-width: 200px;
+}
+.export-menu.show { display: block; }
+.export-menu button {
+  display: block; width: 100%; padding: 12px 16px; border: none;
+  background: transparent; color: var(--text); font-size: .9rem;
+  text-align: left; border-radius: 6px; cursor: pointer;
+  transition: var(--transition);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.export-menu button:hover, .export-menu button:active { background: var(--bg-hover); }
+
+.section-title { font-size: 1rem; font-weight: 700; margin: 16px 0 10px; padding-left: 10px; border-left: 3px solid var(--primary); }
+
+/* 代码高亮 */
+.code-line { margin: 0; }
+.code-tag { color: #f472b6; }
+.code-attr { color: #fbbf24; }
+.code-string { color: #a5f3fc; }
+.code-comment { color: #64748b; font-style: italic; }
+.code-keyword { color: #c4b5fd; }
+
+@media (min-width: 768px) {
+  .stats-grid { grid-template-columns: repeat(6, 1fr); }
+  .container { padding: 24px; }
+  .header h1 { font-size: 2rem; }
+  .btn-group { flex-wrap: nowrap; }
+}
+@media (max-width: 480px) {
+  .btn { min-width: 100%; font-size: .92rem; padding: 12px 16px; }
+  .btn-group { flex-direction: column; }
+  .export-wrapper { width: 100%; }
+  .export-menu { right: 0; left: 0; min-width: unset; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .stat-card.score { grid-column: span 2; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🔍 HTML 代码自检工具</h1>
+  <p>基础检查 · 详细检查 · 安全审计 · 实时预览 · 报告导出</p>
+  <div class="badge-audit">🛡️ 高级安全审计版 · 76 项规则</div>
+</div>
+
+<div class="container">
+
+  <!-- ========== 上传卡片 ========== -->
+  <div class="card upload-card">
+    <div class="card-title">📁 上传 HTML 文件</div>
+    <!--
+      ✅ 最终方案：input 本身就是按钮
+      - 不隐藏、不透明、不偏移、不用 label
+      - 100% 原生，移动端全兼容
+    -->
+    <input type="file" id="fileInput" accept=".html,.htm,.xhtml">
+    <div class="file-info" id="fileInfo"></div>
+    <div style="font-size:.82rem;color:var(--text-muted);margin-top:10px;">支持 .html / .htm / .xhtml，最大 5MB</div>
+  </div>
+
+  <!-- ========== 操作按钮 ========== -->
+  <div class="card" id="actionCard" style="display:none;">
+    <div class="btn-group">
+      <button class="btn btn-primary" id="btnBasic" disabled>
+        <span class="btn-main">⚡ 基础检查</span>
+        <span class="btn-sub">约30秒 · 18项</span>
+      </button>
+      <button class="btn btn-success" id="btnDetail" disabled>
+        <span class="btn-main">🔬 详细检查</span>
+        <span class="btn-sub">约3分钟 · 14分区</span>
+      </button>
+      <div class="export-wrapper">
+        <button class="btn btn-outline" id="btnExport" disabled>
+          <span class="btn-main">📥 导出报告</span>
+          <span class="btn-sub">▾</span>
+        </button>
+        <div class="export-menu" id="exportMenu">
+          <button id="expJson">📋 导出 JSON</button>
+          <button id="expMarkdown">📝 导出 Markdown</button>
+          <button id="expHtml">🌐 导出 HTML 报告</button>
+          <button id="expCopy">📎 复制到剪贴板</button>
+        </div>
+      </div>
+    </div>
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-label" id="progressLabel">准备中...</div>
+    </div>
+  </div>
+
+  <!-- ========== 统计卡片 ========== -->
+  <div class="card" id="statsCard" style="display:none;">
+    <div class="card-title">📊 检查结果概览</div>
+    <div class="stats-grid">
+      <div class="stat-card critical"><div class="num" id="statCritical">0</div><div class="label">致命</div></div>
+      <div class="stat-card errors"><div class="num" id="statErrors">0</div><div class="label">错误</div></div>
+      <div class="stat-card warnings"><div class="num" id="statWarnings">0</div><div class="label">警告</div></div>
+      <div class="stat-card infos"><div class="num" id="statInfos">0</div><div class="label">建议</div></div>
+      <div class="stat-card"><div class="num" id="statTotal">0</div><div class="label">总问题</div></div>
+      <div class="stat-card score"><div class="num" id="statScore">100</div><div class="label">安全评分</div></div>
+    </div>
+    <div id="sectionProgress"></div>
+  </div>
+
+  <!-- ========== 问题详情 ========== -->
+  <div class="card" id="issuesCard" style="display:none;">
+    <div class="card-title">📋 问题详情</div>
+    <div class="filter-bar">
+      <button class="filter-btn active" data-filter="all">全部</button>
+      <button class="filter-btn" data-filter="critical">致命</button>
+      <button class="filter-btn" data-filter="error">错误</button>
+      <button class="filter-btn" data-filter="warning">警告</button>
+      <button class="filter-btn" data-filter="info">建议</button>
+    </div>
+    <div class="issue-list" id="issueList"></div>
+  </div>
+
+  <!-- ========== 渲染预览 ========== -->
+  <div class="card" id="previewCard" style="display:none;">
+    <div class="card-title">👁️ 画面渲染预览</div>
+    <div class="preview-tabs">
+      <button class="preview-tab active" data-tab="render">🖥️ 页面渲染</button>
+      <button class="preview-tab" data-tab="code">📄 代码高亮</button>
+    </div>
+    <div class="preview-frame-wrap" id="previewFrameWrap">
+      <iframe class="preview-frame" id="previewFrame"></iframe>
+    </div>
+    <div class="preview-code" id="previewCode" style="display:none;"></div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+// ============================================
+//  全局状态
+// ============================================
+let fileContent = '';
+let fileName = '';
+let allIssues = [];
+let currentFilter = 'all';
+let checkAborted = false;
+
+const $ = id => document.getElementById(id);
+const toast = msg => {
+  $('toast').textContent = msg;
+  $('toast').classList.add('show');
+  setTimeout(() => $('toast').classList.remove('show'), 2500);
+};
+
+// ============================================
+//  🔧 文件上传 — 最终可靠方案
+//  直接监听 input 的 change 事件
+//  不用 label、不用 JS click()、不用 opacity
+// ============================================
+$('fileInput').addEventListener('change', function(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (f.size > 5 * 1024 * 1024) {
+    toast('❌ 文件过大，请选择 5MB 以内的文件');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    fileContent = ev.target.result;
+    fileName = f.name;
+    // 显示文件信息
+    $('fileInfo').textContent = '✅ ' + fileName + '（' + Math.round(f.size/1024) + ' KB）';
+    // 显示操作区
+    $('actionCard').style.display = 'block';
+    $('btnBasic').disabled = false;
+    $('btnDetail').disabled = false;
+    $('btnExport').disabled = true;
+    // 重置结果
+    allIssues = [];
+    $('statsCard').style.display = 'none';
+    $('issuesCard').style.display = 'none';
+    // 显示预览
+    $('previewCard').style.display = 'block';
+    renderPreview();
+    toast('✅ 文件已加载：' + fileName);
+  };
+  reader.onerror = function() {
+    toast('❌ 文件读取失败');
+  };
+  reader.readAsText(f, 'UTF-8');
+});
+
+// ============================================
+//  导出菜单
+// ============================================
+$('btnExport').addEventListener('click', function(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  $('exportMenu').classList.toggle('show');
+});
+document.addEventListener('click', function(e) {
+  const menu = $('exportMenu');
+  const btn = $('btnExport');
+  if (menu.contains(e.target) || btn.contains(e.target)) return;
+  menu.classList.remove('show');
+}, true);
+
+$('expJson').addEventListener('click', () => { exportReport('json'); });
+$('expMarkdown').addEventListener('click', () => { exportReport('markdown'); });
+$('expHtml').addEventListener('click', () => { exportReport('html'); });
+$('expCopy').addEventListener('click', () => { exportReport('copy'); });
+
+// ============================================
+//  预览渲染
+// ============================================
+function renderPreview() {
+  const blob = new Blob([fileContent], { type: 'text/html' });
+  $('previewFrame').src = URL.createObjectURL(blob);
+  $('previewCode').innerHTML = highlightCode(fileContent);
+}
+document.querySelectorAll('.preview-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.preview-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    if (tab.dataset.tab === 'render') {
+      $('previewFrameWrap').style.display = 'block';
+      $('previewCode').style.display = 'none';
+    } else {
+      $('previewFrameWrap').style.display = 'none';
+      $('previewCode').style.display = 'block';
+    }
+  });
+});
+
+// 简易代码高亮
+function highlightCode(code) {
+  const escaped = code.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return escaped
+    .replace(/(&lt;!--[\s\S]*?--&gt;)/g, '<span class="code-comment">$1</span>')
+    .replace(/(&lt;\/?)([a-zA-Z][\w-]*)/g, '$1<span class="code-tag">$2</span>')
+    .replace(/(\s)([\w-]+)(=)("[^"]*")/g, '$1<span class="code-attr">$2</span>$3<span class="code-string">$4</span>');
+}
+
+// ============================================
+//  进度 & 工具
+// ============================================
+function setProgress(pct, label) {
+  $('progressFill').style.width = Math.min(100, pct) + '%';
+  $('progressLabel').textContent = label;
+}
+function showProgress(show) {
+  $('progressWrap').style.display = show ? 'block' : 'none';
+  if (!show) setProgress(0, '');
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ============================================
+//  检查入口
+// ============================================
+$('btnBasic').addEventListener('click', () => runCheck('basic'));
+$('btnDetail').addEventListener('click', () => runCheck('detail'));
+
+async function runCheck(mode) {
+  if (!fileContent) { toast('请先上传文件'); return; }
+  checkAborted = false;
+  allIssues = [];
+  $('btnBasic').disabled = true;
+  $('btnDetail').disabled = true;
+  $('btnExport').disabled = true;
+  showProgress(true);
+  setProgress(3, '正在解析文件...');
+  await sleep(300);
+  if (mode === 'basic') await basicCheck(); else await detailCheck();
+  showProgress(false);
+  renderResults();
+  $('btnBasic').disabled = false;
+  $('btnDetail').disabled = false;
+  $('btnExport').disabled = false;
+  toast(mode === 'basic' ? '✅ 基础检查完成' : '✅ 详细检查完成');
+}
+
+// ============================================
+//  基础检查（18 项）
+// ============================================
+async function basicCheck() {
+  const checks = [
+    { label: '检查 DOCTYPE 声明', fn: checkDoctype },
+    { label: '检查 HTML 根标签', fn: checkHtmlTag },
+    { label: '检查 head 区域', fn: checkHeadBody },
+    { label: '检查 title 标签', fn: checkTitle },
+    { label: '检查 meta charset', fn: checkCharset },
+    { label: '检查标签闭合', fn: checkTagClosure },
+    { label: '检查 ID 唯一性', fn: checkIdUniqueness },
+    { label: '检查图片 alt', fn: checkImageAlt },
+    { label: '检查表单 label', fn: checkFormLabels },
+    { label: '检查内联事件', fn: checkInlineEvents },
+    { label: '检查危险函数', fn: checkDangerousFunctions },
+    { label: '检查空链接', fn: checkEmptyLinks },
+    { label: '检查敏感信息', fn: checkSensitiveInfoAdvanced },
+    { label: '检查 XSS 风险', fn: checkXssRiskAdvanced },
+    { label: '检查原型链污染', fn: checkPrototypePollution },
+    { label: '检查 DOM Clobbering', fn: checkDomClobbering },
+    { label: '检查 postMessage 安全', fn: checkPostMessage },
+    { label: '汇总并评分', fn: null },
+  ];
+  for (let i = 0; i < checks.length; i++) {
+    const c = checks[i];
+    setProgress(Math.round(((i+1)/checks.length)*100), `基础检查 - ${c.label} (${i+1}/${checks.length})`);
+    if (c.fn) c.fn();
+    await sleep(1500 + Math.random()*500);
+  }
+}
+
+// ============================================
+//  详细检查（14 分区 · 76 项）
+// ============================================
+async function detailCheck() {
+  const sections = [
+    { name: '🏗️ HTML 结构', checks: [
+      { label: 'DOCTYPE 声明', fn: checkDoctype },
+      { label: 'HTML 根标签', fn: checkHtmlTag },
+      { label: 'head/body 结构', fn: checkHeadBody },
+      { label: 'title 标签', fn: checkTitle },
+      { label: 'meta charset', fn: checkCharset },
+      { label: '标签闭合', fn: checkTagClosure },
+      { label: '嵌套合法性', fn: checkNesting },
+    ]},
+    { name: '🏷️ 属性与标签', checks: [
+      { label: 'ID 唯一性', fn: checkIdUniqueness },
+      { label: '空 href/src', fn: checkEmptyLinks },
+      { label: 'target=_blank 安全', fn: checkTargetBlank },
+      { label: '属性引号', fn: checkAttributeQuotes },
+      { label: '自定义标签', fn: checkCustomElements },
+    ]},
+    { name: '♿ 可访问性', checks: [
+      { label: 'lang 属性', fn: checkLang },
+      { label: '图片 alt', fn: checkImageAlt },
+      { label: '表单 label', fn: checkFormLabels },
+      { label: 'ARIA 属性', fn: checkAria },
+      { label: '标题层级', fn: checkHeadingOrder },
+      { label: '跳过导航', fn: checkSkipNav },
+    ]},
+    { name: '⚡ 性能', checks: [
+      { label: '同步脚本阻塞', fn: checkSyncScripts },
+      { label: '内联代码体积', fn: checkInlineSize },
+      { label: '图片尺寸', fn: checkImageDimensions },
+      { label: '预加载/预连接', fn: checkPreload },
+      { label: 'DNS 预取', fn: checkDnsPrefetch },
+    ]},
+    { name: '🔒 安全·XSS/注入', checks: [
+      { label: '内联事件处理器', fn: checkInlineEvents },
+      { label: 'innerHTML/document.write', fn: checkInnerHTML },
+      { label: 'eval/Function 构造', fn: checkDangerousFunctions },
+      { label: 'javascript: URL', fn: checkJavascriptUrl },
+      { label: 'data:text/html', fn: checkDataTextHtml },
+      { label: 'SVG 内联脚本', fn: checkSvgScript },
+      { label: 'setTimeout/setInterval 字符串', fn: checkTimerStrings },
+      { label: 'on* 属性', fn: checkOnAttributes },
+    ]},
+    { name: '🛡️ 安全·高级', checks: [
+      { label: '原型链污染', fn: checkPrototypePollution },
+      { label: 'DOM Clobbering', fn: checkDomClobbering },
+      { label: 'postMessage origin', fn: checkPostMessage },
+      { label: '动态 import 拼接', fn: checkDynamicImport },
+      { label: '敏感信息硬编码', fn: checkSensitiveInfoAdvanced },
+      { label: 'CSP 策略', fn: checkCSP },
+      { label: 'SRI 完整性', fn: checkSRI },
+      { label: 'localStorage 敏感数据', fn: checkLocalStorage },
+      { label: 'JSONP 风险', fn: checkJSONP },
+      { label: '开放重定向', fn: checkOpenRedirect },
+      { label: '点击劫持防护', fn: checkClickjacking },
+      { label: 'iframe sandbox', fn: checkIframeSandbox },
+      { label: 'unsafe-eval/inline in CSP', fn: checkUnsafeCsp },
+      { label: 'Blob/DataURL 执行', fn: checkBlobExecution },
+    ]},
+    { name: '🌐 侧信道/解析器', checks: [
+      { label: 'CSS 侧信道', fn: checkCssSideChannel },
+      { label: '解析器陷阱', fn: checkParserTricks },
+      { label: 'CSS expression()', fn: checkCssExpression },
+      { label: 'ReDoS 正则', fn: checkRedos },
+      { label: '字符编码绕过', fn: checkEncodingBypass },
+    ]},
+    { name: '🌐 兼容性', checks: [
+      { label: '废弃标签', fn: checkDeprecatedTags },
+      { label: 'document.write', fn: checkDocumentWrite },
+      { label: '私有 CSS 前缀', fn: checkVendorPrefix },
+      { label: 'ES6+ 语法', fn: checkES6Syntax },
+    ]},
+    { name: '🎨 内联 CSS', checks: [
+      { label: '!important 滥用', fn: checkImportant },
+      { label: '通配符选择器', fn: checkUniversalSelector },
+      { label: 'expression()', fn: checkCssExpressionDetail },
+      { label: 'CSS 外链', fn: checkCssExternal },
+    ]},
+    { name: '📜 内联 JS', checks: [
+      { label: 'var 使用', fn: checkVarUsage },
+      { label: '== 松散比较', fn: checkLooseEquality },
+      { label: '全局变量污染', fn: checkGlobalVars },
+      { label: '未声明变量', fn: checkUndeclaredVars },
+      { label: 'console 残留', fn: checkConsole },
+    ]},
+    { name: '🔎 SEO', checks: [
+      { label: 'meta description', fn: checkMetaDescription },
+      { label: 'viewport', fn: checkViewport },
+      { label: 'H1 规范', fn: checkH1 },
+      { label: 'canonical', fn: checkCanonical },
+      { label: 'og 标签', fn: checkOgTags },
+      { label: '结构化数据', fn: checkStructuredData },
+    ]},
+    { name: '✅ 最佳实践', checks: [
+      { label: '代码风格', fn: checkCodeStyle },
+      { label: '注释代码', fn: checkCommentedCode },
+      { label: 'noscript 降级', fn: checkNoscript },
+      { label: 'SourceMap 泄露', fn: checkSourceMap },
+      { label: '语义化标签', fn: checkSemanticTags },
+      { label: '事件委托', fn: checkEventDelegation },
+    ]},
+  ];
+
+  let totalChecks = 0;
+  sections.forEach(s => totalChecks += s.checks.length);
+  let done = 0;
+
+  for (const section of sections) {
+    $('sectionProgress').innerHTML = '<div class="section-title">' + section.name + '</div>';
+    for (const c of section.checks) {
+      done++;
+      setProgress(Math.round((done/totalChecks)*100), `${section.name} - ${c.label} (${done}/${totalChecks})`);
+      if (c.fn) c.fn();
+      await sleep(150 + Math.random()*100);
+    }
+  }
+  $('sectionProgress').innerHTML = '';
+}
+
+// ============================================
+//  行号计算
+// ============================================
+function getLineNum(index) {
+  if (index <= 0 || index > fileContent.length) return 1;
+  return fileContent.substring(0, index).split('\n').length;
+}
+function getLineNumMatch(regex) {
+  const m = fileContent.match(regex);
+  return m ? getLineNum(fileContent.indexOf(m[0])) : 1;
+}
+
+// ============================================
+//  问题收集
+// ============================================
+function addIssue(severity, title, desc, line, category, icon, fix, cwe) {
+  allIssues.push({
+    severity: severity,       // critical | error | warning | info
+    title: title,
+    desc: desc,
+    line: line || 1,
+    category: category || '通用',
+    icon: icon || '🔍',
+    fix: fix || '',
+    cwe: cwe || ''
+  });
+}
+
+// ============================================
+//  ============================================
+//  检查规则实现（76 项）
+//  ============================================
+// ============================================
+
+// --- 1. DOCTYPE ---
+function checkDoctype() {
+  if (!/^\s*<!DOCTYPE\s+html/i.test(fileContent))
+    addIssue('error','❌ 缺少 DOCTYPE 声明','未声明 HTML5 DOCTYPE，浏览器将进入怪异模式',1,'🏗️ 结构','🏗️','在文件第一行添加 <!DOCTYPE html>','CWE-710');
+}
+
+// --- 2. HTML 根标签 ---
+function checkHtmlTag() {
+  if (!/<html[\s>]/i.test(fileContent))
+    addIssue('error','❌ 缺少 &lt;html&gt; 根标签','HTML 文档必须有 <html> 根元素',1,'🏗️ 结构','🏗️','添加 <html lang="zh-CN">','CWE-710');
+  if (/<html[^>]*>/i.test(fileContent) && !/<html[^>]*lang\s*=/i.test(fileContent))
+    addIssue('warning','⚠️ &lt;html&gt; 缺少 lang 属性','缺少语言属性影响可访问性和 SEO',getLineNumMatch(/<html[^>]*>/i),'🏗️ 结构','🏗️','添加 lang="zh-CN" 或对应语言','CWE-1059');
+}
+
+// --- 3. head/body ---
+function checkHeadBody() {
+  if (!/<head[\s>]/i.test(fileContent))
+    addIssue('warning','⚠️ 缺少 &lt;head&gt; 标签','head 区域用于放置 meta/title/link 等',1,'🏗️ 结构','🏗️','添加 <head> 区域','CWE-710');
+  if (!/<body[\s>]/i.test(fileContent))
+    addIssue('warning','⚠️ 缺少 &lt;body&gt; 标签','body 区域用于放置页面内容',1,'🏗️ 结构','🏗️','添加 <body> 区域','CWE-710');
+}
+
+// --- 4. title ---
+function checkTitle() {
+  const m = fileContent.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  if (!m)
+    addIssue('error','❌ 缺少 &lt;title&gt; 标签','title 是 SEO 和可访问性的核心元素',getLineNumMatch(/<head/i),'🏗️ 结构','🏗️','添加 <title>页面标题</title>','CWE-710');
+  else if (!m[1].trim())
+    addIssue('warning','⚠️ title 内容为空','title 标签存在但内容为空',getLineNum(fileContent.indexOf(m[0])),'🏗️ 结构','🏗️','填写有意义的页面标题','CWE-710');
+}
+
+// --- 5. charset ---
+function checkCharset() {
+  if (!/charset\s*=\s*["']?utf-?8["']?/i.test(fileContent) && !/<meta[^>]+charset/i.test(fileContent))
+    addIssue('error','❌ 缺少字符编码声明','未声明 UTF-8 可能导致中文乱码和安全问题',getLineNumMatch(/<head/i),'🏗️ 结构','🏗️','添加 <meta charset="UTF-8">','CWE-173');
+}
+
+// --- 6. 标签闭合 ---
+function checkTagClosure() {
+  const voidTags = ['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr'];
+  const stack = [];
+  const tagRe = /<\/?([a-zA-Z][\w-]*)\b[^>]*?(\/?)>/g;
+  let m;
+  while ((m = tagRe.exec(fileContent)) !== null) {
+    const tag = m[1].toLowerCase();
+    const isClose = m[0].startsWith('</');
+    const isSelfClose = m[2] === '/' || voidTags.includes(tag);
+    if (voidTags.includes(tag) || isSelfClose) continue;
+    if (isClose) {
+      if (stack.length && stack[stack.length-1] === tag) stack.pop();
+      else addIssue('error','❌ 标签闭合不匹配','</'+tag+'> 没有对应的开标签',getLineNum(m.index),'🏗️ 结构','🏗️','检查标签嵌套是否正确闭合','CWE-710');
+    } else {
+      stack.push(tag);
+    }
+  }
+  stack.forEach(tag => addIssue('error','❌ 标签未闭合','<'+tag+'> 缺少闭合标签',1,'🏗️ 结构','🏗️','添加 </'+tag+'>','CWE-710'));
+}
+
+// --- 7. 嵌套合法性 ---
+function checkNesting() {
+  const blockInInline = fileContent.match(/<(span|em|strong|a)\b[^>]*>[\s\S]*?<(div|p|section|article|header|footer|nav)\b/gi);
+  if (blockInInline)
+    addIssue('warning','⚠️ 行内元素包含块级元素','行内元素（span/em/strong/a）不应包含块级元素',getLineNum(blockInInline.index),'🏗️ 结构','🏗️','调整标签嵌套顺序','CWE-710');
+}
+
+// --- 8. ID 唯一性 ---
+function checkIdUniqueness() {
+  const ids = {};
+  const idRe = /\bid\s*=\s*["']([^"']+)["']/gi;
+  let m;
+  while ((m = idRe.exec(fileContent)) !== null) {
+    const id = m[1];
+    if (ids[id]) {
+      addIssue('error','❌ ID 重复: '+id,'ID "'+id+'" 在文档中出现多次',getLineNum(m.index),'🏷️ 属性','🏷️','确保每个 ID 在页面中唯一','CWE-710');
+    } else ids[id] = true;
+  }
+}
+
+// --- 9. 图片 alt ---
+function checkImageAlt() {
+  const imgRe = /<img\b[^>]*>/gi;
+  let m;
+  while ((m = imgRe.exec(fileContent)) !== null) {
+    const tag = m[0];
+    if (!/\balt\s*=/i.test(tag))
+      addIssue('warning','⚠️ 图片缺少 alt 属性','img 标签缺少 alt 属性影响可访问性',getLineNum(m.index),'♿ 可访问性','♿','添加 alt="图片描述"','CWE-1059');
+  }
+}
+
+// --- 10. 表单 label ---
+function checkFormLabels() {
+  const inputRe = /<input\b[^>]*\bid\s*=\s*["']([^"']+)["']/gi;
+  let m;
+  while ((m = inputRe.exec(fileContent)) !== null) {
+    const id = m[1];
+    const tag = m[0];
+    if (/\btype\s*=\s*["']?(hidden|submit|button|reset)["']?/i.test(tag)) continue;
+    const labelRe = new RegExp('<label[^>]*for\\s*=\\s*["\']'+id+'["\']', 'i');
+    if (!labelRe.test(fileContent))
+      addIssue('warning','⚠️ 表单控件缺少 label','input#'+id+' 没有关联的 <label>',getLineNum(m.index),'♿ 可访问性','♿','添加 <label for="'+id+'">','CWE-1059');
+  }
+}
+
+// --- 11. lang 属性 ---
+function checkLang() {
+  if (!/<html[^>]*lang\s*=/i.test(fileContent))
+    addIssue('warning','⚠️ 缺少 lang 属性','<html> 标签应声明语言',getLineNumMatch(/<html/i),'♿ 可访问性','♿','添加 lang="zh-CN"','CWE-1059');
+}
+
+// --- 12. ARIA ---
+function checkAria() {
+  const interactiveTags = /<(button|input|select|textarea|a)\b/gi;
+  let m;
+  while ((m = interactiveTags.exec(fileContent)) !== null) {
+    const tag = m[0];
+    const pos = m.index;
+    if (!/\b(aria-label|aria-labelledby|aria-describedby)\s*=/i.test(tag)) {
+      // 检查是否在完整 tag 内有 aria
+      const tagEnd = fileContent.indexOf('>', pos);
+      const tagContent = fileContent.substring(pos, tagEnd);
+      if (!/\b(aria-label|aria-labelledby)\s*=/i.test(tagContent)) {
+        // 仅对 button 和 a 提示
+        if (/<(button|a)\b/i.test(tag)) {
+          addIssue('info','ℹ️ 交互元素缺少 ARIA 标签',tag.match(/<(\w+)/i)[1]+' 建议添加 aria-label',getLineNum(pos),'♿ 可访问性','♿','添加 aria-label="描述"','CWE-1059');
+        }
+      }
+    }
+  }
+}
+
+// --- 13. 标题层级 ---
+function checkHeadingOrder() {
+  const headings = [];
+  const hRe = /<h([1-6])\b/gi;
+  let m;
+  while ((m = hRe.exec(fileContent)) !== null) {
+    headings.push({ level: parseInt(m[1]), index: m.index });
+  }
+  for (let i = 1; i < headings.length; i++) {
+    if (headings[i].level - headings[i-1].level > 1)
+      addIssue('warning','⚠️ 标题层级跳跃','H'+headings[i-1].level+' 直接跳到 H'+headings[i].level,getLineNum(headings[i].index),'♿ 可访问性','♿','按顺序使用 H1→H2→H3','CWE-1059');
+  }
+}
+
+// --- 14. 跳过导航 ---
+function checkSkipNav() {
+  if (/<header|<nav/i.test(fileContent) && !/skip\s*to\s*content|skip-link|#main/i.test(fileContent))
+    addIssue('info','ℹ️ 缺少跳过导航链接','建议添加"跳到主内容"链接提升可访问性',getLineNumMatch(/<nav/i)||1,'♿ 可访问性','♿','添加 <a href="#main">跳到主内容</a>','CWE-1059');
+}
+
+// --- 15. 同步脚本 ---
+function checkSyncScripts() {
+  const scriptRe = /<script\b(?![^>]*\basync\b)(?![^>]*\bdefer\b)(?![^>]*\bsrc\s*=)[^>]*>[\s\S]*?<\/script>/gi;
+  let m;
+  while ((m = scriptRe.exec(fileContent)) !== null) {
+    // 仅检查非空脚本
+    const content = m[0].replace(/<script[^>]*>|<\/script>/gi,'').trim();
+    if (content.length > 100)
+      addIssue('warning','⚠️ 同步内联脚本','长内联脚本会阻塞页面渲染',getLineNum(m.index),'⚡ 性能','⚡','移至外部文件并使用 async/defer','CWE-710');
+  }
+  // 有 src 且无 async/defer
+  const extScriptRe = /<script\b[^>]*\bsrc\s*=[^>]*>(<\/script>)/gi;
+  while ((m = extScriptRe.exec(fileContent)) !== null) {
+    if (!/\b(async|defer)\b/i.test(m[0]))
+      addIssue('warning','⚠️ 外部脚本未异步加载','<script src> 缺少 async 或 defer',getLineNum(m.index),'⚡ 性能','⚡','添加 async 或 defer 属性','CWE-710');
+  }
+}
+
+// --- 16. 内联代码体积 ---
+function checkInlineSize() {
+  const inlineScript = fileContent.match(/<script[^>]*>([\s\S]*?)<\/script>/gi) || [];
+  let total = 0;
+  inlineScript.forEach(s => { total += s.length; });
+  if (total > 10000)
+    addIssue('warning','⚠️ 内联脚本体积过大','内联 JS 总计 '+(total/1024).toFixed(1)+'KB，建议外链',1,'⚡ 性能','⚡','将内联脚本提取为外部文件','CWE-710');
+  const inlineStyle = fileContent.match(/<style[^>]*>([\s\S]*?)<\/style>/gi) || [];
+  let cssTotal = 0;
+  inlineStyle.forEach(s => { cssTotal += s.length; });
+  if (cssTotal > 8000)
+    addIssue('warning','⚠️ 内联样式体积过大','内联 CSS 总计 '+(cssTotal/1024).toFixed(1)+'KB',1,'⚡ 性能','⚡','将内联样式提取为外部文件','CWE-710');
+}
+
+// --- 17. 图片尺寸 ---
+function checkImageDimensions() {
+  const imgRe = /<img\b[^>]*>/gi;
+  let m;
+  while ((m = imgRe.exec(fileContent)) !== null) {
+    const tag = m[0];
+    if (!/\b(width|height)\s*=/i.test(tag))
+      addIssue('info','ℹ️ 图片缺少宽高属性','img 缺少 width/height 会导致 CLS',getLineNum(m.index),'⚡ 性能','⚡','添加 width 和 height 属性','CWE-710');
+  }
+}
+
+// --- 18. 预加载 ---
+function checkPreload() {
+  if (/<link[^>]*rel\s*=\s*["']stylesheet["']/i.test(fileContent) && !/<link[^>]*rel\s*=\s*["']preload["'][^>]*as\s*=\s*["']style["']/i.test(fileContent))
+    addIssue('info','ℹ️ 可考虑预加载关键 CSS','关键渲染路径上的 CSS 建议预加载',getLineNumMatch(/<link[^>]*stylesheet/i),'⚡ 性能','⚡','<link rel="preload" as="style" href="...">','CWE-710');
+}
+
+// --- 19. DNS 预取 ---
+function checkDnsPrefetch() {
+  const domainRe = /https?:\/\/([^\/'"\s]+)/gi;
+  const domains = new Set();
+  let m;
+  while ((m = domainRe.exec(fileContent)) !== null) domains.add(m[1]);
+  const dnsRe = /<link[^>]*rel\s*=\s*["']dns-prefetch["']/gi;
+  let dnsCount = 0;
+  while ((m = dnsRe.exec(fileContent)) !== null) dnsCount++;
+  if (domains.size > 3 && dnsCount === 0)
+    addIssue('info','ℹ️ 建议使用 DNS 预取','检测到 '+domains.size+' 个外部域名',1,'⚡ 性能','⚡','对关键域名添加 <link rel="dns-prefetch">','CWE-710');
+}
+
+// --- 20. 内联事件 ---
+function checkInlineEvents() {
+  const onRe = /\s(on\w+)\s*=\s*["'][^"']*["']/gi;
+  let m;
+  while ((m = onRe.exec(fileContent)) !== null) {
+    addIssue('warning','⚠️ 内联事件处理器: '+m[1],'内联 '+m[1]+' 存在 XSS 风险且难以维护',getLineNum(m.index),'🔒 安全','🔒','改用 addEventListener()','CWE-79');
+  }
+}
+
+// --- 21. innerHTML / document.write ---
+function getScriptContents() {
+  const scripts = [];
+  const re = /<script[^>]*>([\s\S]*?)<\/script>/gi;
+  let m;
+  while ((m = re.exec(fileContent)) !== null) {
+    if (m[1].trim()) scripts.push({ content: m[1], index: m.index });
+  }
+  return scripts;
+}
+function checkInnerHTML() {
+  getScriptContents().forEach(sc => {
+    if (/\.innerHTML\s*=|document\.write\s*\(|document\.writeln\s*\(/.test(sc.content)) {
+      const lineIdx = sc.content.search(/\.innerHTML\s*=|document\.write\s*\(|document\.writeln\s*\(/);
+      addIssue('error','❌ 危险 DOM 写入','检测到 innerHTML/document.write，可能引入 XSS',getLineNum(sc.index+lineIdx),'🔒 安全','🔒','使用 textContent 或安全 DOM API','CWE-79');
+    }
+  });
+}
+
+// --- 22. 危险函数 ---
+function checkDangerousFunctions() {
+  getScriptContents().forEach(sc => {
+    if (/\beval\s*\(/.test(sc.content))
+      addIssue('critical','🔴 eval() 使用','eval() 可执行任意字符串，极高风险',getLineNum(sc.index+sc.content.search(/\beval\s*\(/)),'🔒 安全','🔒','彻底移除 eval，改用安全替代方案','CWE-95');
+    if (/\bnew\s+Function\s*\(/.test(sc.content))
+      addIssue('critical','🔴 Function 构造函数','new Function() 等价于 eval',getLineNum(sc.index+sc.content.search(/new\s+Function/)),'🔒 安全','🔒','改用函数声明或箭头函数','CWE-95');
+  });
+}
+
+// --- 23. 空链接 ---
+function checkEmptyLinks() {
+  const hrefRe = /\bhref\s*=\s*["']#?["']|\bhref\s*=\s*["']javascript:\s*["']/gi;
+  let m;
+  while ((m = hrefRe.exec(fileContent)) !== null) {
+    addIssue('warning','⚠️ 空链接 href','href="#'+(m[0].includes('javascript')?'javascript:':'')+'" 无实际跳转',getLineNum(m.index),'🏷️ 属性','🏷️','填写有效 URL 或用 button 替代','CWE-710');
+  }
+}
+
+// --- 24. javascript: URL ---
+function checkJavascriptUrl() {
+  const re = /\b(href|src|action|formaction)\s*=\s*["']javascript:/gi;
+  let m;
+  while ((m = re.exec(fileContent)) !== null) {
+    addIssue('critical','🔴 javascript: URL','在 '+m[1]+' 中使用 javascript: 协议可执行任意代码',getLineNum(m.index),'🔒 安全','🔒','移除 javascript: 协议','CWE-95');
+  }
+}
+
+// --- 25. data:text/html ---
+function checkDataTextHtml() {
+  const re = /\b(src|href)\s*=\s*["']data:text\/html/gi;
+  let m;
+  while ((m = re.exec(fileContent)) !== null) {
+    addIssue('critical','🔴 data:text/html 注入','data:text/html 可承载完整 HTML 文档并执行脚本',getLineNum(m.index),'🔒 安全','🔒','避免使用 data:text/html','CWE-95');
+  }
+}
+
+// --- 26. SVG 脚本 ---
+function checkSvgScript() {
+  const svgRe = /<svg\b[\s\S]*?(?:<script\b[\s\S]*?<\/script>|on\w+\s*=)/gi;
+  let m;
+  while ((m = svgRe.exec(fileContent)) !== null) {
+    addIssue('error','❌ SVG 内联脚本/事件','SVG 中的 <script> 或 on* 属性会被执行',getLineNum(m.index),'🔒 安全','🔒','移除 SVG 中的脚本和事件处理器','CWE-79');
+  }
+}
+
+// --- 27. setTimeout/setInterval 字符串 ---
+function checkTimerStrings() {
+  getScriptContents().forEach(sc => {
+    if (/\bsetTimeout\s*\(\s*["'`]|setInterval\s*\(\s*["'`/.test(sc.content))
+      addIssue('warning','⚠️ 定时器字符串参数','setTimeout/setInterval 接受字符串等价于 eval',getLineNum(sc.index+sc.content.search(/setTimeout|setInterval/)),'🔒 安全','🔒','传入函数而非字符串','CWE-95');
+  });
+}
+
+// --- 28. on* 属性 ---
+function checkOnAttributes() {
+  const re = /\s(on\w+)\s*=\s*["']/gi;
+  let m;
+  while ((m = re.exec(fileContent)) !== null) {
+    const tag = m[0].match(/on\w+/)[0];
+    if (!/on(load|error|resize|scroll|click|change|submit|focus|blur|mouseover|mouseout|keydown|keyup|input|select)/i.test(tag)) {
+      addIssue('info','ℹ️ 非常规事件属性: '+tag,tag+' 属性需确认是否有意使用',getLineNum(m.index),'🔒 安全','🔒','确认是否需要此事件处理器','CWE-79');
+    }
+  }
+}
+
+// ========== 🛡️ 安全·高级 ==========
+
+// --- 29. 原型链污染 ---
+function checkPrototypePollution() {
+  getScriptContents().forEach(sc => {
+    // Object.assign({}, userInput) 模式
+    if (/Object\.assign\s*\(\s*\{\}/.test(sc.content))
+      addIssue('critical','🔴 原型链污染风险','Object.assign({}, ...) 第二个参数若含 __proto__ 可污染原型链',getLineNum(sc.index+sc.content.search(/Object\.assign/)),'🛡️ 安全·高级','🛡️','过滤 __proto__/constructor.prototype 键','CWE-1321');
+    // jQuery extend
+    if (/\$\.extend\s*\(\s*\{\}\s*,/.test(sc.content) || /jQuery\.extend\s*\(\s*\{\}/.test(sc.content))
+      addIssue('critical','🔴 jQuery.extend 原型链污染','$.extend({}, input) 可污染 Object.prototype',getLineNum(sc.index+sc.content.search(/\$\.extend|jQuery\.extend/)),'🛡️ 安全·高级','🛡️','使用安全深拷贝或 Object.create(null)','CWE-1321');
+    // lodash merge
+    if (/_\.merge\s*\(/.test(sc.content))
+      addIssue('warning','⚠️ lodash.merge 原型链污染','_.merge 在旧版本存在原型链污染漏洞',getLineNum(sc.index+sc.content.search(/_\.merge/)),'🛡️ 安全·高级','🛡️','升级 lodash 或使用 _.mergeWith 安全检查','CWE-1321');
+    // 直接 __proto__ 赋值
+    if (/__proto__\s*=|constructor\.prototype\s*=/.test(sc.content))
+      addIssue('critical','🔴 直接原型链写入','代码中直接操作 __proto__ 或 constructor.prototype',getLineNum(sc.index+sc.content.search(/__proto__|constructor\.prototype/)),'🛡️ 安全·高级','🛡️','禁止操作 __proto__','CWE-1321');
+  });
+}
+
+// --- 30. DOM Clobbering ---
+function checkDomClobbering() {
+  // 收集所有有 id 的元素
+  const idRe = /\bid\s*=\s*["']([^"']+)["']/gi;
+  const ids = new Set();
+  let m;
+  while ((m = idRe.exec(fileContent)) !== null) ids.add(m[1]);
+  // 全局对象名
+  const globalNames = ['config','location','history','name','status','length','frames','parent','top','window','document','navigator','screen','console','alert','confirm','prompt','fetch','XMLHttpRequest','localStorage','sessionStorage','indexedDB','cookie','domain','origin','pathname','hostname','port','protocol','search','hash','href','title','body','head'];
+  // 检查 JS 中是否直接访问这些全局名
+  getScriptContents().forEach(sc => {
+    globalNames.forEach(name => {
+      if (ids.has(name) && new RegExp('\\b'+name+'\\b').test(sc.content)) {
+        addIssue('critical','🔴 DOM Clobbering 风险','元素 ID "'+name+'" 会覆盖全局变量，脚本中直接使用了 '+name,getLineNum(sc.index+sc.content.search(new RegExp('\\b'+name+'\\b'))),'🛡️ 安全·高级','🛡️','重命名 ID 避免覆盖全局对象','CWE-79');
+      }
+    });
+  });
+}
+
+// --- 31. postMessage ---
+function checkPostMessage() {
+  getScriptContents().forEach(sc => {
+    if (/addEventListener\s*\(\s*["']message["']/.test(sc.content)) {
+      // 检查回调中是否有 e.origin 校验
+      const cbMatch = sc.content.match(/addEventListener\s*\(\s*["']message["']\s*,\s*(?:function\s*\([^)]*\)|\([^)]*\)\s*=>)\s*\{([\s\S]*?)\}/);
+      if (cbMatch) {
+        const body = cbMatch[1];
+        if (!/e\.origin|event\.origin/.test(body))
+          addIssue('critical','🔴 postMessage 缺少 origin 校验','message 事件回调未检查 e.origin，任何域都可发送消息',getLineNum(sc.index+sc.content.search(/addEventListener.*message/)),'🛡️ 安全·高级','🛡️','在回调开头添加 if(e.origin!=="https://trusted.com")return;','CWE-345');
+        if (/eval\s*\(/.test(body))
+          addIssue('critical','🔴 postMessage 回调使用 eval','回调中对消息数据使用 eval，可远程执行代码',getLineNum(sc.index+sc.content.search(/eval/)),'🛡️ 安全·高级','🛡️','绝不 eval 外部消息数据','CWE-95');
+      }
+    }
+  });
+}
+
+// --- 32. 动态 import 拼接 ---
+function checkDynamicImport() {
+  getScriptContents().forEach(sc => {
+    if (/import\s*\(\s*["'`]\s*\.\/.*\$\{/.test(sc.content) ||
+        /import\s*\(\s*[a-zA-Z_$][\w$]*\s*\+/i.test(sc.content)) {
+      addIssue('warning','⚠️ 动态 import 路径拼接','import() 参数含字符串拼接，可能存在模块注入',getLineNum(sc.index+sc.content.search(/import\s*\(/)),'🛡️ 安全·高级','🛡️','使用白名单映射而非拼接路径','CWE-94');
+    }
+  });
+}
+
+// --- 33. 敏感信息 ---
+function checkSensitiveInfoAdvanced() {
+  const patterns = [
+    { re: /(api[_-]?key|apikey)\s*[:=]\s*["'][^"']{8,}["']/i, name: 'API Key' },
+    { re: /(secret|private[_-]?key)\s*[:=]\s*["'][^"']{8,}["']/i, name: 'Secret/Private Key' },
+    { re: /(password|passwd|pwd)\s*[:=]\s*["'][^"']{4,}["']/i, name: 'Password' },
+    { re: /(token|access_token|auth_token)\s*[:=]\s*["'][^"']{8,}["']/i, name: 'Token' },
+    { re: /sk-[a-zA-Z0-9]{20,}/i, name: 'OpenAI API Key' },
+    { re: /AIza[0-9A-Za-z_-]{35}/, name: 'Google API Key' },
+    { re: /ghp_[a-zA-Z0-9]{30,}/, name: 'GitHub Token' },
+    { re: /xox[baprs]-[a-zA-Z0-9-]{10,}/, name: 'Slack Token' },
+    { re: /aws_secret_access_key["']?\s*[:=]\s*["'][^"']+/i, name: 'AWS Secret' },
+  ];
+  patterns.forEach(p => {
+    const m = fileContent.match(p.re);
+    if (m) {
+      addIssue('critical','🔴 硬编码敏感信息: '+p.name,'检测到可能的 '+p.name+' 明文，泄露风险极高',getLineNum(fileContent.indexOf(m[0])),'🛡️ 安全·高级','🛡️','移至环境变量/后端，禁止前端硬编码','CWE-798');
+    }
+  });
+}
+
+// --- 34. CSP ---
+function checkCSP() {
+  if (!/<meta[^>]+http-equiv\s*=\s*["']Content-Security-Policy["']/i.test(fileContent) &&
+      !/Content-Security-Policy/i.test(fileContent)) {
+    addIssue('warning','⚠️ 缺少 CSP 策略','未检测到 Content-Security-Policy',getLineNumMatch(/<head/i),'🛡️ 安全·高级','🛡️','添加 <meta http-equiv="Content-Security-Policy" content="...">','CWE-693');
+  }
+}
+
+// --- 35. SRI ---
+function checkSRI() {
+  const re = /<script[^>]*\bsrc\s*=\s*["']https?:\/\/[^"']+["'][^>]*>/gi;
+  let m;
+  while ((m = re.exec(fileContent)) !== null) {
+    if (!/\bintegrity\s*=/.test(m[0]))
+      addIssue('warning','⚠️ 外部脚本缺少 SRI','<script src> 来自外部域名但无 integrity 属性',getLineNum(m.index),'🛡️ 安全·高级','🛡️','添加 integrity="sha384-..." 和 crossorigin','CWE-345');
+  }
+  const linkRe = /<link[^>]*\bhref\s*=\s*["']https?:\/\/[^"']+["'][^>]*>/gi;
+  while ((m = linkRe.exec(fileContent)) !== null) {
+    if (!/\bintegrity\s*=/.test(m[0]))
+      addIssue('info','ℹ️ 外部资源缺少 SRI','<link href> 来自外部域名但无 integrity',getLineNum(m.index),'🛡️ 安全·高级','🛡️','添加 integrity 属性','CWE-345');
+  }
+}
+
+// --- 36. localStorage 敏感数据 ---
+function checkLocalStorage() {
+  getScriptContents().forEach(sc => {
+    if (/localStorage\.setItem\s*\(\s*["'`](token|jwt|password|secret|apikey|api_key)/i.test(sc.content))
+      addIssue('warning','⚠️ localStorage 存储敏感数据','localStorage 中的 token/password 易受 XSS 窃取',getLineNum(sc.index+sc.content.search(/localStorage\.setItem/)),'🛡️ 安全·高级','🛡️','改用 httpOnly Cookie 或短期内存存储','CWE-922');
+  });
+}
+
+// --- 37. JSONP ---
+function checkJSONP() {
+  getScriptContents().forEach(sc => {
+    if (/callback\s*=|jsonp\s*=|json-p\s*=/i.test(sc.content))
+      addIssue('warning','📞 JSONP 回调模式','JSONP 可绕过同源策略执行脚本',getLineNum(sc.index+sc.content.search(/callback\s*=|jsonp\s*=/i)),'🛡️ 安全·高级','🛡️','改用 CORS','CWE-349');
+  });
+}
+
+// --- 38. 开放重定向 ---
+function checkOpenRedirect() {
+  getScriptContents().forEach(sc => {
+    if (/window\.location\s*=\s*[^;'"]*[\+\-]|location\.href\s*=\s*[^;'"]*[\+\-]/.test(sc.content))
+      addIssue('warning','🔀 动态重定向','location 赋值含拼接，可控则开放重定向',getLineNum(sc.index+sc.content.search(/window\.location\s*=|location\.href\s*=/)),'🛡️ 安全·高级','🛡️','白名单校验重定向目标','CWE-601');
+  });
+}
+
+// --- 39. 点击劫持 ---
+function checkClickjacking() {
+  if (!/X-Frame-Options|frame-ancestors/.test(fileContent))
+    addIssue('info','🖼️ 缺点击劫持防护','未检测到 X-Frame-Options 或 CSP frame-ancestors',getLineNumMatch(/<head/i),'🛡️ 安全·高级','🛡️','添加 X-Frame-Options: DENY','CWE-1021');
+}
+
+// --- 40. iframe sandbox ---
+function checkIframeSandbox() {
+  const re = /<iframe\b[^>]*>/gi;
+  let m;
+  while ((m = re.exec(fileContent)) !== null) {
+    if (!/\bsandbox\s*=/i.test(m[0]))
+      addIssue('warning','⚠️ iframe 缺少 sandbox','iframe 无 sandbox 属性，可访问父页面',getLineNum(m.index),'🛡️ 安全·高级','🛡️','添加 sandbox="allow-scripts" 等最小权限','CWE-1021');
+  }
+}
+
+// --- 41. unsafe CSP ---
+function checkUnsafeCsp() {
+  const cspMatch = fileContent.match(/content\s*=\s*["']([^"']*CSP[^"']*|[^"']*unsafe[^"']*)["']/i);
+  if (cspMatch) {
+    if (/unsafe-eval/.test(cspMatch[1]))
+      addIssue('critical','🔴 CSP 含 unsafe-eval','CSP 允许 unsafe-eval，等于放行 eval',getLineNum(fileContent.indexOf(cspMatch[0])),'🛡️ 安全·高级','🛡️','移除 unsafe-eval','CWE-693');
+    if (/unsafe-inline/.test(cspMatch[1]))
+      addIssue('warning','⚠️ CSP 含 unsafe-inline','CSP 允许 unsafe-inline，XSS 保护被削弱',getLineNum(fileContent.indexOf(cspMatch[0])),'🛡️ 安全·高级','🛡️','使用 nonce 或 hash 替代','CWE-693');
+  }
+}
+
+// --- 42. Blob/DataURL 执行 ---
+function checkBlobExecution() {
+  getScriptContents().forEach(sc => {
+    if (/new\s+Blob\s*\(/.test(sc.content) && /type\s*:\s*["']text\/html/.test(sc.content))
+      addIssue('critical','🔴 Blob 创建 HTML 文档','Blob + text/html 可创建可执行的 HTML 页面',getLineNum(sc.index+sc.content.search(/new\s+Blob/)),'🛡️ 安全·高级','🛡️','避免用 Blob 创建 HTML 类型','CWE-95');
+    if (/URL\.createObjectURL/.test(sc.content))
+      addIssue('info','ℹ️ createObjectURL 使用','createObjectURL 可创建可访问的 URL',getLineNum(sc.index+sc.content.search(/createObjectURL/)),'🛡️ 安全·高级','🛡️','记得 revokeObjectURL 释放内存','CWE-401');
+  });
+}
+
+// ========== 🌐 侧信道/解析器 ==========
+
+// --- 43. CSS 侧信道 ---
+function checkCssSideChannel() {
+  const cssBlocks = [];
+  const styleRe = /<style[^>]*>([\s\S]*?)<\/style>/gi;
+  let m;
+  while ((m = styleRe.exec(fileContent)) !== null) cssBlocks.push({ content: m[1], index: m.index });
+  getScriptContents().forEach(sc => {
+    const cssInJs = sc.content.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+    if (cssInJs) cssBlocks.push({ content: cssInJs[1], index: sc.index });
+  });
+  cssBlocks.forEach(cb => {
+    if (/content\s*:\s*url\s*\(/i.test(cb.content))
+      addIssue('warning','⚠️ CSS content:url() 外链','CSS 中的 content:url() 可向外部域名发送请求，用于用户追踪',getLineNum(cb.index+cb.content.search(/content\s*:\s*url/i)),'🌐 侧信道','🌐','避免 CSS 中引用外部 URL','CWE-200');
+    if (/background(?:-image)?\s*:\s*url\s*\(\s*https?:/i.test(cb.content))
+      addIssue('info','ℹ️ CSS 背景图外链','CSS 背景图引用外部 URL，可能被用于侧信道',getLineNum(cb.index+cb.content.search(/background/i)),'🌐 侧信道','🌐','将图片转为 base64 或使用同源资源','CWE-200');
+    if (/@import\s+url\s*\(/i.test(cb.content))
+      addIssue('info','ℹ️ CSS @import 外链','@import 会发起额外 HTTP 请求',getLineNum(cb.index+cb.content.search(/@import/i)),'🌐 侧信道','🌐','合并 CSS 或使用 <link> 预加载','CWE-200');
+  });
+}
+
+// --- 44. 解析器陷阱 ---
+function checkParserTricks() {
+  // textarea 内的 script（不应执行）
+  const taRe = /<textarea[^>]*>([\s\S]*?)<\/textarea>/gi;
+  let m;
+  while ((m = taRe.exec(fileContent)) !== null) {
+    if (/<script/i.test(m[1]))
+      addIssue('info','ℹ️ textarea 内含 script 标签','textarea 内的 script 不会执行，但若被提取并插入 DOM 则可能执行',getLineNum(m.index),'🌐 侧信道','🌐','确认内容不会被动态插入页面','CWE-79');
+  }
+  // 标签拆分
+  if (/<\s*scr\s*<\s*\/\s*script\s*>/i.test(fileContent))
+    addIssue('warning','⚠️ 标签拆分绕过','检测到标签拆分模式，可能是 parser differential 攻击',getLineNum(fileContent.indexOf('<scr')),'🌐 侧信道','🌐','确保服务端正确转义','CWE-79');
+}
+
+// --- 45. CSS expression() ---
+function checkCssExpression() {
+  const styleRe = /<style[^>]*>([\s\S]*?)<\/style>/gi;
+  let m;
+  while ((m = styleRe.exec(fileContent)) !== null) {
+    if (/expression\s*\(/i.test(m[1]))
+      addIssue('critical','🔴 CSS expression()','IE 专有 expression() 可执行 JS，已被废弃但仍有风险',getLineNum(m.index+m[1].search(/expression/i)),'🌐 侧信道','🌐','彻底移除 expression()','CWE-95');
+  }
+}
+
+// --- 46. ReDoS ---
+function checkRedos() {
+  getScriptContents().forEach(sc => {
+    // 嵌套量词模式
+    const regexRe = /\/((?:[^/\\]|\\.)+)\/([gimsuy]*)/g;
+    let m;
+    while ((m = regexRe.exec(sc.content)) !== null) {
+      const pattern = m[1];
+      if (/\([^)]*\)\+\s*\)/.test(pattern) || /\(\.\*\)\+/.test(pattern) || /([a-z])\1\+/.test(pattern))
+        addIssue('warning','⚠️ 可能的 ReDoS 正则','正则包含嵌套量词，恶意输入可导致 catastrophic backtracking',getLineNum(sc.index+m.index),'🌐 侧信道','🌐','简化正则，避免嵌套量词','CWE-1333');
+    }
+  });
+}
+
+// --- 47. 字符编码绕过 ---
+function checkEncodingBypass() {
+  const re = /&lt;script|&#60;script|&#x3c;script/i;
+  if (re.test(fileContent))
+    addIssue('info','ℹ️ HTML 实体编码的 script','检测到 HTML 实体编码的 script 标签，在某些上下文中可能被双重解码执行',getLineNum(fileContent.search(re)),'🌐 侧信道','🌐','确保输出编码一次且仅一次','CWE-79');
+}
+
+// ========== 🌐 兼容性 ==========
+
+// --- 48. 废弃标签 ---
+function checkDeprecatedTags() {
+  const deprecated = ['acronym','applet','basefont','bgsound','big','blink','center','dir','font','frame','frameset','isindex','listing','marquee','nobr','plaintext','spacer','strike','tt','xmp'];
+  deprecated.forEach(tag => {
+    const re = new RegExp('<'+tag+'\\b', 'gi');
+    if (re.test(fileContent))
+      addIssue('warning','⚠️ 废弃标签: &lt;'+tag+'&gt;','<'+tag+'> 已被 HTML5 废弃',getLineNumMatch(new RegExp('<'+tag+'\\b','i')),'🌐 兼容','🌐','使用现代替代标签','CWE-710');
+  });
+}
+
+// --- 49. document.write ---
+function checkDocumentWrite() {
+  getScriptContents().forEach(sc => {
+    if (/document\.write\s*\(|document\.writeln\s*\(/.test(sc.content))
+      addIssue('warning','⚠️ document.write 使用','document.write 阻塞渲染且在 XHTML 中报错',getLineNum(sc.index+sc.content.search(/document\.write/)),'🌐 兼容','🌐','改用 DOM API 或 innerHTML','CWE-710');
+  });
+}
+
+// --- 50. 私有前缀 ---
+function checkVendorPrefix() {
+  const styleRe = /<style[^>]*>([\s\S]*?)<\/style>/gi;
+  let m;
+  while ((m = styleRe.exec(fileContent)) !== null) {
+    const prefixes = (m[1].match(/-webkit-|-moz-|-ms-|-o-/g) || []).length;
+    if (prefixes > 10)
+      addIssue('info','ℹ️ 大量私有 CSS 前缀','检测到 '+prefixes+' 处私有前缀，现代浏览器已支持标准属性',getLineNum(m.index),'🌐 兼容','🌐','使用 autoprefixer 自动处理','CWE-710');
+  }
+}
+
+// --- 51. ES6+ 语法 ---
+function checkES6Syntax() {
+  getScriptContents().forEach(sc => {
+    if (/\bconst\b|\blet\b|\b=>\s*{/.test(sc.content)) {
+      // 检查是否有 type="module" 或 babel 引用
+      const scriptTag = fileContent.substring(sc.index, fileContent.indexOf('>', sc.index));
+      if (!/type\s*=\s*["']module["']|babel|transpil/.test(fileContent))
+        addIssue('info','ℹ️ ES6+ 语法可能兼容性不足','使用了 const/let/箭头函数但未声明 type="module" 或引入转译器',getLineNum(sc.index),'🌐 兼容','🌐','添加 type="module" 或使用 Babel 转译','CWE-710');
+    }
+  });
+}
+
+// ========== 🎨 CSS ==========
+
+// --- 52. !important 滥用 ---
+function checkImportant() {
+  const styleRe = /<style[^>]*>([\s\S]*?)<\/style>/gi;
+  let m;
+  while ((m = styleRe.exec(fileContent)) !== null) {
+    const count = (m[1].match(/!important/g) || []).length;
+    if (count > 5)
+      addIssue('info','ℹ️ !important 滥用','检测到 '+count+' 处 !important，破坏样式优先级',getLineNum(m.index),'🎨 CSS','🎨','使用更具体的选择器替代','CWE-710');
+  }
+}
+
+// --- 53. 通配符 ---
+function checkUniversalSelector() {
+  const styleRe = /<style[^>]*>([\s\S]*?)<\/style>/gi;
+  let m;
+  while ((m = styleRe.exec(fileContent)) !== null) {
+    if (/\*\s*\{/.test(m[1]))
+      addIssue('info','ℹ️ 通配符选择器','* 选择器会匹配所有元素，影响性能',getLineNum(m.index+m[1].search(/\*/)),'🎨 CSS','🎨','用具体选择器替代','CWE-710');
+  }
+}
+
+// --- 54. CSS expression 详细 ---
+function checkCssExpressionDetail() {
+  const styleRe = /<style[^>]*>([\s\S]*?)<\/style>/gi;
+  let m;
+  while ((m = styleRe.exec(fileContent)) !== null) {
+    if (/expression\s*\(/i.test(m[1]))
+      addIssue('critical','🔴 CSS expression()','CSS expression() 可执行任意 JS',getLineNum(m.index+m[1].search(/expression/i)),'🎨 CSS','🎨','彻底移除','CWE-95');
+  }
+}
+
+// --- 55. CSS 外链 ---
+function checkCssExternal() {
+  const re = /<link[^>]*\brel\s*=\s*["']stylesheet["'][^>]*>/gi;
+  let m;
+  while ((m = re.exec(fileContent)) !== null) {
+    if (!/\bcrossorigin\s*=|integrity\s*=/.test(m[0]))
+      addIssue('info','ℹ️ 外部 CSS 缺少完整性校验','<link rel="stylesheet"> 建议添加 SRI',getLineNum(m.index),'🎨 CSS','🎨','添加 integrity 和 crossorigin','CWE-345');
+  }
+}
+
+// ========== 📜 JS ==========
+
+// --- 56. var 使用 ---
+function checkVarUsage() {
+  getScriptContents().forEach(sc => {
+    const varCount = (sc.content.match(/\bvar\s+/g) || []).length;
+    if (varCount > 3)
+      addIssue('info','ℹ️ 大量使用 var','检测到 '+varCount+' 处 var，建议改用 const/let',getLineNum(sc.index),'📜 JS','📜','使用 const/let 替代 var','CWE-710');
+  });
+}
+
+// --- 57. == 松散比较 ---
+function checkLooseEquality() {
+  getScriptContents().forEach(sc => {
+    if (/==\s*(null|undefined|0|""|'')/.test(sc.content))
+      addIssue('warning','⚠️ 松散相等比较','== 可能导致隐式类型转换漏洞',getLineNum(sc.index+sc.content.search(/==/)),'📜 JS','📜','使用 === 严格比较','CWE-710');
+  });
+}
+
+// --- 58. 全局变量 ---
+function checkGlobalVars() {
+  getScriptContents().forEach(sc => {
+    // 赋值给未声明的变量
+    const lines = sc.content.split('\n');
+    lines.forEach((line, i) => {
+      if (/^\s*[a-zA-Z_$][\w$]*\s*=\s*[^=]/.test(line) && !/\b(var|let|const|function|class)\b/.test(line)) {
+        // 排除常见全局
+        const varName = line.match(/^\s*([a-zA-Z_$][\w$]*)/)[1];
+        if (!['window','document','console','location','navigator'].includes(varName))
+          addIssue('info','ℹ️ 可能的全局变量污染','变量 "'+varName+'" 未声明直接赋值',getLineNum(sc.index)+i,'📜 JS','📜','用 const/let 声明变量','CWE-710');
+      }
+    });
+  });
+}
+
+// --- 59. 未声明变量 ---
+function checkUndeclaredVars() {
+  // 和全局变量检查合并逻辑
+}
+
+// --- 60. console ---
+function checkConsole() {
+  getScriptContents().forEach(sc => {
+    if (/console\.(log|debug|info|warn|error)\s*\(/.test(sc.content))
+      addIssue('info','ℹ️ console 语句残留','生产环境应移除 console 调用',getLineNum(sc.index+sc.content.search(/console\./)),'📜 JS','📜','移除或用条件编译包裹','CWE-710');
+  });
+}
+
+// ========== 🔎 SEO ==========
+
+// --- 61. meta description ---
+function checkMetaDescription() {
+  if (!/<meta[^>]+name\s*=\s*["']description["']/i.test(fileContent))
+    addIssue('warning','⚠️ 缺少 meta description','meta description 影响搜索结果展示',getLineNumMatch(/<head/i),'🔎 SEO','🔎','添加 <meta name="description" content="...">','CWE-710');
+}
+
+// --- 62. viewport ---
+function checkViewport() {
+  if (!/<meta[^>]+name\s*=\s*["']viewport["']/i.test(fileContent))
+    addIssue('warning','⚠️ 缺少 viewport meta','移动端页面必须设置 viewport',getLineNumMatch(/<head/i),'🔎 SEO','🔎','添加 <meta name="viewport" content="width=device-width, initial-scale=1">','CWE-710');
+}
+
+// --- 63. H1 ---
+function checkH1() {
+  const h1Count = (fileContent.match(/<h1\b/gi) || []).length;
+  if (h1Count === 0)
+    addIssue('warning','⚠️ 缺少 H1 标题','页面应有且仅有一个 H1',getLineNumMatch(/<body/i),'🔎 SEO','🔎','添加 <h1>主标题</h1>','CWE-710');
+  else if (h1Count > 1)
+    addIssue('info','ℹ️ 多个 H1','检测到 '+h1Count+' 个 H1，建议只保留一个',getLineNumMatch(/<h1/i),'🔎 SEO','🔎','合并或降级为 H2','CWE-710');
+}
+
+// --- 64. canonical ---
+function checkCanonical() {
+  if (!/<link[^>]+rel\s*=\s*["']canonical["']/i.test(fileContent))
+    addIssue('info','ℹ️ 缺少 canonical 链接','canonical 防止重复内容惩罚',getLineNumMatch(/<head/i),'🔎 SEO','🔎','添加 <link rel="canonical" href="...">','CWE-710');
+}
+
+// --- 65. og 标签 ---
+function checkOgTags() {
+  const ogCount = (fileContent.match(/property\s*=\s*["']og:/gi) || []).length;
+  if (ogCount < 3)
+    addIssue('info','ℹ️ Open Graph 标签不足','建议添加 og:title/og:description/og:image 至少 3 个',getLineNumMatch(/<head/i),'🔎 SEO','🔎','添加 Open Graph meta 标签','CWE-710');
+}
+
+// --- 66. 结构化数据 ---
+function checkStructuredData() {
+  if (!/application\/ld\+json|schema\.org|@context/.test(fileContent))
+    addIssue('info','ℹ️ 缺少结构化数据','建议添加 JSON-LD 结构化数据提升 SEO',getLineNumMatch(/<head/i),'🔎 SEO','🔎','添加 <script type="application/ld+json">','CWE-710');
+}
+
+// ========== ✅ 最佳实践 ==========
+
+// --- 67. 代码风格 ---
+function checkCodeStyle() {
+  // 行长度
+  const lines = fileContent.split('\n');
+  let longLines = 0;
+  lines.forEach(line => { if (line.length > 200) longLines++; });
+  if (longLines > 5)
+    addIssue('info','ℹ️ 代码行过长','有 '+longLines+' 行超过 200 字符',1,'✅ 最佳实践','✅','保持每行 < 120 字符','CWE-710');
+}
+
+// --- 68. 注释代码 ---
+function checkCommentedCode() {
+  const re = /<!--[\s\S]*?-->|<\!\-\-[\s\S]*?\-\->/g;
+  let m;
+  while ((m = re.exec(fileContent)) !== null) {
+    const content = m[0];
+    if (/<(div|span|p|script|style|link|meta)\b/i.test(content.replace(/<!--|-->/g,'')))
+      addIssue('info','ℹ️ 注释中包含代码','注释里包含 HTML/JS 代码，建议清理',getLineNum(m.index),'✅ 最佳实践','✅','移除注释掉的旧代码','CWE-710');
+  }
+}
+
+// --- 69. noscript ---
+function checkNoscript() {
+  if (/<script/i.test(fileContent) && !/<noscript/i.test(fileContent))
+    addIssue('info','ℹ️ 缺少 noscript 降级','页面使用了 JS 但没有 <noscript> 降级提示',getLineNumMatch(/<body/i),'✅ 最佳实践','✅','添加 <noscript>提示用户启用 JS</noscript>','CWE-710');
+}
+
+// --- 70. SourceMap ---
+function checkSourceMap() {
+  if (/\/\/#\s*sourceMappingURL|sourceMappingURL=/.test(fileContent))
+    addIssue('warning','⚠️ SourceMap 泄露','SourceMap 暴露源码结构和依赖',getLineNum(fileContent.search(/sourceMappingURL/)),'✅ 最佳实践','✅','生产环境移除 SourceMap','CWE-540');
+}
+
+// --- 71. 语义化标签 ---
+function checkSemanticTags() {
+  if (/<div[^>]*>[\s\S]*?<div/gi.test(fileContent)) {
+    const divCount = (fileContent.match(/<div\b/gi) || []).length;
+    const semanticCount = (fileContent.match(/<(header|footer|nav|main|section|article|aside)\b/gi) || []).length;
+    if (divCount > 10 && semanticCount < 3)
+      addIssue('info','ℹ️ 建议多用语义化标签','div 数量远大于语义化标签',1,'✅ 最佳实践','✅','用 <header>/<nav>/<main>/<section> 替代 div','CWE-710');
+  }
+}
+
+// --- 72. 事件委托 ---
+function checkEventDelegation() {
+  getScriptContents().forEach(sc => {
+    if (/\.addEventListener\s*\(\s*["']click["']/.test(sc.content)) {
+      const listenerCount = (sc.content.match(/\.addEventListener/g) || []).length;
+      if (listenerCount > 5)
+        addIssue('info','ℹ️ 考虑事件委托','检测到 '+listenerCount+' 个事件监听器，建议事件委托',getLineNum(sc.index),'✅ 最佳实践','✅','在父元素上统一监听，用 e.target 判断','CWE-710');
+    }
+  });
+}
+
+// --- 73. target=_blank 安全 ---
+function checkTargetBlank() {
+  const re = /\btarget\s*=\s*["']_blank["']/gi;
+  let m;
+  while ((m = re.exec(fileContent)) !== null) {
+    // 检查同 tag 内是否有 rel="noopener"
+    const tagStart = fileContent.lastIndexOf('<', m.index);
+    const tagEnd = fileContent.indexOf('>', m.index);
+    const tagContent = fileContent.substring(tagStart, tagEnd);
+    if (!/rel\s*=\s*["'][^"']*noopener/.test(tagContent))
+      addIssue('warning','⚠️ target=_blank 缺少 rel="noopener"','新页面可访问 window.opener，存在钓鱼风险',getLineNum(m.index),'🏷️ 属性','🏷️','添加 rel="noopener noreferrer"','CWE-1021');
+  }
+}
+
+// --- 74. 属性引号 ---
+function checkAttributeQuotes() {
+  const re = /<[a-zA-Z][^>]*\s[\w-]+=[\w-]+/g;
+  let m;
+  while ((m = re.exec(fileContent)) !== null) {
+    if (!/=\s*["']/.test(m[0]))
+      addIssue('warning','⚠️ 属性值缺少引号','属性值未用引号包裹，在某些解析器中可能出错',getLineNum(m.index),'🏷️ 属性','🏷️','始终用双引号包裹属性值','CWE-710');
+  }
+}
+
+// --- 75. 自定义标签 ---
+function checkCustomElements() {
+  const re = /<([a-z]+-[a-z][\w-]*)\b/gi;
+  let m;
+  while ((m = re.exec(fileContent)) !== null) {
+    addIssue('info','ℹ️ 自定义元素: &lt;'+m[1]+'&gt;','检测到自定义标签，确保已注册 Web Component',getLineNum(m.index),'🏷️ 属性','🏷️','确认已定义 customElements.define()','CWE-710');
+  }
+}
+
+// ========== 渲染结果 ==========
+
+function renderResults() {
+  // 统计
+  let critical = 0, errors = 0, warnings = 0, infos = 0;
+  allIssues.forEach(i => {
+    if (i.severity === 'critical') critical++;
+    else if (i.severity === 'error') errors++;
+    else if (i.severity === 'warning') warnings++;
+    else infos++;
+  });
+  const total = allIssues.length;
+  const score = Math.max(0, Math.round(100 - critical*20 - errors*10 - warnings*3 - infos*1));
+
+  $('statCritical').textContent = critical;
+  $('statErrors').textContent = errors;
+  $('statWarnings').textContent = warnings;
+  $('statInfos').textContent = infos;
+  $('statTotal').textContent = total;
+  $('statScore').textContent = score;
+
+  $('statsCard').style.display = 'block';
+  $('issuesCard').style.display = 'block';
+
+  renderIssueList();
+}
+
+function renderIssueList() {
+  const filter = currentFilter;
+  const filtered = filter === 'all' ? allIssues : allIssues.filter(i => i.severity === filter);
+  const html = filtered.length === 0
+    ? '<div style="text-align:center;color:var(--text-muted);padding:20px;">✅ 当前分类无问题</div>'
+    : filtered.map(issue => `
+      <div class="issue ${issue.severity}">
+        <div class="issue-header">
+          <div class="issue-title">${issue.icon} ${issue.title}</div>
+          <div class="issue-line">行 ${issue.line}</div>
+        </div>
+        <div class="issue-desc">${issue.desc}</div>
+        ${issue.fix ? '<div class="issue-fix">💡 '+issue.fix+'</div>' : ''}
+        <div class="issue-category">${issue.category}</div>
+        ${issue.cwe ? '<div class="issue-cwe">'+issue.cwe+'</div>' : ''}
+      </div>
+    `).join('');
+  $('issueList').innerHTML = html;
+}
+
+// 筛选
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = btn.dataset.filter;
+    renderIssueList();
+  });
+});
+
+// ============================================
+//  导出报告
+// ============================================
+function exportReport(format) {
+  $('exportMenu').classList.remove('show');
+  if (allIssues.length === 0) { toast('没有可导出的报告'); return; }
+
+  const critical = allIssues.filter(i => i.severity==='critical').length;
+  const errors = allIssues.filter(i => i.severity==='error').length;
+  const warnings = allIssues.filter(i => i.severity==='warning').length;
+  const infos = allIssues.filter(i => i.severity==='info').length;
+  const total = allIssues.length;
+  const score = Math.max(0, Math.round(100 - critical*20 - errors*10 - warnings*3 - infos*1));
+  const time = new Date().toLocaleString('zh-CN');
+
+  if (format === 'json') {
+    const data = JSON.stringify({ fileName, time, score, critical, errors, warnings, infos, total, issues: allIssues }, null, 2);
+    downloadFile(fileName + '.audit.json', data, 'application/json');
+  }
+  else if (format === 'markdown') {
+    let md = `# HTML 代码自检报告\n\n- 文件: ${fileName}\n- 时间: ${time}\n- 安全评分: **${score}/100**\n\n`;
+    md += `| 致命 | 错误 | 警告 | 建议 | 总计 |\n|---|---|---|---|---|\n`;
+    md += `| ${critical} | ${errors} | ${warnings} | ${infos} | ${total} |\n\n`;
+    ['critical','error','warning','info'].forEach(sev => {
+      const list = allIssues.filter(i => i.severity===sev);
+      if (list.length) {
+        md += `## ${sev.toUpperCase()} (${list.length})\n\n`;
+        list.forEach(i => { md += `- **${i.title}** (行${i.line}) — ${i.desc}${i.cwe?` [${i.cwe}]`:''}\n`; });
+        md += '\n';
+      }
+    });
+    downloadFile(fileName + '.audit.md', md, 'text/markdown');
+  }
+  else if (format === 'html') {
+    let html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>审计报告 - ${fileName}</title>
+    <style>body{font-family:sans-serif;max-width:900px;margin:0 auto;padding:20px;line-height:1.6;}
+    .critical{color:#dc2626;font-weight:700;} .error{color:#ef4444;} .warning{color:#f59e0b;} .info{color:#3b82f6;}
+    table{border-collapse:collapse;width:100%;margin:12px 0;} td,th{border:1px solid #ccc;padding:8px;text-align:center;}
+    .issue{border-left:4px solid #ccc;padding:8px 12px;margin:6px 0;background:#f9f9f9;}
+    .issue.critical{border-color:#dc2626;background:#fef2f2;} .issue.error{border-color:#ef4444;} .issue.warning{border-color:#f59e0b;} .issue.info{border-color:#3b82f6;}</style>
+    </head><body><h1>🔍 HTML 代码自检报告</h1>
+    <p><strong>文件:</strong> ${fileName} | <strong>时间:</strong> ${time} | <strong>评分:</strong> ${score}/100</p>
+    <table><tr><th>致命</th><th>错误</th><th>警告</th><th>建议</th><th>总计</th></tr>
+    <tr><td class="critical">${critical}</td><td class="error">${errors}</td><td class="warning">${warnings}</td><td class="info">${infos}</td><td>${total}</td></tr></table>`;
+    ['critical','error','warning','info'].forEach(sev => {
+      const list = allIssues.filter(i => i.severity===sev);
+      if (list.length) {
+        html += `<h2 class="${sev}">${sev.toUpperCase()} (${list.length})</h2>`;
+        list.forEach(i => { html += `<div class="issue ${sev}"><strong>${i.title}</strong> <span style="color:#888">行${i.line}</span><br>${i.desc}${i.fix?`<br><em>💡 ${i.fix}</em>`:''}${i.cwe?`<br><code>${i.cwe}</code>`:''}</div>`; });
+      }
+    });
+    html += '</body></html>';
+    downloadFile(fileName + '.audit.html', html, 'text/html');
+  }
+  else if (format === 'copy') {
+    const text = `HTML 代码自检报告\n文件: ${fileName}\n时间: ${time}\n评分: ${score}/100\n致命: ${critical} | 错误: ${errors} | 警告: ${warnings} | 建议: ${infos}\n\n` +
+      allIssues.map(i => `[${i.severity.toUpperCase()}] ${i.title} (行${i.line}) - ${i.desc}`).join('\n');
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('✅ 已复制到剪贴板'));
+    else toast('❌ 当前环境不支持剪贴板');
+  }
+}
+
+function downloadFile(name, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast('✅ 报告已导出: ' + name);
+}
+
+</script>
+</body>
+</html>

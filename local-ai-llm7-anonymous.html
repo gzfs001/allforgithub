@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>本地AI · LLM7 匿名版</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --border: #30363d;
+    --fg: #e6edf3;
+    --muted: #8b949e;
+    --pri: #58a6ff;
+    --pri-fg: #fff;
+    --user-bg: #1f6feb;
+    --ai-bg: #21262d;
+    --err: #f85149;
+    --ok: #3fb950;
+    --warn: #d29922;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg); color: var(--fg);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    padding: 14px 16px;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0;
+  }
+  header .title { font-weight: 700; font-size: 17px; }
+  header .title .dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--ok); margin-right: 8px; vertical-align: middle;
+  }
+  header .model-select {
+    background: var(--bg); color: var(--fg);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 10px; font-size: 14px;
+  }
+  .status {
+    text-align: center; font-size: 12px; color: var(--muted);
+    padding: 6px; background: var(--card); border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .status .indicator {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--muted); margin-right: 6px;
+  }
+  .status.ok .indicator { background: var(--ok); }
+  .status.err .indicator { background: var(--err); }
+  .status.busy .indicator { background: var(--warn); }
+
+  main {
+    flex: 1; overflow-y: auto; overflow-x: hidden;
+    padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .bubble {
+    max-width: 88%; padding: 12px 16px;
+    border-radius: 16px; word-wrap: break-word; word-break: break-word;
+    white-space: pre-wrap; line-height: 1.7;
+    animation: fadeIn 0.2s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .bubble.user { align-self: flex-end; background: var(--user-bg); color: #fff; border-bottom-right-radius: 4px; }
+  .bubble.ai { align-self: flex-start; background: var(--ai-bg); color: var(--fg); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .bubble.err { background: rgba(248,81,73,0.1); border-color: var(--err); color: var(--err); }
+  .bubble.system { align-self: center; background: transparent; color: var(--muted); font-size: 13px; max-width: 95%; text-align: center; }
+
+  .typing { display: inline-flex; gap: 4px; padding: 4px 0; }
+  .typing span {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--muted);
+    animation: blink 1.4s infinite;
+  }
+  .typing span:nth-child(2) { animation-delay: .2s; }
+  .typing span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%,80%,100%{opacity:.2} 40%{opacity:1} }
+
+  footer {
+    padding: 10px 12px; background: var(--card);
+    border-top: 1px solid var(--border);
+    display: flex; gap: 8px; align-items: flex-end;
+    flex-shrink: 0;
+  }
+  .input-wrap {
+    flex: 1; position: relative;
+  }
+  textarea {
+    width: 100%; min-height: 44px; max-height: 120px; resize: none;
+    padding: 11px 14px; border-radius: 22px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--fg);
+    font: inherit; outline: none; line-height: 1.5;
+  }
+  textarea:focus { border-color: var(--pri); }
+  .btn {
+    padding: 0 20px; height: 44px; border: none; border-radius: 22px;
+    background: var(--pri); color: var(--pri-fg); font-weight: 700;
+    font-size: 15px; cursor: pointer; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .btn:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; }
+  .btn-stop { background: var(--err); }
+
+  .quick-actions {
+    display: flex; gap: 8px; padding: 8px 16px 0; flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .chip {
+    padding: 6px 14px; border-radius: 16px; font-size: 13px;
+    background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    cursor: pointer; white-space: nowrap;
+  }
+  .chip:active { background: var(--border); }
+
+  /* 代码块简单样式 */
+  .bubble.ai code {
+    font-family: "SF Mono", Consolas, monospace; font-size: 14px;
+    background: rgba(110,118,129,0.2); padding: 2px 6px; border-radius: 4px;
+  }
+
+  @media (max-width: 480px) {
+    .bubble { max-width: 92%; }
+    header .model-select { font-size: 12px; padding: 4px 8px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title"><span class="dot"></span>本地AI · LLM7</div>
+  <select class="model-select" id="modelSelect">
+    <option value="default">default（自动路由）</option>
+    <option value="fast">fast（快速）</option>
+    <option value="gpt-oss">gpt-oss</option>
+    <option value="llama-3.1">llama-3.1</option>
+    <option value="glm">glm</option>
+  </select>
+</header>
+
+<div class="status ok" id="status"><span class="indicator"></span>就绪 · 匿名调用 · 无需Key</div>
+
+<div class="quick-actions" id="quickActions">
+  <span class="chip" data-q="你好，介绍一下你自己">👋 打招呼</span>
+  <span class="chip" data-q="用一句话解释什么是Transformer">🧠 什么是Transformer</span>
+  <span class="chip" data-q="帮我写一首关于夏天的五言绝句">✍️ 写古诗</span>
+  <span class="chip" data-q="1+1等于几？顺便解释下二进制加法">🔢 数学题</span>
+  <span class="chip" data-q="清除对话">🗑️ 清屏</span>
+</div>
+
+<main id="chat"></main>
+
+<footer>
+  <div class="input-wrap">
+    <textarea id="input" placeholder="输入消息，Enter 发送，Shift+Enter 换行..." rows="1"></textarea>
+  </div>
+  <button class="btn" id="sendBtn">发送</button>
+</footer>
+
+<script>
+// ========== 配置 ==========
+const API_URL = 'https://api.llm7.io/v1/chat/completions';
+const API_KEY = 'unused'; // 匿名调用，填 unused 即可
+const MAX_HISTORY = 12;    // 保留最近多少条消息
+const RETRY_MAX = 2;       // 最大重试次数
+const RETRY_DELAY = 2500;  // 重试间隔 ms
+
+// ========== 状态 ==========
+let messages = [
+  { role: 'system', content: 'You are a helpful AI assistant. 请用中文回答，简洁有条理。' }
+];
+let isSending = false;
+let abortCtrl = null;
+
+// ========== DOM ==========
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('sendBtn');
+const statusEl = document.getElementById('status');
+const modelSelect = document.getElementById('modelSelect');
+
+// ========== 工具函数 ==========
+function setStatus(text, type = 'ok') {
+  statusEl.className = 'status ' + type;
+  statusEl.innerHTML = '<span class="indicator"></span>' + text;
+}
+
+function addBubble(role, text, isHTML = false) {
+  const d = document.createElement('div');
+  d.className = 'bubble ' + role;
+  if (isHTML) d.innerHTML = text; else d.textContent = text;
+  chat.appendChild(d);
+  requestAnimationFrame(() => { chat.scrollTop = chat.scrollHeight; });
+  return d;
+}
+
+function escapeHTML(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// 简易 markdown：代码块 + 加粗 + 行内代码
+function renderText(text) {
+  // 代码块
+  text = text.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) =>
+    `<pre style="background:#0d1117;padding:10px;border-radius:8px;overflow-x:auto;margin:8px 0;border:1px solid #30363d"><code>${escapeHTML(code.trim())}</code></pre>`);
+  // 加粗
+  text = text.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  // 行内代码
+  text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+  // 换行
+  text = text.replace(/\n/g, '<br>');
+  return text;
+}
+
+// 自动调整输入框高度
+function autoResize() {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+}
+input.addEventListener('input', autoResize);
+
+// ========== 发送逻辑 ==========
+async function send(textOverride) {
+  const text = (textOverride ?? input.value).trim();
+  if (!text || isSending) return;
+
+  // 清屏指令
+  if (text === '清除对话' || text === '/clear') {
+    chat.innerHTML = '';
+    messages = [messages[0]];
+    addBubble('system', '🗑️ 对话已清除');
+    input.value = ''; autoResize();
+    return;
+  }
+
+  // 用户气泡
+  addBubble('user', text);
+  messages.push({ role: 'user', content: text });
+  input.value = ''; autoResize();
+  sendBtn.disabled = true;
+  isSending = true;
+
+  // 切换为停止按钮
+  sendBtn.textContent = '停止';
+  sendBtn.classList.add('btn-stop');
+  sendBtn.disabled = false;
+
+  // AI 气泡 + 打字动画
+  const ai = addBubble('ai', '');
+  const typing = document.createElement('span');
+  typing.className = 'typing';
+  typing.innerHTML = '<span></span><span></span><span></span>';
+  ai.appendChild(typing);
+
+  setStatus('思考中...', 'busy');
+
+  abortCtrl = new AbortController();
+  let fullText = '';
+  let attempt = 0;
+
+  while (attempt <= RETRY_MAX) {
+    try {
+      const model = modelSelect.value;
+      const payload = {
+        model: model,
+        messages: messages.slice(-MAX_HISTORY),
+        stream: false,
+        temperature: 0.7,
+        max_tokens: 1024
+      };
+
+      const resp = await fetch(API_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + API_KEY
+        },
+        body: JSON.stringify(payload),
+        signal: abortCtrl.signal
+      });
+
+      if (!resp.ok) {
+        const errJSON = await resp.json().catch(() => ({}));
+        const msg = errJSON.error?.message || errJSON.message || ('HTTP ' + resp.status);
+        throw new Error(msg);
+      }
+
+      const data = await resp.json();
+      fullText = data.choices?.[0]?.message?.content || '';
+
+      // 成功：渲染
+      ai.removeChild(typing);
+      ai.innerHTML = renderText(fullText);
+      messages.push({ role: 'assistant', content: fullText });
+      setStatus('✅ 就绪 · 匿名调用 · 无需Key', 'ok');
+      break; // 成功跳出重试
+
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        ai.removeChild(typing);
+        ai.innerHTML = '<span style="color:var(--warn)">⏹️ 已停止</span>';
+        setStatus('已停止', 'ok');
+        break;
+      }
+
+      attempt++;
+      if (attempt > RETRY_MAX) {
+        // 最终失败
+        ai.removeChild(typing);
+        ai.className = 'bubble err';
+        let errMsg = '❌ ' + err.message;
+        if (err.message.includes('429') || err.message.includes('rate')) {
+          errMsg = '⏳ 限流了，等 5 秒再试（匿名档约 1次/秒）';
+        } else if (err.message.includes('Failed to fetch') || err.message.includes('Network')) {
+          errMsg = '🌐 网络错误，检查连接后重试';
+        }
+        ai.textContent = errMsg;
+        setStatus('调用失败：' + err.message.slice(0, 40), 'err');
+      } else {
+        // 重试中
+        setStatus(`重试中 (${attempt}/${RETRY_MAX})...`, 'busy');
+        await new Promise(r => setTimeout(r, RETRY_DELAY));
+      }
+    }
+  }
+
+  // 恢复按钮
+  isSending = false;
+  sendBtn.textContent = '发送';
+  sendBtn.classList.remove('btn-stop');
+  sendBtn.disabled = false;
+  abortCtrl = null;
+  input.focus();
+}
+
+// ========== 事件绑定 ==========
+sendBtn.addEventListener('click', () => {
+  if (isSending) {
+    // 停止
+    if (abortCtrl) abortCtrl.abort();
+  } else {
+    send();
+  }
+});
+
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    send();
+  }
+});
+
+// 快捷提问
+document.getElementById('quickActions').addEventListener('click', (e) => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  const q = chip.dataset.q;
+  if (q === '清除对话') { send('清除对话'); return; }
+  input.value = q;
+  autoResize();
+  send();
+});
+
+// 模型切换提示
+modelSelect.addEventListener('change', () => {
+  setStatus('已切换模型：' + modelSelect.value, 'ok');
+});
+
+// ========== 启动 ==========
+addBubble('system', '👋 欢迎！这是 LLM7 匿名版，零注册零Key。\n匿名限流约 1次/秒，若报错点重试即可。\n点击下方快捷问题或输入消息开始。');
+input.focus();
+</script>
+</body>
+</html>

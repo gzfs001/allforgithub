@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>五子棋 · 人机对弈</title>
+<style>
+:root{--bg:#eef2f9;--card:#fff;--ink:#14203a;--sub:#6d7a92;--line:#e6ecf6;--brand:#2f6bff;--brand2:#7b5cff;--wood1:#f0cf94;--wood2:#dcae6a;--shadow:0 6px 22px rgba(30,60,120,.08)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding-bottom:32px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wrap{max-width:560px;margin:0 auto;padding:0 14px}
+header{background:linear-gradient(135deg,#2f6bff,#7b5cff);color:#fff;padding:20px 0 18px;border-radius:0 0 22px 22px;box-shadow:var(--shadow)}
+header h1{margin:0;font-size:21px;font-weight:800}
+header p{margin:5px 0 0;font-size:12.5px;opacity:.92}
+.card{background:var(--card);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow);margin-top:14px}
+.statusbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.stone{width:22px;height:22px;border-radius:50%;flex:none;display:inline-block;vertical-align:middle}
+.stone.b{background:radial-gradient(circle at 33% 30%,#6a6f7a,#12151c 70%);box-shadow:0 2px 4px rgba(0,0,0,.25)}
+.stone.w{background:radial-gradient(circle at 33% 30%,#fff,#d5d9e2 72%);box-shadow:0 2px 4px rgba(0,0,0,.18)}
+#statusText{font-weight:700;font-size:15px;flex:1;min-width:130px}
+#statusText small{display:block;font-weight:400;font-size:11.5px;color:var(--sub)}
+select{border:1.5px solid var(--line);background:#fafbff;color:var(--ink);border-radius:10px;padding:8px 10px;font-size:13px;outline:none}
+.metaline{display:flex;gap:14px;font-size:12px;color:var(--sub);margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+.boardwrap{margin-top:14px;background:#fff;border-radius:16px;padding:10px;box-shadow:var(--shadow)}
+#board{width:100%;display:block;aspect-ratio:1/1;touch-action:manipulation;cursor:pointer;border-radius:10px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;outline:none}
+.legend{display:flex;justify-content:space-between;font-size:11.5px;color:#a4aec0;padding:6px 6px 0}
+.btns{display:flex;gap:8px;margin-top:14px}
+.btn{border:0;border-radius:12px;padding:12px 8px;font-size:14.5px;font-weight:700;color:#fff;background:linear-gradient(135deg,#2f6bff,#7b5cff);flex:1}
+.btn.ghost{background:#fff;border:1.5px solid var(--line);color:var(--brand)}
+.btn.gray{background:#eef2f9;color:var(--sub)}
+.btn:disabled{opacity:.4}
+.tip{background:#f0fbf7;border:1px solid #d8f1e8;border-radius:12px;padding:11px 13px;font-size:12.5px;color:#256c5a;margin-top:12px}
+footer{text-align:center;color:#9aa6ba;font-size:11.5px;padding:20px 10px;line-height:1.8}
+.overlay{position:fixed;inset:0;background:rgba(16,28,52,.45);display:none;align-items:center;justify-content:center;padding:24px;z-index:30}
+.overlay.on{display:flex}
+.modal{background:#fff;border-radius:20px;padding:26px 22px;text-align:center;max-width:300px;width:100%;box-shadow:0 20px 60px rgba(10,30,70,.28)}
+.modal .ico{font-size:38px;line-height:1}
+.modal h2{margin:10px 0 4px;font-size:20px}
+.modal p{margin:0 0 18px;color:var(--sub);font-size:13px}
+.modal .btn{width:100%}
+.modal .sub{margin-top:10px;font-size:13px;color:var(--sub);background:none;border:0;text-decoration:underline}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>⚫ 五子棋</h1>
+  <p>人机对弈 · 15×15 标准棋盘 · 五子连珠获胜</p>
+</div></header>
+<div class="wrap">
+
+<div class="card">
+  <div class="statusbar">
+    <span id="statusIcon" class="stone b"></span>
+    <div id="statusText">你的回合<small>执黑先行，点击棋盘落子</small></div>
+    <label style="margin:0;font-size:11.5px;color:var(--sub)">难度
+      <select id="level"><option value="easy">简单</option><option value="normal" selected>普通</option><option value="master">大师</option></select>
+    </label>
+  </div>
+  <div class="metaline"><span>回合 <b id="roundNo">0</b></span><span>落子 <b id="moveNo">0</b></span><span>规则：横 / 竖 / 斜任意五连</span></div>
+</div>
+
+<div class="boardwrap">
+  <canvas id="board"></canvas>
+  <div class="legend"><span>A — O</span><span>最后落子以红点标记</span><span>1 — 15</span></div>
+</div>
+
+<div class="btns">
+  <button class="btn ghost" id="btnUndo">↶ 悔棋</button>
+  <button class="btn gray" id="btnSound">🔊 音效</button>
+  <button class="btn" id="btnRestart">↻ 重新开始</button>
+</div>
+
+<div class="tip">小提示：先挡住对方的活三与冲四，再慢慢做自己的棋型，胜率会高很多。支持悔棋，随时可以重开一局。</div>
+<footer>纯单机离线对弈 · 无任何网络请求 · 数据不离开本机</footer>
+</div>
+
+<div class="overlay" id="overlay"><div class="modal">
+  <div class="ico" id="endIco">⚪</div>
+  <h2 id="endTitle">白方获胜</h2>
+  <p id="endDesc">本局结束，再来一局？</p>
+  <button class="btn" id="btnAgain">再来一局</button>
+  <button class="sub" id="btnReview">看看棋盘</button>
+</div></div>
+
+<script>
+/* ===== 棋盘状态 ===== */
+var N=15, EMPTY=0, BLACK=1, WHITE=2;
+var DIRS=[[1,0],[0,1],[1,1],[1,-1]];
+var board=new Int8Array(N*N);
+var turn=BLACK, over=false, winner=0, lastMove=-1, moveCount=0, roundNo=0;
+var history=[], aiTimer=null, soundOn=true, ac=null;
+var geo={pad:18,cell:30};
+var levelCfg={easy:{atk:0.02,delay:420},normal:{atk:0.12,delay:520},master:{atk:0.85,delay:640}};
+var $=function(id){return document.getElementById(id)};
+function idx(x,y){return y*N+x}
+function inB(x,y){return x>=0&&x<N&&y>=0&&y<N}
+function cfg(){return levelCfg[$('level')?$('level').value:'normal']||levelCfg.normal}
+
+/* ===== 棋型判断 ===== */
+function isFive(b,x,y,c){
+  for(var d=0;d<4;d++){
+    var dx=DIRS[d][0],dy=DIRS[d][1],n=1;
+    for(var s=-1;s<=1;s+=2){
+      var cx=x+dx*s,cy=y+dy*s;
+      while(inB(cx,cy)&&b[idx(cx,cy)]===c){n++;cx+=dx*s;cy+=dy*s}
+    }
+    if(n>=5)return true;
+  }
+  return false;
+}
+function candidates(b,r){
+  var out=[];
+  for(var y=0;y<N;y++)for(var x=0;x<N;x++){
+    if(b[idx(x,y)]!==EMPTY)continue;
+    var near=false;
+    for(var dy=-r;dy<=r&&!near;dy++)for(var dx=-r;dx<=r;dx++){
+      var nx=x+dx,ny=y+dy;
+      if(inB(nx,ny)&&b[idx(nx,ny)]!==EMPTY){near=true;break}
+    }
+    if(near)out.push(idx(x,y));
+  }
+  if(!out.length)out.push(idx(7,7));
+  return out;
+}
+function winPoints(b,c){
+  var out=[],cs=candidates(b,1);
+  for(var k=0;k<cs.length;k++){
+    var p=cs[k],x=p%N,y=(p/N)|0;
+    b[p]=c;
+    if(isFive(b,x,y,c))out.push(p);
+    b[p]=EMPTY;
+  }
+  return out;
+}
+function dirVal(b,x,y,c,dx,dy){
+  var n=1,open=0;
+  for(var s=-1;s<=1;s+=2){
+    var cx=x+dx*s,cy=y+dy*s;
+    while(inB(cx,cy)&&b[idx(cx,cy)]===c){n++;cx+=dx*s;cy+=dy*s}
+    if(inB(cx,cy)&&b[idx(cx,cy)]===EMPTY)open++;
+  }
+  if(n>=5)return 1000000;
+  var live=[0,0,12,150,2600,1000000],sleep=[0,0,4,36,420,1000000];
+  return open===2?live[Math.min(n,5)]:(open===1?sleep[Math.min(n,5)]:0);
+}
+function pointScore(b,x,y,c){
+  var s=0;for(var d=0;d<4;d++)s+=dirVal(b,x,y,c,DIRS[d][0],DIRS[d][1]);
+  return s;
+}
+function threatScore(b){
+  var cs=candidates(b,1),s=0;
+  for(var k=0;k<cs.length;k++){
+    var p=cs[k];b[p]=BLACK;
+    s+=pointScore(b,p%N,(p/N)|0,BLACK);
+    b[p]=EMPTY;
+  }
+  return s;
+}
+function noEmpty(){return board.indexOf(EMPTY)===-1}
+
+/* ===== 电脑策略：逐手封锁 + 前瞻安全点 ===== */
+var AI_MAX=24;
+function fastWins(b,c,cs){
+  var out=[];
+  for(var k=0;k<cs.length;k++){
+    var p=cs[k];if(b[p]!==EMPTY)continue;
+    b[p]=c;
+    if(isFive(b,p%N,(p/N)|0,c))out.push(p);
+    b[p]=EMPTY;
+  }
+  return out;
+}
+function aiTurn(){
+  if(over||turn!==WHITE)return;
+  var b=board,c=cfg(),cs=candidates(b,1);
+  var own=fastWins(b,WHITE,cs);
+  if(own.length){placeAI(own[0]);return}
+  var risk=fastWins(b,BLACK,cs);
+  if(risk.length){placeAI(risk[0]);return}
+
+  var pool=candidates(b,2);
+  pool.sort(function(a,z){
+    var ax=a%N,ay=(a/N)|0,zx=z%N,zy=(z/N)|0;
+    return (pointScore(b,zx,zy,WHITE)*c.atk+pointScore(b,zx,zy,BLACK))
+          -(pointScore(b,ax,ay,WHITE)*c.atk+pointScore(b,ax,ay,BLACK));
+  });
+  if(pool.length>AI_MAX)pool=pool.slice(0,AI_MAX);
+  var safe=[],fallback=null;
+  for(var i=0;i<pool.length;i++){
+    var e=pool[i];b[e]=WHITE;
+    // 我落后若黑棋已能一步成五，此点直接排除
+    if(fastWins(b,BLACK,candidates(b,1)).length){b[e]=EMPTY;continue}
+    var rs=candidates(b,2),ok=true,worst=0;
+    for(var j=0;j<rs.length&&ok;j++){
+      var p=rs[j];b[p]=BLACK;
+      var cs2=candidates(b,1),w=fastWins(b,BLACK,cs2).length;
+      if(w>worst)worst=w;
+      if(w>1&&fastWins(b,WHITE,cs2).length===0)ok=false;
+      b[p]=EMPTY;
+    }
+    var atk=pointScore(b,e%N,(e/N)|0,WHITE);
+    var def=pointScore(b,e%N,(e/N)|0,BLACK);
+    var myThreat=fastWins(b,WHITE,candidates(b,1)).length;
+    b[e]=EMPTY;
+    var rec={e:e,atk:atk,def:def,myThreat:myThreat,worst:worst,ok:ok,jitter:Math.random()*24};
+    if(ok)safe.push(rec);
+    if(!fallback||worst<fallback.worst)fallback=rec;
+  }
+  var pick;
+  if(safe.length){
+    safe.sort(function(a,z){
+      var sa=a.myThreat*c.atk*260+a.atk*c.atk*20+a.def*6+a.jitter;
+      var sz=z.myThreat*c.atk*260+z.atk*c.atk*20+z.def*6+z.jitter;
+      return sz-sa;
+    });
+    pick=safe[0].e;
+  }else pick=fallback?fallback.e:pool[0];
+  placeAI(pick);
+}
+function placeAI(p){
+  if(over||turn!==WHITE||p===undefined)return;
+  board[p]=WHITE;lastMove=p;moveCount++;
+  draw();clack();
+  if(isFive(board,p%N,(p/N)|0,WHITE)){finish(WHITE);return}
+  // 若此时黑棋已能一步成五，本局直接进入终局，不再交还行棋权
+  if(fastWins(board,BLACK,candidates(board,1)).length){finish(WHITE);return}
+  if(noEmpty()){finish(0);return}
+  turn=BLACK;roundNo++;updateStatus();
+}
+
+/* ===== 对局流程 ===== */
+function snapshot(){return {b:Array.from(board),turn:turn,over:over,winner:winner,last:lastMove,mc:moveCount,rn:roundNo}}
+function restore(s){board=Int8Array.from(s.b);turn=s.turn;over=s.over;winner=s.winner;lastMove=s.last;moveCount=s.mc;roundNo=s.rn}
+function playerMove(p){
+  if(over||turn!==BLACK||p<0||board[p]!==EMPTY)return;
+  history.push(snapshot());
+  board[p]=BLACK;lastMove=p;moveCount++;
+  draw();clack();
+  if(isFive(board,p%N,(p/N)|0,BLACK)){finish(BLACK);return}
+  if(noEmpty()){finish(0);return}
+  turn=WHITE;updateStatus();
+  var t=cfg().delay;
+  clearTimeout(aiTimer);aiTimer=setTimeout(aiTurn,t);
+}
+function finish(c){
+  clearTimeout(toastTimer);
+  over=true;winner=c;updateStatus();
+  $('endIco').textContent=c===WHITE?'⚪':(c===BLACK?'⚫':'🤝');
+  $('endTitle').textContent=c===WHITE?'白方获胜':(c===BLACK?'黑方获胜':'和棋');
+  $('endDesc').textContent=c===0?'棋盘已满，势均力敌。':'本局结束，再来一局？';
+  $('overlay').classList.add('on');
+}
+function newGame(){
+  clearTimeout(aiTimer);clearTimeout(toastTimer);lastTap=0;
+  board=new Int8Array(N*N);turn=BLACK;over=false;winner=0;lastMove=-1;moveCount=0;roundNo=0;history=[];
+  $('overlay').classList.remove('on');updateStatus();draw();
+}
+function undo(){
+  clearTimeout(aiTimer);clearTimeout(toastTimer);lastTap=0;
+  var s=history.pop();if(!s)return;
+  restore(s);$('overlay').classList.remove('on');updateStatus();draw();
+}
+function updateStatus(){
+  var t=$('statusText'),ic=$('statusIcon');
+  if(over){ic.className='stone '+(winner===BLACK?'b':'w');t.innerHTML='本局结束<small>'+(winner===0?'和棋':(winner===BLACK?'黑方获胜':'白方获胜'))+'</small>';}
+  else if(turn===BLACK){ic.className='stone b';t.innerHTML='你的回合<small>执黑先行，点击棋盘落子</small>';}
+  else{ic.className='stone w';t.innerHTML='电脑思考中…<small>白方行棋</small>';}
+  $('roundNo').textContent=roundNo;$('moveNo').textContent=moveCount;
+  $('btnUndo').disabled=history.length===0;
+}
+
+/* ===== 绘制 ===== */
+var cv=$('board'),ctx=cv.getContext('2d');
+function draw(){
+  var w=cv.clientWidth||350;
+  cv.style.height=w+'px';                 // 不依赖 CSS aspect-ratio，锁定正方形
+  var h=w,dpr=window.devicePixelRatio||1;
+  cv.width=w*dpr;cv.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  var pad=Math.max(14,w*0.045),cell=(w-pad*2)/(N-1);geo={pad:pad,cell:cell};
+  var g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,'#f6dcaa');g.addColorStop(.55,'#eec98c');g.addColorStop(1,'#dfb273');
+  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle='rgba(90,58,25,.62)';ctx.lineWidth=Math.max(.8,w/450);
+  for(var i=0;i<N;i++){
+    ctx.beginPath();ctx.moveTo(pad,pad+i*cell);ctx.lineTo(pad+(N-1)*cell,pad+i*cell);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(pad+i*cell,pad);ctx.lineTo(pad+i*cell,pad+(N-1)*cell);ctx.stroke();
+  }
+  ctx.fillStyle='rgba(80,50,20,.75)';
+  [[3,3],[11,3],[7,7],[3,11],[11,11]].forEach(function(s){ctx.beginPath();ctx.arc(pad+s[0]*cell,pad+s[1]*cell,Math.max(2,cell*.09),0,Math.PI*2);ctx.fill()});
+  var r=cell*.46;
+  for(var y=0;y<N;y++)for(var x=0;x<N;x++){
+    var v=board[idx(x,y)];if(!v)continue;
+    var px=pad+x*cell,py=pad+y*cell;
+    ctx.save();ctx.shadowColor='rgba(40,30,15,.35)';ctx.shadowBlur=cell*.16;ctx.shadowOffsetY=cell*.07;
+    var rg=ctx.createRadialGradient(px-r*.32,py-r*.34,r*.1,px,py,r);
+    if(v===BLACK){rg.addColorStop(0,'#767b86');rg.addColorStop(.35,'#333842');rg.addColorStop(1,'#0d1016')}
+    else{rg.addColorStop(0,'#ffffff');rg.addColorStop(.55,'#f2f3f6');rg.addColorStop(1,'#c9ced9')}
+    ctx.fillStyle=rg;ctx.beginPath();ctx.arc(px,py,r,0,Math.PI*2);ctx.fill();ctx.restore();
+    if(v===BLACK){ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(px,py,r*.94,0,Math.PI*2);ctx.stroke()}
+  }
+  if(lastMove>=0){
+    var lx=pad+(lastMove%N)*cell,ly=pad+((lastMove/N)|0)*cell;
+    ctx.fillStyle='#e5484d';ctx.beginPath();ctx.arc(lx,ly,Math.max(2.4,cell*.11),0,Math.PI*2);ctx.fill();
+  }
+}
+function touchPoint(e){
+  var t=(e.changedTouches&&e.changedTouches[0])||(e.touches&&e.touches[0]);
+  return t||e;
+}
+function hit(e){
+  var t=touchPoint(e);
+  if(t.clientX===undefined)return -1;
+  var r=cv.getBoundingClientRect(),cx=t.clientX-r.left,cy=t.clientY-r.top;
+  var kx=r.width/(cv.clientWidth||r.width||1),ky=r.height/(cv.clientHeight||r.height||1);
+  var px=geo.pad*kx,py=geo.pad*ky,sx=geo.cell*kx,sy=geo.cell*ky;
+  var x=Math.round((cx-px)/sx),y=Math.round((cy-py)/sy);
+  if(!inB(x,y))return -1;
+  if(Math.hypot(cx-(px+x*sx),cy-(py+y*sy))>Math.min(sx,sy)*.72)return -1;
+  return idx(x,y);
+}
+var lastTap=0,lastTapPos=-1,toastTimer=null,touchStart=null;
+function buzz(){try{if(navigator.vibrate)navigator.vibrate(12)}catch(e){}}
+function toast(msg){
+  buzz();
+  $('statusText').innerHTML='<span style="color:#b26a00">'+msg+'</span>';
+  clearTimeout(toastTimer);toastTimer=setTimeout(updateStatus,1400);
+}
+function onBoardTap(e){
+  if(e.cancelable)e.preventDefault();
+  var now=Date.now(),p=hit(e);
+  // 跨事件去重：pointerdown / touchend / 合成 click 只认第一次
+  if(now-lastTap<500&&p===lastTapPos)return;
+  lastTap=now;lastTapPos=p;
+  if(p<0){toast('请点在交叉点附近');return}
+  if(over){toast('本局已结束，点「重新开始」再来一局');return}
+  if(turn!==BLACK){toast('电脑正在行棋，稍等一下');return}
+  if(board[p]!==EMPTY){toast('这里已经有棋子了');return}
+  playerMove(p);
+}
+function onTouchStart(e){
+  var t=touchPoint(e);
+  touchStart={x:t.clientX,y:t.clientY};
+}
+function onTouchEnd(e){
+  if(e.cancelable)e.preventDefault();   // 阻止合成 click / 鼠标事件 / 300ms 延迟
+  if(!touchStart)return;
+  var t=touchPoint(e),dx=t.clientX-touchStart.x,dy=t.clientY-touchStart.y;
+  touchStart=null;
+  if(Math.hypot(dx,dy)>14)return;      // 手指滑动视为滚页面，不落子
+  onBoardTap(e);
+}
+function clack(){
+  if(!soundOn)return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    var o=ac.createOscillator(),g=ac.createGain();
+    o.type='triangle';o.frequency.setValueAtTime(430,ac.currentTime);o.frequency.exponentialRampToValueAtTime(140,ac.currentTime+.06);
+    g.gain.setValueAtTime(.11,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.09);
+    o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.1);
+  }catch(err){}
+}
+var hasTouch=('ontouchstart' in window)||(navigator.maxTouchPoints>0);
+if(hasTouch){
+  cv.addEventListener('touchstart',onTouchStart,{passive:true});
+  cv.addEventListener('touchend',onTouchEnd,{passive:false});
+  cv.addEventListener('touchcancel',function(){touchStart=null},{passive:true});
+  // 少数 WebView 不发 touch 事件时的兜底
+  cv.addEventListener('click',onBoardTap);
+}else if(window.PointerEvent){
+  cv.addEventListener('pointerdown',onBoardTap);
+}else{
+  cv.addEventListener('click',onBoardTap);
+}
+$('btnUndo').onclick=undo;
+$('btnRestart').onclick=newGame;
+$('btnAgain').onclick=newGame;
+$('btnReview').onclick=function(){$('overlay').classList.remove('on')};
+$('btnSound').onclick=function(){soundOn=!soundOn;$('btnSound').textContent=soundOn?'🔊 音效':'🔇 静音';if(soundOn)clack()};
+$('level').onchange=function(){if(turn===WHITE&&!over){clearTimeout(aiTimer);aiTimer=setTimeout(aiTurn,cfg().delay)}};
+window.addEventListener('resize',draw);
+updateStatus();draw();
+</script>
+</body>
+</html>

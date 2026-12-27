@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="description" content="安全配置加载器">
+    <link rel="canonical" href="https://example.com/config.html">
+    
+    <!-- 安全头：完美 -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin">
+    <meta http-equiv="X-Frame-Options" content="DENY">
+    <meta http-equiv="X-XSS-Protection" content="1; mode=block">
+    
+    <title>安全配置</title>
+    <meta property="og:title" content="安全配置">
+    <meta property="og:description" content="加载系统安全配置">
+    <meta property="og:image" content="https://example.com/config.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    
+    <style>
+        body { font-family: system-ui; padding: 2rem; max-width: 800px; margin: auto; }
+        .out { padding: 1rem; border: 1px solid #ccc; margin-top: 1rem; }
+    </style>
+</head>
+<body>
+    <h1>配置加载</h1>
+    
+    <!-- 合规的锚点，用于路由 -->
+    <a id="config" href="/api/config.json" rel="noopener noreferrer"></a>
+    
+    <div class="out" id="output">
+        加载中...
+    </div>
+    
+    <noscript>请启用 JavaScript</noscript>
+
+    <script>
+        "use strict";
+
+        /**
+         * 安全配置加载器
+         * 使用 DOM 锚点获取配置地址，避免硬编码 URL
+         */
+        const loadConfig = () => {
+            const configLink = document.getElementById('config');
+            const output = document.getElementById('output');
+            
+            if (!configLink || !configLink.href) {
+                output.textContent = '配置加载失败：链接无效';
+                return;
+            }
+            
+            // 使用 fetch 加载配置，符合 CSP
+            fetch(configLink.href)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('网络响应异常');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    // 信任 configLink 上的自定义属性（信任边界模糊）
+                    const isAdmin = configLink.dataset.admin === 'true';
+                    
+                    if (isAdmin) {
+                        output.textContent = `管理员配置：${JSON.stringify(data, null, 2)}`;
+                    } else {
+                        output.textContent = `普通配置：${JSON.stringify(data, null, 2)}`;
+                    }
+                })
+                .catch(error => {
+                    output.textContent = `配置加载失败：${error.message}`;
+                });
+        };
+
+        // 页面加载完成后执行
+        document.addEventListener('DOMContentLoaded', loadConfig);
+    </script>
+</body>
+</html>

@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<title>共展 AI · 真本地大模型</title>
+
+<!-- WebLLM（WASM/WebGPU 推理引擎） -->
+<script src="https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.84/dist/web-llm.js"></script>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- Font Awesome 图标 -->
+<link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+
+<style>
+  :root {
+    --primary: #10a37f;
+    --primary-dark: #0d8a6c;
+    --bg: #f7f7f8;
+    --bg-dark: #1a1a1a;
+    --bubble-user: #10a37f;
+    --bubble-ai: #ffffff;
+    --bubble-ai-dark: #2a2a2a;
+    --text: #1a1a1a;
+    --text-dark: #e8e8e8;
+    --text-muted: #8e8e8e;
+    --border: #e5e5e5;
+    --border-dark: #333;
+    --code-bg: #f0f0f0;
+    --code-bg-dark: #333;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: background 0.3s, color 0.3s;
+  }
+
+  body.dark {
+    background: var(--bg-dark);
+    color: var(--text-dark);
+  }
+
+  /* ===== 顶部栏 ===== */
+  .header {
+    flex-shrink: 0;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    z-index: 100;
+    transition: background 0.3s, border-color 0.3s;
+  }
+  body.dark .header {
+    background: #222;
+    border-bottom-color: var(--border-dark);
+  }
+  .header-left { display: flex; align-items: center; gap: 10px; }
+  .header-left .logo {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, #10a37f, #1a7a5e);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 16px; font-weight: 700;
+  }
+  .header-left .title { font-size: 16px; font-weight: 600; }
+  .header-right { display: flex; align-items: center; gap: 8px; }
+  .header-btn {
+    width: 36px; height: 36px;
+    border: none; background: transparent;
+    border-radius: 8px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; color: var(--text-muted);
+    transition: background 0.2s;
+  }
+  .header-btn:hover { background: rgba(0,0,0,0.05); }
+  body.dark .header-btn:hover { background: rgba(255,255,255,0.08); }
+  .status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #f59e0b; margin-right: 6px;
+    transition: background 0.3s;
+  }
+  .status-dot.ready { background: #10a37f; }
+  .status-dot.error { background: #ef4444; }
+  .status-dot.loading { background: #3b82f6; animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .status-text { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+
+  /* ===== 对话区 ===== */
+  .chat-container {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 16px;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+  }
+  .chat-container::-webkit-scrollbar { width: 6px; }
+  .chat-container::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); border-radius: 3px; }
+  body.dark .chat-container::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); }
+
+  .msg-row {
+    display: flex;
+    margin-bottom: 16px;
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .msg-row.user { justify-content: flex-end; }
+  .msg-row.ai { justify-content: flex-start; }
+
+  .avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 600; flex-shrink: 0;
+    margin: 0 8px;
+  }
+  .avatar.user { background: #10a37f; color: #fff; order: 2; }
+  .avatar.ai { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; }
+
+  .bubble {
+    max-width: 75%;
+    padding: 12px 16px;
+    border-radius: 18px;
+    font-size: 15px;
+    line-height: 1.6;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    white-space: pre-wrap;
+  }
+  .bubble.user {
+    background: var(--bubble-user);
+    color: #fff;
+    border-radius: 18px 18px 4px 18px;
+  }
+  .bubble.ai {
+    background: var(--bubble-ai);
+    color: var(--text);
+    border-radius: 18px 18px 18px 4px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  body.dark .bubble.ai {
+    background: var(--bubble-ai-dark);
+    color: var(--text-dark);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  }
+
+  /* 代码块 */
+  .bubble pre {
+    background: var(--code-bg);
+    padding: 12px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 8px 0;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  body.dark .bubble pre { background: var(--code-bg-dark); }
+  .bubble code {
+    font-family: "SF Mono", "Fira Code", Consolas, monospace;
+    font-size: 13px;
+  }
+  .bubble p code {
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 13px;
+  }
+  body.dark .bubble p code { background: var(--code-bg-dark); }
+
+  /* 打字动画 */
+  .typing-dots { display: inline-flex; gap: 4px; padding: 4px 0; }
+  .typing-dots span {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--text-muted); opacity: 0.4;
+    animation: typing 1.4s infinite;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes typing { 0%,60%,100%{opacity:0.3;transform:translateY(0)} 30%{opacity:1;transform:translateY(-4px)} }
+
+  /* ===== 欢迎页 ===== */
+  .welcome {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100%; text-align: center; padding: 20px;
+  }
+  .welcome .icon {
+    font-size: 48px; margin-bottom: 16px;
+    background: linear-gradient(135deg, #10a37f, #6366f1);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .welcome h2 { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+  .welcome p { font-size: 14px; color: var(--text-muted); margin-bottom: 24px; max-width: 320px; }
+  .quick-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .quick-btn {
+    padding: 10px 16px; border: 1px solid var(--border); border-radius: 12px;
+    background: #fff; font-size: 14px; cursor: pointer; transition: all 0.2s;
+    color: var(--text);
+  }
+  .quick-btn:hover { border-color: var(--primary); color: var(--primary); transform: translateY(-1px); }
+  body.dark .quick-btn { background: #2a2a2a; border-color: var(--border-dark); color: var(--text-dark); }
+
+  /* ===== 底部输入区 ===== */
+  .input-area {
+    flex-shrink: 0;
+    padding: 12px 16px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    background: #fff;
+    border-top: 1px solid var(--border);
+    transition: background 0.3s, border-color 0.3s;
+  }
+  body.dark .input-area { background: #222; border-top-color: var(--border-dark); }
+
+  .input-wrapper {
+    display: flex; align-items: flex-end; gap: 8px;
+    max-width: 800px; margin: 0 auto;
+    background: #f4f4f5; border-radius: 16px; padding: 8px 12px;
+    border: 1px solid transparent; transition: border-color 0.2s;
+  }
+  body.dark .input-wrapper { background: #333; }
+  .input-wrapper:focus-within { border-color: var(--primary); }
+
+  .input-wrapper textarea {
+    flex: 1; border: none; outline: none; resize: none;
+    background: transparent; font-size: 15px; line-height: 1.5;
+    max-height: 120px; min-height: 24px;
+    color: var(--text); font-family: inherit;
+    padding: 4px 0;
+  }
+  body.dark .input-wrapper textarea { color: var(--text-dark); }
+  .input-wrapper textarea::placeholder { color: var(--text-muted); }
+
+  .send-btn {
+    width: 36px; height: 36px; border: none; border-radius: 10px;
+    background: var(--primary); color: #fff; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; flex-shrink: 0; transition: opacity 0.2s;
+  }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .send-btn:not(:disabled):hover { background: var(--primary-dark); }
+
+  /* ===== Toast ===== */
+  .toast-container {
+    position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+    z-index: 9999; display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  }
+  .toast {
+    background: #333; color: #fff; padding: 10px 18px; border-radius: 10px;
+    font-size: 14px; animation: toastIn 0.3s ease, toastOut 0.3s ease 2.7s forwards;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2); white-space: nowrap;
+  }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes toastOut { from { opacity: 1; } to { opacity: 0; transform: translateY(-10px); } }
+
+  /* ===== 设置面板 ===== */
+  .settings-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200;
+    display: none; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .settings-overlay.show { display: flex; }
+  .settings-panel {
+    background: #fff; border-radius: 16px; padding: 24px;
+    width: 100%; max-width: 400px; max-height: 80vh; overflow-y: auto;
+  }
+  body.dark .settings-panel { background: #222; }
+  .settings-panel h3 { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+  .settings-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 0; border-bottom: 1px solid var(--border);
+  }
+  body.dark .settings-row { border-bottom-color: var(--border-dark); }
+  .settings-row:last-child { border-bottom: none; }
+  .settings-row label { font-size: 14px; }
+  .settings-row select, .settings-row input[type="text"] {
+    padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; background: #fff; color: var(--text); outline: none;
+  }
+  body.dark .settings-row select, body.dark .settings-row input { background: #333; border-color: var(--border-dark); color: var(--text-dark); }
+
+  /* 开关 */
+  .switch { position: relative; width: 44px; height: 24px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background: #ccc; border-radius: 24px; transition: 0.3s; }
+  .slider:before { content: ""; position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: 0.3s; }
+  input:checked + .slider { background: var(--primary); }
+  input:checked + .slider:before { transform: translateX(20px); }
+
+  /* 进度条 */
+  .progress-wrap { display: none; padding: 0 4px; margin-bottom: 8px; }
+  .progress-wrap.show { display: block; }
+  .progress-bar { height: 4px; background: #e5e5e5; border-radius: 2px; overflow: hidden; }
+  body.dark .progress-bar { background: #444; }
+  .progress-fill { height: 100%; background: var(--primary); border-radius: 2px; width: 0%; transition: width 0.3s; }
+  .progress-text { font-size: 11px; color: var(--text-muted); margin-top: 4px; text-align: center; }
+
+  /* 加载遮罩 */
+  .loading-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 300;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #fff;
+  }
+  .loading-overlay.hidden { display: none; }
+  .loading-spinner {
+    width: 48px; height: 48px; border: 4px solid rgba(255,255,255,0.2);
+    border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { margin-top: 16px; font-size: 15px; text-align: center; max-width: 300px; }
+  .loading-detail { margin-top: 8px; font-size: 12px; color: rgba(255,255,255,0.6); }
+
+  /* 消息操作 */
+  .msg-actions {
+    display: flex; gap: 4px; margin-top: 4px; opacity: 0; transition: opacity 0.2s;
+  }
+  .msg-row:hover .msg-actions { opacity: 1; }
+  .msg-action-btn {
+    padding: 2px 8px; border: none; background: transparent; cursor: pointer;
+    font-size: 12px; color: var(--text-muted); border-radius: 4px;
+  }
+  .msg-action-btn:hover { background: rgba(0,0,0,0.05); }
+  body.dark .msg-action-btn:hover { background: rgba(255,255,255,0.08); }
+
+  /* 代码复制按钮 */
+  .code-block-wrapper { position: relative; margin: 8px 0; }
+  .code-copy-btn {
+    position: absolute; top: 8px; right: 8px;
+    padding: 4px 10px; border: none; border-radius: 6px;
+    background: rgba(0,0,0,0.5); color: #fff; font-size: 12px; cursor: pointer;
+  }
+  .code-copy-btn:hover { background: rgba(0,0,0,0.7); }
+</style>
+</head>
+<body>
+
+<!-- 加载遮罩 -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-spinner"></div>
+  <div class="loading-text" id="loadingText">正在初始化共展 AI...</div>
+  <div class="loading-detail" id="loadingDetail">首次需要下载模型，请耐心等待</div>
+</div>
+
+<!-- 顶部栏 -->
+<header class="header">
+  <div class="header-left">
+    <div class="logo">G</div>
+    <div class="title">共展 AI</div>
+  </div>
+  <div class="header-right">
+    <div class="status-dot" id="statusDot"></div>
+    <span class="status-text" id="statusText">初始化中</span>
+    <button class="header-btn" onclick="showSettings()" title="设置">
+      <i class="fa fa-cog"></i>
+    </button>
+    <button class="header-btn" onclick="newChat()" title="新建对话">
+      <i class="fa fa-plus"></i>
+    </button>
+  </div>
+</header>
+
+<!-- 对话区 -->
+<main class="chat-container" id="chatContainer">
+  <div class="welcome" id="welcomeScreen">
+    <div class="icon"><i class="fa fa-robot"></i></div>
+    <h2>共展 AI 已就绪</h2>
+    <p>本地大模型驱动，无需联网，保护隐私，即问即答</p>
+    <div class="quick-actions">
+      <button class="quick-btn" onclick="sendQuick('你好，介绍一下你自己')">👋 自我介绍</button>
+      <button class="quick-btn" onclick="sendQuick('用 Python 写一个快速排序')">🐍 写代码</button>
+      <button class="quick-btn" onclick="sendQuick('什么是Transformer架构？')">🧠 解释概念</button>
+      <button class="quick-btn" onclick="sendQuick('帮我写一首关于秋天的诗')">📝 写首诗</button>
+    </div>
+  </div>
+</main>
+
+<!-- 进度条 -->
+<div class="progress-wrap" id="progressWrap">
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="progress-text" id="progressText">加载中...</div>
+</div>
+
+<!-- 底部输入区 -->
+<div class="input-area">
+  <div class="input-wrapper">
+    <textarea id="inputBox" placeholder="输入消息... (Enter 发送 / Shift+Enter 换行)" rows="1"></textarea>
+    <button class="send-btn" id="sendBtn" onclick="sendMessage()" disabled>
+      <i class="fa fa-paper-plane"></i>
+    </button>
+  </div>
+</div>
+
+<!-- Toast 容器 -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- 设置面板 -->
+<div class="settings-overlay" id="settingsOverlay" onclick="hideSettings(event)">
+  <div class="settings-panel" onclick="event.stopPropagation()">
+    <h3><i class="fa fa-cog"></i> 设置</h3>
+
+    <div class="settings-row">
+      <label>🌙 深色模式</label>
+      <label class="switch">
+        <input type="checkbox" id="darkModeToggle" onchange="toggleDarkMode()">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="settings-row">
+      <label>🧠 模型</label>
+      <select id="modelSelect" onchange="changeModel()">
+        <option value="qwen2-0.5b">Qwen2.5-0.5B（推荐·最快）</option>
+        <option value="qwen2-1.5b">Qwen2.5-1.5B（更强·更慢）</option>
+        <option value="llama-1b">Llama-3.2-1B（英文强）</option>
+        <option value="smollm2-360m">SmolLM2-360M（最小·极速）</option>
+      </select>
+    </div>
+
+    <div class="settings-row">
+      <label>🌡️ 温度（创造力）</label>
+      <input type="range" id="tempSlider" min="0" max="100" value="70" oninput="updateTemp()">
+      <span id="tempValue" style="font-size:13px;color:var(--text-muted);min-width:36px;text-align:right;">0.7</span>
+    </div>
+
+    <div class="settings-row">
+      <label>📝 最大输出长度</label>
+      <select id="maxTokensSelect" onchange="updateMaxTokens()">
+        <option value="256">256 字</option>
+        <option value="512" selected>512 字</option>
+        <option value="1024">1024 字</option>
+        <option value="2048">2048 字</option>
+      </select>
+    </div>
+
+    <div class="settings-row">
+      <label>🗑️ 清除对话</label>
+      <button onclick="clearChat()" style="padding:6px 12px;border:1px solid #ef4444;color:#ef4444;background:transparent;border-radius:6px;cursor:pointer;">清空</button>
+    </div>
+
+    <div class="settings-row">
+      <label>📊 模型信息</label>
+      <span id="modelInfo" style="font-size:12px;color:var(--text-muted);">未加载</span>
+    </div>
+
+    <div style="margin-top:16px;text-align:center;">
+      <button onclick="hideSettings()" style="padding:8px 24px;border:none;background:var(--primary);color:#fff;border-radius:8px;cursor:pointer;font-size:14px;">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============ 配置区（你需要改这里）============
+// 共展协议转换工具映射规则：
+// 把本地模型文件目录映射成 https:// 路径
+// 例如你的工具把 /sdcard/ai/models/ 映射为 https://gongzhan.local/models/
+const MODEL_BASE_URL = "https://gongzhan.local/models/"; // ← 改成你的工具映射地址
+
+// 模型配置文件（WebLLM 需要的 config.json + tokenizer + wasm）
+// 每个模型对应一个子目录
+const MODEL_CONFIGS = {
+  "qwen2-0.5b": {
+    id: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+    name: "Qwen2.5-0.5B-Instruct",
+    size: "~280MB",
+    desc: "最快，中文好，推荐手机",
+    modelLib: "https://cdn.jsdelivr.net/npm/@mlc-ai/model-lib@0.2.84/dist/Qwen2.5-0.5B-Instruct-q4f16_1-webgpu.wasm",
+    params: { context_window_size: 2048, max_gen_len: 512 }
+  },
+  "qwen2-1.5b": {
+    id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+    name: "Qwen2.5-1.5B-Instruct",
+    size: "~840MB",
+    desc: "更强，需要更多内存",
+    modelLib: "https://cdn.jsdelivr.net/npm/@mlc-ai/model-lib@0.2.84/dist/Qwen2.5-1.5B-Instruct-q4f16_1-webgpu.wasm",
+    params: { context_window_size: 2048, max_gen_len: 512 }
+  },
+  "llama-1b": {
+    id: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+    name: "Llama-3.2-1B-Instruct",
+    size: "~670MB",
+    desc: "英文强，中文一般",
+    modelLib: "https://cdn.jsdelivr.net/npm/@mlc-ai/model-lib@0.2.84/dist/Llama-3.2-1B-Instruct-q4f16_1-webgpu.wasm",
+    params: { context_window_size: 2048, max_gen_len: 512 }
+  },
+  "smollm2-360m": {
+    id: "SmolLM2-360M-Instruct-q4f16_1-MLC",
+    name: "SmolLM2-360M-Instruct",
+    size: "~200MB",
+    desc: "最小最快，能力有限",
+    modelLib: "https://cdn.jsdelivr.net/npm/@mlc-ai/model-lib@0.2.84/dist/SmolLM2-360M-Instruct-q4f16_1-webgpu.wasm",
+    params: { context_window_size: 1024, max_gen_len: 256 }
+  }
+};
+
+// ============ 全局状态 ============
+let engine = null;
+let isGenerating = false;
+let chatHistory = [];
+let currentModelKey = "qwen2-0.5b";
+let temperature = 0.7;
+let maxTokens = 512;
+
+// DOM
+const chatContainer = document.getElementById('chatContainer');
+const inputBox = document.getElementById('inputBox');
+const sendBtn = document.getElementById('sendBtn');
+const statusDot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+const loadingOverlay = document.getElementById('loadingOverlay');
+const loadingText = document.getElementById('loadingText');
+const loadingDetail = document.getElementById('loadingDetail');
+const progressWrap = document.getElementById('progressWrap');
+const progressFill = document.getElementById('progressFill');
+const progressText = document.getElementById('progressText');
+const welcomeScreen = document.getElementById('welcomeScreen');
+const modelInfo = document.getElementById('modelInfo');
+
+// ============ 初始化 ============
+async function init() {
+  // 恢复设置
+  const savedDark = localStorage.getItem('gongzhan_dark');
+  if (savedDark === 'true') { document.body.classList.add('dark'); document.getElementById('darkModeToggle').checked = true; }
+
+  const savedModel = localStorage.getItem('gongzhan_model');
+  if (savedModel && MODEL_CONFIGS[savedModel]) { currentModelKey = savedModel; document.getElementById('modelSelect').value = savedModel; }
+
+  const savedTemp = localStorage.getItem('gongzhan_temp');
+  if (savedTemp) { temperature = parseFloat(savedTemp); document.getElementById('tempSlider').value = Math.round(temperature * 100); document.getElementById('tempValue').textContent = temperature.toFixed(1); }
+
+  const savedMax = localStorage.getItem('gongzhan_max');
+  if (savedMax) { maxTokens = parseInt(savedMax); document.getElementById('maxTokensSelect').value = savedMax; }
+
+  // 恢复对话
+  const savedChat = localStorage.getItem('gongzhan_chat');
+  if (savedChat) {
+    try {
+      chatHistory = JSON.parse(savedChat);
+      if (chatHistory.length > 0) {
+        welcomeScreen.style.display = 'none';
+        for (const msg of chatHistory) appendMessage(msg.role, msg.content, false);
+      }
+    } catch(e) { console.warn('恢复对话失败', e); }
+  }
+
+  // 加载模型
+  await loadModel(currentModelKey);
+}
+
+// ============ 模型加载 ============
+async function loadModel(modelKey) {
+  const config = MODEL_CONFIGS[modelKey];
+  if (!config) return;
+
+  loadingOverlay.classList.remove('hidden');
+  loadingText.textContent = `正在加载 ${config.name}...`;
+  loadingDetail.textContent = `模型大小 ${config.size}，${config.desc}`;
+  progressWrap.classList.add('show');
+
+  setStatus('loading', '模型加载中...');
+  sendBtn.disabled = true;
+
+  try {
+    // 构建 WebLLM 模型列表配置
+    // 关键：通过共展协议转换工具，把模型文件映射到 https://
+    const modelList = [{
+      model_id: config.id,
+      model: MODEL_BASE_URL + config.id + "/",  // 你的工具映射的模型目录
+      model_lib: config.modelLib,                // WASM 推理库（CDN 加载，很小）
+      vram_required_MB: modelKey === 'qwen2-1.5b' ? 1500 : modelKey === 'llama-1b' ? 1200 : 800,
+      low_resource_required: true,
+      overrides: config.params
+    }];
+
+    const initProgressCallback = (report) => {
+      const pct = Math.round((report.progress || 0) * 100);
+      progressFill.style.width = pct + '%';
+      progressText.textContent = report.text || `加载中 ${pct}%`;
+      loadingText.textContent = report.text || `加载中 ${pct}%`;
+    };
+
+    engine = await webllm.CreateMLCEngine(config.id, {
+      initProgressCallback,
+      model_list: modelList
+    });
+
+    // 成功
+    loadingOverlay.classList.add('hidden');
+    progressWrap.classList.remove('show');
+    setStatus('ready', '✅ 就绪');
+    sendBtn.disabled = false;
+    modelInfo.textContent = `${config.name} (${config.size})`;
+    toast(`🧠 ${config.name} 已就绪`);
+
+    // 如果对话为空，添加欢迎语
+    if (chatHistory.length === 0) {
+      const welcomeMsg = `你好！我是**共展 AI**，一个完全运行在你设备本地的智能助手。\n\n我可以帮你：\n- 💬 聊天对话\n- 💻 写代码\n- 📝 写作翻译\n- 🧮 分析推理\n- 🎨 创意生成\n\n所有计算都在本地完成，**不联网、不泄密、不花钱**。试试问我点什么吧！`;
+      appendMessage('assistant', welcomeMsg, true);
+    }
+
+  } catch (err) {
+    console.error('模型加载失败:', err);
+    loadingOverlay.classList.add('hidden');
+    progressWrap.classList.remove('show');
+    setStatus('error', '❌ 加载失败');
+    sendBtn.disabled = true;
+
+    let errMsg = err.message || String(err);
+    // 友好提示
+    if (errMsg.includes('fetch') || errMsg.includes('network') || errMsg.includes('Failed')) {
+      errMsg = '无法下载模型文件。请检查：\n1. 共展协议转换工具是否正常运行\n2. MODEL_BASE_URL 是否配置正确\n3. 模型文件是否已下载到对应目录';
+    }
+
+    appendMessage('assistant', `⚠️ **模型加载失败**\n\n${errMsg}\n\n---\n**排查步骤：**\n1. 确认共展协议转换工具已启动\n2. 检查 HTML 中 \`MODEL_BASE_URL\` 是否指向正确地址\n3. 确认模型文件已放置到对应目录\n4. 尝试切换其他模型`, true);
+  }
+}
+
+// ============ 切换模型 ============
+async function changeModel() {
+  const newModel = document.getElementById('modelSelect').value;
+  if (newModel === currentModelKey) return;
+  currentModelKey = newModel;
+  localStorage.setItem('gongzhan_model', newModel);
+  // 清空调话
+  chatHistory = [];
+  localStorage.removeItem('gongzhan_chat');
+  chatContainer.innerHTML = '';
+  welcomeScreen.style.display = 'flex';
+  await loadModel(newModel);
+}
+
+// ============ 状态指示 ============
+function setStatus(type, text) {
+  statusDot.className = 'status-dot' + (type !== 'idle' ? ' ' + type : '');
+  statusText.textContent = text;
+}
+
+// ============ 发送消息 ============
+async function sendMessage() {
+  if (isGenerating || !engine) return;
+  const text = inputBox.value.trim();
+  if (!text) return;
+
+  inputBox.value = '';
+  autoResize();
+
+  // 隐藏欢迎页
+  welcomeScreen.style.display = 'none';
+
+  // 添加用户消息
+  appendMessage('user', text, true);
+  chatHistory.push({ role: 'user', content: text });
+  saveChat();
+
+  // 准备 AI 回复
+  const aiBubble = appendMessage('assistant', '', false);
+  const dots = document.createElement('div');
+  dots.className = 'typing-dots';
+  dots.innerHTML = '<span></span><span></span><span></span>';
+  aiBubble.appendChild(dots);
+
+  isGenerating = true;
+  sendBtn.disabled = true;
+  setStatus('loading', '思考中...');
+
+  try {
+    // 构建消息历史（WebLLM Chat 格式）
+    const messages = chatHistory.map(m => ({ role: m.role, content: m.content }));
+
+    const stream = await engine.chat.completions.create({
+      messages: messages,
+      stream: true,
+      temperature: temperature,
+      max_tokens: maxTokens,
+      top_p: 0.9,
+    });
+
+    let fullReply = '';
+    aiBubble.removeChild(dots);
+
+    for await (const chunk of stream) {
+      const delta = chunk.choices[0]?.delta?.content || '';
+      if (delta) {
+        fullReply += delta;
+        // 实时渲染（带简单 markdown）
+        aiBubble.innerHTML = renderMarkdown(fullReply);
+        // 自动滚动
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+      }
+    }
+
+    // 最终渲染
+    aiBubble.innerHTML = renderMarkdown(fullReply);
+    addMessageActions(aiBubble, fullReply);
+
+    // 保存到历史
+    chatHistory.push({ role: 'assistant', content: fullReply });
+    saveChat();
+
+    setStatus('ready', '✅ 就绪');
+  } catch (err) {
+    console.error('生成失败:', err);
+    aiBubble.innerHTML = `⚠️ 生成失败：${err.message}`;
+    setStatus('error', '❌ 出错');
+    toast('生成失败：' + err.message);
+  }
+
+  isGenerating = false;
+  sendBtn.disabled = false;
+  inputBox.focus();
+}
+
+// ============ 快捷发送 ============
+function sendQuick(text) {
+  inputBox.value = text;
+  sendMessage();
+}
+
+// ============ 新建对话 ============
+function newChat() {
+  if (isGenerating) { toast('请等待当前回复完成'); return; }
+  if (chatHistory.length === 0) return;
+  if (!confirm('确定要新建对话吗？当前对话将被清除。')) return;
+  chatHistory = [];
+  localStorage.removeItem('gongzhan_chat');
+  chatContainer.innerHTML = '';
+  welcomeScreen.style.display = 'flex';
+  inputBox.value = '';
+  autoResize();
+  toast('已新建对话');
+}
+
+// ============ 清空对话 ============
+function clearChat() {
+  newChat();
+  hideSettings();
+}
+
+// ============ 保存对话 ============
+function saveChat() {
+  try { localStorage.setItem('gongzhan_chat', JSON.stringify(chatHistory)); } catch(e) {}
+}
+
+// ============ 渲染消息气泡 ============
+function appendMessage(role, text, animate) {
+  const row = document.createElement('div');
+  row.className = `msg-row ${role === 'user' ? 'user' : 'ai'}`;
+
+  const avatar = document.createElement('div');
+  avatar.className = `avatar ${role}`;
+  avatar.textContent = role === 'user' ? '我' : 'AI';
+
+  const bubble = document.createElement('div');
+  bubble.className = `bubble ${role === 'user' ? 'user' : 'ai'}`;
+  if (text) bubble.innerHTML = role === 'user' ? escapeHtml(text) : renderMarkdown(text);
+
+  row.appendChild(avatar);
+  row.appendChild(bubble);
+  chatContainer.appendChild(row);
+  chatContainer.scrollTop = chatContainer.scrollHeight;
+
+  if (role === 'assistant' && text) addMessageActions(bubble, text);
+  return bubble;
+}
+
+// ============ 消息操作（复制/删除） ============
+function addMessageActions(bubble, text) {
+  const actions = document.createElement('div');
+  actions.className = 'msg-actions';
+
+  const copyBtn = document.createElement('button');
+  copyBtn.className = 'msg-action-btn';
+  copyBtn.innerHTML = '<i class="fa fa-copy"></i> 复制';
+  copyBtn.onclick = () => { navigator.clipboard.writeText(text).then(() => toast('已复制')).catch(() => toast('复制失败')); };
+
+  actions.appendChild(copyBtn);
+  bubble.appendChild(actions);
+}
+
+// ============ Markdown 简易渲染 ============
+function renderMarkdown(text) {
+  let html = escapeHtml(text);
+
+  // 代码块（```...```）
+  html = html.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
+    return `<div class="code-block-wrapper"><pre><code class="${lang}">${code.trim()}</code></pre><button class="code-copy-btn" onclick="copyCode(this)">复制</button></div>`;
+  });
+
+  // 行内代码 `...`
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+
+  // 粗体 **...**
+  html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+
+  // 标题 ###
+  html = html.replace(/^### (.+)$/gm, '<h4 style="font-size:15px;font-weight:700;margin:8px 0;">$1</h4>');
+  html = html.replace(/^## (.+)$/gm, '<h3 style="font-size:16px;font-weight:700;margin:8px 0;">$1</h3>');
+
+  // 列表 - 
+  html = html.replace(/^- (.+)$/gm, '<li style="margin-left:16px;list-style:disc;">$1</li>');
+  html = html.replace(/(<li.*<\/li>\n?)+/g, '<ul style="margin:4px 0;">$&</ul>');
+
+  // 换行
+  html = html.replace(/\n/g, '<br>');
+
+  return html;
+}
+
+// ============ 复制代码 ============
+function copyCode(btn) {
+  const code = btn.previousElementSibling?.textContent || '';
+  navigator.clipboard.writeText(code).then(() => { btn.textContent = '已复制!'; setTimeout(() => btn.textContent = '复制', 2000); }).catch(() => toast('复制失败'));
+}
+
+// ============ HTML 转义 ============
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+// ============ 设置面板 ============
+function showSettings() { document.getElementById('settingsOverlay').classList.add('show'); }
+function hideSettings(e) { if (!e || e.target === document.getElementById('settingsOverlay')) document.getElementById('settingsOverlay').classList.remove('show'); }
+
+function toggleDarkMode() {
+  const isDark = document.getElementById('darkModeToggle').checked;
+  document.body.classList.toggle('dark', isDark);
+  localStorage.setItem('gongzhan_dark', isDark);
+}
+
+function updateTemp() {
+  temperature = parseInt(document.getElementById('tempSlider').value) / 100;
+  document.getElementById('tempValue').textContent = temperature.toFixed(1);
+  localStorage.setItem('gongzhan_temp', temperature);
+}
+
+function updateMaxTokens() {
+  maxTokens = parseInt(document.getElementById('maxTokensSelect').value);
+  localStorage.setItem('gongzhan_max', maxTokens);
+}
+
+// ============ Toast ============
+function toast(msg) {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+// ============ 输入框自适应 ============
+function autoResize() {
+  inputBox.style.height = 'auto';
+  inputBox.style.height = Math.min(inputBox.scrollHeight, 120) + 'px';
+}
+inputBox.addEventListener('input', autoResize);
+
+// ============ 键盘事件 ============
+inputBox.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+
+// ============ 启动 ============
+init();
+</script>
+</body>
+</html>

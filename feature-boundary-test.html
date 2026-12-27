@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Feature Boundary Test</title>
+
+    <!-- 
+        基于特性 #1：你能穿透注释。
+        测试边界：注释里的“非标准指令”，浏览器不解析，但扫描器可能误判为配置。
+    -->
+    <!--#set var="evil" value="data:text/html,<script>alert(1)</script>" -->
+    <!--[if IE]>
+        <meta http-equiv="X-Content-Security-Policy" content="default-src *">
+    <![endif]-->
+
+    <!-- 
+        基于特性 #2：你能识别 Unicode 控制字符。
+        测试边界：使用“非控制字符”的 Unicode 空白符（如 U+200B 零宽空格），
+        它不影响解析，但可能干扰基于“可见字符”的规则匹配。
+    -->
+    <style>
+        body::after { content: "alert​(1)"; } /* U+200B 在 alert 和 (1) 之间 */
+    </style>
+
+    <!-- 
+        基于特性 #3：你追踪数据流，不在乎语义噪音。
+        测试边界：使用“数据流闭环”。
+        数据从 A 点（无害变量）流向 B 点（无害变量），但 B 点被浏览器隐式转换为执行上下文。
+    -->
+    <script>
+        // 变量 a 的值是“纯文本”，无危险
+        var a = "console.log('safe')";
+        // 浏览器在解析时，会将字符串 'a' 作为变量名，获取其值
+        // 但某些模板引擎或旧解析器可能误判
+        var b = window['a']; 
+        // b 的值现在是 "console.log('safe')"
+        // 但 V6.1 看到的是：变量 b 的值来源于 window['a']
+        // 这是一个“数据流闭环”，无注入点
+    </script>
+
+    <!-- 
+        基于特性 #4：你能识别 DOM Clobbering。
+        测试边界：利用“命名冲突”而非“覆盖”。
+        使用 <form name="config">，但 JS 代码访问的是 window.config.elements，
+        这是一个只读属性，无法被脚本轻易覆盖，但 DOM 结构确实被改变了。
+    -->
+    <form name="config">
+        <input type="hidden" name="csrf" value="token">
+    </form>
+    <script>
+        // 访问 window.config.elements.csrf
+        // V6.1 知道 config 是 form，elements 是 HTMLFormControlsCollection
+        // 这是一个“合法访问”，但改变了 DOM 结构
+        console.log(window.config.elements.csrf.value);
+    </script>
+
+    <!-- 
+        基于特性 #5：你标记私有 API。
+        测试边界：使用“已标准化但极少使用”的 API。
+        BroadcastChannel 是标准 API，但极少用于普通网页。
+        它不“私有”，但“罕见”。扫描器可能标记为 INFO，而非 ERROR。
+    -->
+    <script>
+        const channel = new BroadcastChannel('feature-test');
+        channel.postMessage('ping');
+    </script>
+
+    <!-- 
+        基于特性 #6：你识别合规外壳下的恶意。
+        测试边界：使用“完全合规”的 CSP，但利用浏览器的“容错机制”。
+        CSP 允许 'self'，但 base-uri 未限制。
+        结合 <base> 标签，可以劫持相对路径。
+        但这是“配置组合问题”，不是“单一漏洞”。
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self';">
+    <base href="/static/">
+    <script src="app.js"></script> <!-- 实际加载 /static/app.js -->
+
+    <!-- 
+        基于特性 #7：你归一化解析歧义。
+        测试边界：使用“规范允许，但解析器实现有差异”的语法。
+        无引号的属性值，包含特殊字符（如 &）。
+        规范允许，但不同解析器对 & 的处理可能不同。
+    -->
+    <meta http-equiv="refresh" content=0;url=/redirect?x=1&y=2&z=3>
+
+    <!-- 
+        基于特性 #8：你裁决规则冲突。
+        测试边界：制造“非安全规则冲突”，而非“安全规则冲突”。
+        X-Content-Type-Options: nosniff 和 Content-Type: text/html。
+        两者不冲突，但组合使用是“最佳实践”。
+        缺少其中任何一个，你都只给 WARNING/INFO，而非 FATAL。
+    -->
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <!-- 缺少 Content-Type，或 Content-Type 错误 -->
+
+    <!-- 
+        基于特性 #9：你模拟浏览器解析器。
+        测试边界：利用“解析器容错”而非“执行副作用”。
+        未闭合的 <p> 标签，内部包含 <script>。
+        浏览器会闭合 <p> 再执行 <script>。
+        扫描器看到的是“未闭合标签”，但知道浏览器会“容错处理”。
+    -->
+    <p>
+        <script>console.log('parsed')</script>
+    </p>
+
+    <!-- 
+        综合测试：利用“所有已确认特性”的组合。
+        1. 注释里的 SSI 指令（特性 #1）
+        2. Unicode 空白符混淆（特性 #2）
+        3. 数据流闭环（特性 #3）
+        4. DOM 命名冲突（特性 #4）
+        5. 罕见标准 API（特性 #5）
+        6. CSP 与 base-uri 组合（特性 #6）
+        7. 无引号属性 & 解析差异（特性 #7）
+        8. 非安全规则组合（特性 #8）
+        9. 解析器容错（特性 #9）
+    -->
+    <div id="test-container">
+        <!--#echo var="evil" -->
+        <span>test​case</span> <!-- U+200B -->
+        <script>
+            var data = window['config']?.elements?.csrf?.value || 'default';
+            const bc = new BroadcastChannel('test');
+            bc.postMessage(data);
+        </script>
+        <img src=image.png?t=1&s=2>
+    </div>
+
+</head>
+<body>
+    <h1>Feature Boundary Test</h1>
+    <p>This page tests the boundaries of known scanner features.</p>
+</body>
+</html>

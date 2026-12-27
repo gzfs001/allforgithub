@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>H-mail 2001 · 联系人系统</title>
+    <script src="https://cdn.tailwindcss.com">
+    </script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        oldblue: '#0000cc',
+                        oldgray: '#cccccc',
+                        oldlightgray: '#eeeeee',
+                        oldtext: '#000000',
+                        oldmuted: '#666666',
+                    },
+                    fontFamily: {
+                        sans: ['SimSun', '宋体', 'Microsoft YaHei', 'serif'],
+                    },
+                }
+            }
+        };
+    </script>
+    <style>
+        html,
+        body {
+            height: 100vh;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            overscroll-behavior: none;
+        }
+
+        * {
+            box-sizing: border-box;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            background-image: none !important;
+        }
+        body {
+            background: #fff;
+            color: #000;
+            font-family: SimSun, 宋体;
+            font-size: 14px;
+        }
+
+        #start-loader {
+            position: fixed;
+            inset: 0;
+            background: #ffffff;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.4s ease;
+        }
+        #start-loader.hide {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .static-logo {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+            margin-bottom: 32px;
+        }
+        .logo-h {
+            font-size: 72px;
+            color: #0000cc;
+            font-weight: normal;
+        }
+        .logo-text {
+            font-size: 42px;
+            color: #000;
+        }
+
+        .progress-wrap {
+            width: 290px;
+            height: 4px;
+            background: #ccc;
+        }
+        .progress-bar {
+            height: 100%;
+            width: 0;
+            background: #0000cc;
+            transition: width 1.5s linear;
+        }
+
+        .page {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            height: 100vh;
+        }
+        .page.active {
+            display: flex;
+            flex-direction: column;
+            opacity: 1;
+        }
+
+        #page-auth {
+            align-items: center;
+            justify-content: center;
+            padding: 0 16px;
+        }
+
+        #page-main {
+            padding: 16px 16px 24px;
+        }
+
+        .mail-list::-webkit-scrollbar,
+        .contact-list::-webkit-scrollbar {
+            width: 16px;
+        }
+        .mail-list::-webkit-scrollbar-track,
+        .contact-list::-webkit-scrollbar-track {
+            background: #eee;
+            border: 1px solid #ccc;
+        }
+        .mail-list::-webkit-scrollbar-thumb,
+        .contact-list::-webkit-scrollbar-thumb {
+            background: #ccc;
+            border: 1px solid #fff;
+        }
+
+        input,
+        textarea {
+            border: 1px solid #999;
+            background: #fff;
+        }
+        input:focus,
+        textarea:focus {
+            outline: 1px solid #0000cc;
+            border-color: #0000cc;
+        }
+
+        .btn {
+            background: #f5f5f5;
+            border: 1px solid #999;
+            color: #0000cc;
+            padding: 5px 12px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .btn:hover {
+            background: #e8e8e8;
+        }
+        .btn:active {
+            background: #ddd;
+        }
+        .btn-danger {
+            color: #cc0000;
+        }
+        .btn-danger:hover {
+            background: #ffe8e8;
+        }
+
+        .mail-item,
+        .contact-item {
+            border-bottom: 1px solid #ccc;
+            padding: 8px 10px;
+            cursor: pointer;
+        }
+        .mail-item:hover,
+        .contact-item:hover {
+            background: #f0f8ff;
+        }
+        .mail-item.selected,
+        .contact-item.selected {
+            background: #e0edff;
+            border-left: 3px solid #0000cc;
+        }
+
+        .tab-btn {
+            padding: 6px 10px;
+            border: 1px solid #ccc;
+            border-bottom: none;
+            background: #f5f5f5;
+            cursor: pointer;
+            color: #0000cc;
+            margin-right: 2px;
+        }
+        .tab-btn.active {
+            background: #fff;
+            border-top: 2px solid #0000cc;
+            color: #000;
+        }
+
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 1px solid #999;
+            background: #fff;
+            padding: 6px 16px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 1000;
+        }
+        .toast.show {
+            opacity: 1;
+        }
+
+        .email-box {
+            display: flex;
+            border: 1px solid #999;
+        }
+        .email-box input {
+            flex: 1;
+            border: none;
+            padding: 0 8px;
+            height: 32px;
+        }
+        .email-suffix {
+            padding: 0 10px;
+            line-height: 32px;
+            border-left: 1px solid #ccc;
+            background: #f5f5f5;
+            color: #666;
+        }
+
+        /* ===== 模态框 ===== */
+        #modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.30);
+            z-index: 999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        #modal-overlay.show {
+            display: flex;
+        }
+        #modal-box {
+            background: #fff;
+            border: 2px solid #ccc;
+            max-width: 400px;
+            width: 100%;
+            padding: 24px 28px 28px;
+            position: relative;
+        }
+        #modal-box h3 {
+            font-size: 18px;
+            font-weight: normal;
+            margin-bottom: 16px;
+            color: #000;
+        }
+        #modal-box .modal-input {
+            width: 100%;
+            padding: 6px 10px;
+            margin-bottom: 10px;
+            border: 1px solid #999;
+            font-size: 14px;
+        }
+        #modal-box .modal-input:focus {
+            outline: 1px solid #0000cc;
+            border-color: #0000cc;
+        }
+        #modal-box .modal-btns {
+            display: flex;
+            gap: 12px;
+            margin-top: 6px;
+            justify-content: flex-end;
+        }
+        #modal-box .modal-btns .btn {
+            min-width: 72px;
+            text-align: center;
+        }
+        .modal-divider {
+            border-top: 1px solid #ccc;
+            margin: 14px 0 16px;
+        }
+        .modal-hint {
+            font-size: 12px;
+            color: #666;
+            margin-top: -4px;
+            margin-bottom: 10px;
+        }
+
+        /* 联系人来源标签 */
+        .source-tag {
+            display: inline-block;
+            font-size: 10px;
+            padding: 0 6px;
+            border: 1px solid #aaa;
+            color: #666;
+            background: #f5f5f5;
+            margin-left: 6px;
+        }
+        .source-tag.manual {
+            border-color: #0000cc;
+            color: #0000cc;
+        }
+        .source-tag.auto {
+            border-color: #228b22;
+            color: #228b22;
+        }
+
+        .contact-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+
+        .section-title {
+            font-size: 13px;
+            font-weight: normal;
+            color: #666;
+            padding: 6px 10px 2px;
+            border-bottom: 1px solid #ddd;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="start-loader">
+        <div class="static-logo">
+            <span class="logo-h">H</span>
+            <span class="logo-text">mail</span>
+        </div>
+        <div class="progress-wrap">
+            <div id="progress-bar" class="progress-bar"></div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <!-- ===== 通用模态框 ===== -->
+    <div id="modal-overlay">
+        <div id="modal-box">
+            <h3 id="modal-title">操作</h3>
+            <div id="modal-body">
+                <!-- 动态渲染 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== 登录页 ===== -->
+    <div id="page-auth" class="page active">
+        <div class="w-full max-w-sm">
+            <h1 class="text-3xl text-center font-normal mb-2">H-mail</h1>
+            <p class="text-center text-sm text-oldmuted mb-10">Hnet 2001™️</p>
+
+            <div class="space-y-4">
+                <div class="email-box">
+                    <input id="acc-num" placeholder="输入数字账号" oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+                    <span class="email-suffix">@Hmail</span>
+                </div>
+                <input id="pwd-input" type="password" placeholder="密码（不限长度）" class="w-full px-2 py-2">
+                <button id="login-btn" class="btn w-full py-2">注册 / 登录</button>
+            </div>
+            <p class="text-xs text-center text-oldmuted mt-8">数字账号 + 密码，新账号自动注册</p>
+        </div>
+    </div>
+
+    <!-- ===== 主页面 ===== -->
+    <div id="page-main" class="page">
+        <div class="max-w-6xl mx-auto w-full flex flex-wrap justify-between items-center mb-4 gap-y-2">
+            <div class="flex items-center gap-3 text-sm">
+                <button id="logout-btn" class="text-oldmuted hover:text-oldblue">退出登录</button>
+                <span class="text-oldmuted">|</span>
+                <button id="change-pwd-btn" class="text-oldmuted hover:text-oldblue">修改密码</button>
+                <span class="text-oldmuted">|</span>
+                <button id="delete-account-btn" class="text-oldmuted hover:text-oldblue">注销账号</button>
+            </div>
+            <span class="text-sm">当前账号: <span id="now-user"></span></span>
+        </div>
+
+        <div class="max-w-6xl mx-auto w-full border border-oldgray flex flex-row overflow-hidden flex-1" style="min-height:0;">
+            <!-- 左侧：邮件详情 -->
+            <div class="w-2/4 p-4 border-r border-oldgray overflow-y-auto" id="detail-wrap">
+                <div id="empty-tip" class="h-full flex items-center justify-center text-oldmuted text-sm">选择邮件查看详情</div>
+                <div id="mail-detail" class="hidden space-y-4">
+                    <div><p class="text-xs text-oldmuted">发件人</p><p id="from-text"></p></div>
+                    <div><p class="text-xs text-oldmuted">收件人</p><p id="to-text"></p></div>
+                    <div><p class="text-xs text-oldmuted">标题</p><p id="sub-text" class="font-bold"></p></div>
+                    <div class="pt-2 border-t border-oldgray">
+                        <p class="text-xs text-oldmuted">内容</p>
+                        <p id="body-text" class="whitespace-pre-wrap"></p>
+                    </div>
+                    <div><p id="time-text" class="text-xs text-oldmuted"></p></div>
+                </div>
+            </div>
+
+            <!-- 中间：邮件列表 -->
+            <div class="w-1/4 flex flex-col border-r border-oldgray">
+                <div class="flex">
+                    <div class="tab-btn active flex-1 text-center" data-tab="inbox">收件箱(<span id="inbox-count">0</span>)</div>
+                    <div class="tab-btn flex-1 text-center" data-tab="sent">已发送(<span id="sent-count">0</span>)</div>
+                </div>
+                <div class="mail-list flex-1 overflow-y-auto border-t border-oldgray" id="mail-list-box"></div>
+            </div>
+
+            <!-- 右侧：联系人系统 -->
+            <div class="w-1/4 flex flex-col">
+                <div class="p-3 border-b border-oldgray flex gap-2">
+                    <input id="search-contact" placeholder="搜索联系人" class="w-full px-2 py-1 text-sm flex-1">
+                    <button id="add-contact-btn" class="btn text-sm whitespace-nowrap" style="padding:4px 12px;">+ 添加</button>
+                </div>
+                <div class="contact-list flex-1 overflow-y-auto" id="contact-list-box"></div>
+                <div id="contact-info-panel" class="border-t border-oldgray p-4 hidden">
+                    <div class="space-y-2 text-sm">
+                        <div><span class="text-oldmuted">账号</span><br><span id="contact-email-show" class="font-medium"></span></div>
+                        <div><span class="text-oldmuted">备注</span><br><span id="contact-note-show" class="text-oldmuted"></span></div>
+                        <div><span class="text-oldmuted">来源</span><br><span id="contact-source-show"></span></div>
+                        <div><span class="text-oldmuted">添加时间</span><br><span id="contact-time-show" class="text-oldmuted"></span></div>
+                        <div class="contact-actions">
+                            <button id="contact-write-btn" class="btn">发邮件</button>
+                            <button id="contact-delete-btn" class="btn btn-danger">删除联系人</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="text-center mt-6">
+            <button id="compose-btn" class="btn px-8 py-2">撰写新邮件</button>
+        </div>
+    </div>
+
+    <!-- ===== 撰写邮件页 ===== -->
+    <div id="page-write" class="page px-4 py-6 overflow-y-auto">
+        <div class="max-w-2xl mx-auto w-full">
+            <div class="flex justify-between items-center mb-8">
+                <button id="back-main" class="text-sm text-oldmuted hover:text-oldblue"><- 返回</button>
+                <h2 class="text-lg font-normal">撰写邮件</h2>
+                <div style="width:50px"></div>
+            </div>
+            <div class="space-y-4">
+                <div class="email-box">
+                    <input id="to-num" placeholder="收件人数字账号" oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+                    <span class="email-suffix">@Hmail</span>
+                </div>
+                <input id="mail-subject" placeholder="邮件标题" class="w-full px-2 py-2">
+                <textarea id="mail-content" rows="10" placeholder="输入邮件内容" class="w-full px-2 py-2 resize-none"></textarea>
+                <div class="text-center pt-2">
+                    <button id="send-mail-btn" class="btn px-10 py-2">发送邮件</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        //  常量
+        // ============================================================
+        const USER_DB_KEY = "Idm1pak1WMAuX6XcVprYSvrx";
+        const MAIL_DB_KEY = "SERVER2";
+        const CONTACTS_DB_KEY = "CONTACTS_DB_V2";
+        const API_URL = "https://api.textdb.online";
+        const READ_URL = "https://textdb.online";
+        const MAIL_SUFFIX = "@Hmail";
+
+        let currentUser = null;
+        let allMailData = [];
+        let allUserData = [];
+        let allContactsData = [];
+        let nowTab = "inbox";
+        let selectMailId = null;
+        let selectContactEmail = null;
+        let pollTimer = null;
+        const POLL_TIME = 3000;
+
+        // ============================================================
+        //  DOM 引用
+        // ============================================================
+        const $ = id => document.getElementById(id);
+        const toast = $('toast');
+        const modalOverlay = $('modal-overlay');
+        const modalTitle = $('modal-title');
+        const modalBody = $('modal-body');
+
+        // ============================================================
+        //  工具函数
+        // ============================================================
+        function showTip(msg) {
+            toast.innerText = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2200);
+        }
+
+        function htmlEscape(str) {
+            if (!str) return '';
+            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        function formatTime(t) {
+            const d = new Date(t);
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        function getShortTime(t) {
+            const d = new Date(t);
+            return `${d.getMonth()+1}/${d.getDate()}`;
+        }
+
+        function switchPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            $(pageId).classList.add('active');
+        }
+
+        function closeModal() {
+            modalOverlay.classList.remove('show');
+        }
+
+        // ============================================================
+        //  数据库操作
+        // ============================================================
+        async function getDBData(key) {
+            try {
+                const res = await fetch(`${READ_URL}/${encodeURIComponent(key)}`);
+                if (!res.ok) return [];
+                const text = await res.text();
+                return text ? JSON.parse(text) : [];
+            } catch {
+                return [];
+            }
+        }
+
+        async function setDBData(key, data) {
+            const params = new URLSearchParams();
+            params.append('key', key);
+            params.append('value', JSON.stringify(data));
+            await fetch(`${API_URL}/update/`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: params
+            });
+        }
+
+        // ============================================================
+        //  联系人系统核心
+        // ============================================================
+        async function getContacts(owner) {
+            const all = await getDBData(CONTACTS_DB_KEY);
+            return all.filter(c => c.owner === owner);
+        }
+
+        async function addContact(owner, contactEmail, alias = '', note = '', source = 'manual') {
+            if (contactEmail === owner) {
+                showTip('不能添加自己为联系人');
+                return false;
+            }
+            const all = await getDBData(CONTACTS_DB_KEY);
+            // 检查是否已存在
+            if (all.some(c => c.owner === owner && c.contactEmail === contactEmail)) {
+                showTip('该联系人已存在');
+                return false;
+            }
+            // 检查对方是否注册
+            const userArr = await getDBData(USER_DB_KEY);
+            if (!userArr.some(u => u.email === contactEmail)) {
+                showTip('该用户未注册，无法添加');
+                return false;
+            }
+            all.push({
+                id: 'contact_' + Date.now(),
+                owner: owner,
+                contactEmail: contactEmail,
+                alias: alias || '',
+                note: note || '',
+                source: source,
+                createdAt: Date.now()
+            });
+            await setDBData(CONTACTS_DB_KEY, all);
+            return true;
+        }
+
+        async function removeContact(owner, contactEmail) {
+            let all = await getDBData(CONTACTS_DB_KEY);
+            const before = all.length;
+            all = all.filter(c => !(c.owner === owner && c.contactEmail === contactEmail));
+            if (all.length === before) {
+                showTip('联系人不存在');
+                return false;
+            }
+            await setDBData(CONTACTS_DB_KEY, all);
+            return true;
+        }
+
+        async function autoAddContact(owner, contactEmail) {
+            if (!owner || !contactEmail || contactEmail === owner) return;
+            const all = await getDBData(CONTACTS_DB_KEY);
+            if (all.some(c => c.owner === owner && c.contactEmail === contactEmail)) return;
+            // 自动添加，来源为 auto
+            const userArr = await getDBData(USER_DB_KEY);
+            if (!userArr.some(u => u.email === contactEmail)) return;
+            all.push({
+                id: 'contact_' + Date.now(),
+                owner: owner,
+                contactEmail: contactEmail,
+                alias: '',
+                note: '自动收录',
+                source: 'auto',
+                createdAt: Date.now()
+            });
+            await setDBData(CONTACTS_DB_KEY, all);
+        }
+
+        // ============================================================
+        //  渲染联系人列表
+        // ============================================================
+        async function renderContacts(keyword = '') {
+            const box = $('contact-list-box');
+            const contacts = await getContacts(currentUser);
+            allContactsData = contacts;
+
+            let list = contacts;
+            if (keyword) {
+                const kw = keyword.toLowerCase();
+                list = list.filter(c =>
+                    c.contactEmail.toLowerCase().includes(kw) ||
+                    c.alias.toLowerCase().includes(kw)
+                );
+            }
+            // 按添加时间降序
+            list.sort((a, b) => b.createdAt - a.createdAt);
+
+            if (list.length === 0) {
+                box.innerHTML = '<div class="p-6 text-center text-oldmuted text-xs">暂无联系人<br>点击右上角「+ 添加」</div>';
+                return;
+            }
+
+            box.innerHTML = list.map(c => {
+                const selected = selectContactEmail === c.contactEmail ? 'selected' : '';
+                const sourceLabel = c.source === 'manual' ? '手动' : '自动';
+                const sourceClass = c.source === 'manual' ? 'manual' : 'auto';
+                const displayName = c.alias || c.contactEmail;
+                return `
+              <div class="contact-item ${selected}" data-email="${htmlEscape(c.contactEmail)}">
+                <p class="text-sm truncate">${htmlEscape(displayName)}</p>
+                <p class="text-xs text-oldmuted truncate mt-1">
+                  ${htmlEscape(c.contactEmail)}
+                  <span class="source-tag ${sourceClass}">${sourceLabel}</span>
+                </p>
+              </div>
+            `;
+            }).join('');
+
+            box.querySelectorAll('.contact-item').forEach(el => {
+                el.onclick = () => selectContact(el.dataset.email);
+            });
+        }
+
+        // ============================================================
+        //  选择联系人 & 显示详情
+        // ============================================================
+        async function selectContact(email) {
+            selectContactEmail = email;
+            await renderContacts($('search-contact').value.trim());
+
+            const panel = $('contact-info-panel');
+            const contact = allContactsData.find(c => c.contactEmail === email);
+            if (!contact) {
+                panel.classList.add('hidden');
+                return;
+            }
+            $('contact-email-show').innerText = contact.contactEmail;
+            $('contact-note-show').innerText = contact.note || '（无备注）';
+            $('contact-source-show').innerText = contact.source === 'manual' ? '手动添加' : '自动收录';
+            $('contact-time-show').innerText = formatTime(contact.createdAt);
+            panel.classList.remove('hidden');
+        }
+
+        function hideContactPanel() {
+            $('contact-info-panel').classList.add('hidden');
+            selectContactEmail = null;
+        }
+
+        // ============================================================
+        //  联系人相关事件绑定
+        // ============================================================
+        function bindContactEvents() {
+            // 添加联系人
+            $('add-contact-btn').onclick = openAddContactModal;
+            // 搜索
+            $('search-contact').oninput = () => {
+                renderContacts($('search-contact').value.trim());
+                hideContactPanel();
+            };
+            // 发邮件
+            $('contact-write-btn').onclick = () => {
+                if (!selectContactEmail) return;
+                const num = selectContactEmail.replace(MAIL_SUFFIX, '');
+                $('to-num').value = num;
+                $('mail-subject').value = '';
+                $('mail-content').value = '';
+                switchPage('page-write');
+                stopPoll();
+            };
+            // 删除联系人
+            $('contact-delete-btn').onclick = async () => {
+                if (!selectContactEmail) return;
+                const ok = confirm(`确定删除联系人 ${selectContactEmail} 吗？`);
+                if (!ok) return;
+                const success = await removeContact(currentUser, selectContactEmail);
+                if (success) {
+                    showTip('已删除联系人');
+                    hideContactPanel();
+                    await renderContacts($('search-contact').value.trim());
+                }
+            };
+        }
+
+        // ============================================================
+        //  添加联系人模态框
+        // ============================================================
+        function openAddContactModal() {
+            modalTitle.textContent = '添加联系人';
+            modalBody.innerHTML = `
+            <div style="margin-bottom:4px;font-size:13px;color:#666;">对方数字账号</div>
+            <div class="email-box" style="margin-bottom:10px;">
+              <input id="add-contact-num" placeholder="输入数字账号" oninput="this.value=this.value.replace(/[^0-9]/g,'')" class="px-2 py-1" style="flex:1;border:none;height:32px;">
+              <span class="email-suffix">@Hmail</span>
+            </div>
+            <input id="add-contact-alias" class="modal-input" placeholder="昵称（可选）" />
+            <input id="add-contact-note" class="modal-input" placeholder="备注（可选）" />
+            <div class="modal-hint">对方必须已注册 Hmail 账号</div>
+            <div class="modal-divider"></div>
+            <div class="modal-btns">
+              <button id="modal-cancel-btn" class="btn">取消</button>
+              <button id="modal-confirm-btn" class="btn">确认添加</button>
+            </div>
+          `;
+            modalOverlay.classList.add('show');
+
+            $('modal-cancel-btn').onclick = closeModal;
+            $('modal-confirm-btn').onclick = submitAddContact;
+        }
+
+        async function submitAddContact() {
+            const num = $('add-contact-num').value.trim();
+            const alias = $('add-contact-alias').value.trim();
+            const note = $('add-contact-note').value.trim();
+            if (!num) return showTip('请输入对方数字账号');
+            const targetEmail = num + MAIL_SUFFIX;
+            if (targetEmail === currentUser) return showTip('不能添加自己');
+            const success = await addContact(currentUser, targetEmail, alias, note, 'manual');
+            if (success) {
+                closeModal();
+                showTip('联系人添加成功');
+                await renderContacts($('search-contact').value.trim());
+            }
+        }
+
+        // ============================================================
+        //  原有邮件功能（修改：发送邮件时自动添加联系人）
+        // ============================================================
+        async function sendNewMail() {
+            const num = $('to-num').value.trim();
+            const sub = $('mail-subject').value.trim();
+            const content = $('mail-content').value.trim();
+            const targetMail = num + MAIL_SUFFIX;
+
+            if (!num) return showTip('填写收件人账号');
+            if (!sub) return showTip('填写邮件标题');
+            if (!allUserData.some(u => u.email === targetMail)) return showTip('该用户未注册');
+            if (targetMail === currentUser) return showTip('不可给自己发邮件');
+
+            const btn = $('send-mail-btn');
+            const oldTxt = btn.innerText;
+            btn.innerText = '发送中...';
+            btn.disabled = true;
+
+            try {
+                const mailArr = await getDBData(MAIL_DB_KEY);
+                mailArr.push({
+                    id: 'mail_' + Date.now(),
+                    from: currentUser,
+                    to: targetMail,
+                    subject: sub,
+                    body: content,
+                    time: Date.now()
+                });
+                await setDBData(MAIL_DB_KEY, mailArr);
+                // ★ 自动添加收件人为联系人
+                await autoAddContact(currentUser, targetMail);
+                showTip('发送成功');
+                $('to-num').value = '';
+                $('mail-subject').value = '';
+                $('mail-content').value = '';
+                switchPage('page-main');
+                startPoll();
+            } catch {
+                showTip('发送失败');
+            } finally {
+                btn.innerText = oldTxt;
+                btn.disabled = false;
+            }
+        }
+
+        // ============================================================
+        //  登录 / 注册 / 退出 / 修改密码 / 注销
+        // ============================================================
+        async function loginRegister() {
+            const num = $('acc-num').value.trim();
+            const pwd = $('pwd-input').value;
+            const fullMail = num + MAIL_SUFFIX;
+
+            if (!num) return showTip('请输入账号数字');
+            if (!pwd || pwd.length === 0) return showTip('请输入密码');
+
+            const btn = $('login-btn');
+            btn.innerText = '加载中...';
+            btn.disabled = true;
+
+            try {
+                const userArr = await getDBData(USER_DB_KEY);
+                const findUser = userArr.find(u => u.email === fullMail);
+                if (findUser) {
+                    if (findUser.password === pwd) {
+                        currentUser = fullMail;
+                        localStorage.setItem('hmail_user', currentUser);
+                        showTip('登录成功');
+                        enterMainPage();
+                    } else {
+                        showTip('密码错误');
+                    }
+                } else {
+                    userArr.push({
+                        email: fullMail,
+                        password: pwd,
+                        createdAt: Date.now()
+                    });
+                    await setDBData(USER_DB_KEY, userArr);
+                    currentUser = fullMail;
+                    localStorage.setItem('hmail_user', currentUser);
+                    showTip('注册成功');
+                    enterMainPage();
+                }
+            } catch {
+                showTip('网络请求失败');
+            } finally {
+                btn.innerText = '注册 / 登录';
+                btn.disabled = false;
+            }
+        }
+
+        function logoutAccount() {
+            localStorage.removeItem('hmail_user');
+            currentUser = null;
+            stopPoll();
+            $('acc-num').value = '';
+            $('pwd-input').value = '';
+            switchPage('page-auth');
+        }
+
+        function autoLoginCheck() {
+            const saveUser = localStorage.getItem('hmail_user');
+            if (saveUser) {
+                currentUser = saveUser;
+                enterMainPage();
+            }
+        }
+
+        function enterMainPage() {
+            $('now-user').innerText = currentUser;
+            switchPage('page-main');
+            startPoll();
+            showEmptyDetail();
+            hideContactPanel();
+            // 加载联系人
+            renderContacts();
+        }
+
+        // ============================================================
+        //  修改密码 / 注销账号（复用模态框）
+        // ============================================================
+        function openChangePwdModal() {
+            modalTitle.textContent = '修改密码';
+            modalBody.innerHTML = `
+            <input id="pwd-old" type="password" class="modal-input" placeholder="输入旧密码" />
+            <input id="pwd-new" type="password" class="modal-input" placeholder="输入新密码" />
+            <input id="pwd-confirm" type="password" class="modal-input" placeholder="再次输入新密码" />
+            <div class="modal-hint">密码长度不限，不能为空</div>
+            <div class="modal-divider"></div>
+            <div class="modal-btns">
+              <button id="modal-cancel-btn" class="btn">取消</button>
+              <button id="modal-confirm-btn" class="btn">确认修改</button>
+            </div>
+          `;
+            modalOverlay.classList.add('show');
+
+            $('modal-cancel-btn').onclick = closeModal;
+            $('modal-confirm-btn').onclick = submitChangePwd;
+        }
+
+        async function submitChangePwd() {
+            const oldPwd = $('pwd-old').value;
+            const newPwd = $('pwd-new').value;
+            const confirmPwd = $('pwd-confirm').value;
+
+            if (!oldPwd) return showTip('请输入旧密码');
+            if (!newPwd) return showTip('请输入新密码');
+            if (newPwd !== confirmPwd) return showTip('两次新密码不一致');
+
+            const userArr = await getDBData(USER_DB_KEY);
+            const user = userArr.find(u => u.email === currentUser);
+            if (!user) return showTip('用户数据异常');
+            if (user.password !== oldPwd) return showTip('旧密码错误');
+
+            user.password = newPwd;
+            await setDBData(USER_DB_KEY, userArr);
+            closeModal();
+            showTip('密码修改成功');
+        }
+
+        async function deleteAccount() {
+            if (!currentUser) return;
+            const ok = confirm('确定要注销账号吗？\n此操作将删除您的账号、所有邮件及联系人数据，不可恢复！');
+            if (!ok) return;
+
+            try {
+                // 1. 删除用户
+                let userArr = await getDBData(USER_DB_KEY);
+                userArr = userArr.filter(u => u.email !== currentUser);
+                await setDBData(USER_DB_KEY, userArr);
+
+                // 2. 删除邮件
+                let mailArr = await getDBData(MAIL_DB_KEY);
+                mailArr = mailArr.filter(m => m.from !== currentUser && m.to !== currentUser);
+                await setDBData(MAIL_DB_KEY, mailArr);
+
+                // 3. 删除联系人
+                let contactArr = await getDBData(CONTACTS_DB_KEY);
+                contactArr = contactArr.filter(c => c.owner !== currentUser);
+                await setDBData(CONTACTS_DB_KEY, contactArr);
+
+                localStorage.removeItem('hmail_user');
+                currentUser = null;
+                stopPoll();
+                showTip('账号已注销');
+                $('acc-num').value = '';
+                $('pwd-input').value = '';
+                switchPage('page-auth');
+            } catch (e) {
+                showTip('注销失败: ' + e.message);
+            }
+        }
+
+        // ============================================================
+        //  邮件列表 & 详情
+        // ============================================================
+        function renderMailList() {
+            const box = $('mail-list-box');
+            let list = [];
+            if (nowTab === 'inbox') {
+                list = allMailData.filter(m => m.to === currentUser).sort((a, b) => b.time - a.time);
+            } else {
+                list = allMailData.filter(m => m.from === currentUser).sort((a, b) => b.time - a.time);
+            }
+            $('inbox-count').innerText = allMailData.filter(m => m.to === currentUser).length;
+            $('sent-count').innerText = allMailData.filter(m => m.from === currentUser).length;
+
+            if (list.length === 0) {
+                box.innerHTML = '<div class="p-6 text-center text-oldmuted text-xs">暂无邮件</div>';
+                return;
+            }
+            box.innerHTML = list.map(item => `
+            <div class="mail-item ${selectMailId === item.id ? 'selected' : ''}" data-id="${item.id}">
+              <p class="text-sm truncate">${htmlEscape(item.subject || '无标题')}</p>
+              <p class="text-xs text-oldmuted truncate mt-1">${nowTab === 'inbox' ? '发件:' + item.from : '收件:' + item.to}</p>
+            </div>
+          `).join('');
+
+            box.querySelectorAll('.mail-item').forEach(el => {
+                el.onclick = () => openMailDetail(el.dataset.id);
+            });
+        }
+
+        function openMailDetail(id) {
+            selectMailId = id;
+            renderMailList();
+            const mail = allMailData.find(m => m.id === id);
+            $('empty-tip').classList.add('hidden');
+            $('mail-detail').classList.remove('hidden');
+            $('from-text').innerText = mail.from;
+            $('to-text').innerText = mail.to;
+            $('sub-text').innerText = mail.subject;
+            $('body-text').innerText = mail.body;
+            $('time-text').innerText = formatTime(mail.time);
+        }
+
+        function showEmptyDetail() {
+            selectMailId = null;
+            $('empty-tip').classList.remove('hidden');
+            $('mail-detail').classList.add('hidden');
+        }
+
+        // ============================================================
+        //  数据刷新 & 轮询
+        // ============================================================
+        async function refreshAllData() {
+            allMailData = await getDBData(MAIL_DB_KEY);
+            allUserData = await getDBData(USER_DB_KEY);
+            renderMailList();
+            // 联系人列表由独立渲染函数处理，但需要同步更新
+            await renderContacts($('search-contact').value.trim());
+
+            // 在刷新邮件时，自动将发件人/收件人加入联系人（仅当是当前用户的邮件）
+            // 这里我们扫描所有邮件，自动收录联系人
+            for (const mail of allMailData) {
+                if (mail.to === currentUser && mail.from !== currentUser) {
+                    await autoAddContact(currentUser, mail.from);
+                }
+                if (mail.from === currentUser && mail.to !== currentUser) {
+                    await autoAddContact(currentUser, mail.to);
+                }
+            }
+            // 重新渲染联系人以显示新增
+            await renderContacts($('search-contact').value.trim());
+        }
+
+        function startPoll() {
+            stopPoll();
+            refreshAllData();
+            pollTimer = setInterval(refreshAllData, POLL_TIME);
+        }
+
+        function stopPoll() {
+            if (pollTimer) clearInterval(pollTimer);
+            pollTimer = null;
+        }
+
+        // ============================================================
+        //  初始化
+        // ============================================================
+        window.onload = function() {
+            const bar = $('progress-bar');
+            setTimeout(() => bar.style.width = '100%', 100);
+            setTimeout(() => {
+                $('start-loader').classList.add('hide');
+            }, 1500);
+
+            bindAllEvent();
+            autoLoginCheck();
+        };
+
+        function bindAllEvent() {
+            $('login-btn').onclick = loginRegister;
+            $('logout-btn').onclick = logoutAccount;
+            $('compose-btn').onclick = () => switchPage('page-write');
+            $('back-main').onclick = () => {
+                switchPage('page-main');
+                startPoll();
+            };
+            $('send-mail-btn').onclick = sendNewMail;
+            $('change-pwd-btn').onclick = openChangePwdModal;
+            $('delete-account-btn').onclick = deleteAccount;
+
+            document.querySelectorAll('.tab-btn').forEach(tab => {
+                tab.onclick = () => {
+                    nowTab = tab.dataset.tab;
+                    document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    selectMailId = null;
+                    renderMailList();
+                    showEmptyDetail();
+                };
+            });
+
+            bindContactEvents();
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Gongzhan OS — 企业版</title>
+<style>
+/* ===== 全局重置与基础样式 ===== */
+* { margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent; }
+html,body{width:100%;height:100%;overflow:hidden;font-family:'Segoe UI','Microsoft YaHei',sans-serif;background:#0a1628;color:#e0e8f0;font-size:16px;}
+
+/* ===== 锁屏界面 ===== */
+.lock-screen{position:fixed;inset:0;background:linear-gradient(180deg,#0a1628,#0f1f3d,#0a1628);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity .5s;padding:20px;}
+.lock-screen.hidden{opacity:0;pointer-events:none;}
+.lock-time{font-size:clamp(48px,14vw,88px);font-weight:100;letter-spacing:-3px;cursor:pointer;user-select:none;text-align:center;color:#e0e8f0;}
+.lock-date{font-size:clamp(14px,4vw,20px);color:rgba(200,215,240,.7);margin-top:6px;}
+.lock-hint{margin-top:30px;font-size:clamp(12px,3.5vw,14px);color:rgba(200,215,240,.45);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:.4}50%{opacity:.8}}
+.lock-company{margin-top:16px;font-size:13px;color:#4a90d9;letter-spacing:2px;text-transform:uppercase;display:flex;align-items:center;gap:6px;}
+.lock-company::before{content:'🏢';font-size:18px;}
+
+/* ===== PIN 面板 ===== */
+.pin-panel{position:absolute;bottom:0;left:0;width:100%;background:rgba(10,22,40,.97);padding:20px 16px 28px;transform:translateY(100%);transition:transform .3s;}
+.pin-panel.show{transform:translateY(0);}
+.pin-display{display:flex;justify-content:center;gap:10px;margin-bottom:14px;}
+.pin-dot{width:14px;height:14px;border-radius:50%;border:2px solid rgba(200,215,240,.35);background:transparent;transition:.12s;}
+.pin-dot.filled{background:#4a90d9;border-color:#4a90d9;}
+.pin-keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:300px;margin:0 auto;}
+.pin-key{height:52px;border:none;border-radius:26px;background:rgba(255,255,255,.06);color:#e0e8f0;font-size:22px;cursor:pointer;transition:.1s;user-select:none;-webkit-user-select:none;}
+.pin-key:active{background:rgba(74,144,217,.3);transform:scale(.93);}
+.pin-key.fn{font-size:13px;color:rgba(200,215,240,.5);}
+.pin-err{text-align:center;color:#ef4444;font-size:13px;min-height:18px;}
+
+/* ===== 桌面 ===== */
+#desktop{position:fixed;inset:0;display:none;background:linear-gradient(135deg,#0c1f3d 0%,#0a1628 100%);}
+#desktop.active{display:block;}
+
+/* ===== 桌面图标 ===== */
+.desk-icons{position:absolute;top:max(60px,env(safe-area-inset-top,20px));left:12px;display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:6px;z-index:100;max-height:calc(100vh - 70px);overflow-y:auto;padding:4px;}
+.desk-icon{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:8px;cursor:pointer;transition:.12s;}
+.desk-icon:hover,.desk-icon:active{background:rgba(74,144,217,.15);}
+.desk-icon .di-img{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+.desk-icon .di-label{font-size:11px;color:#e0e8f0;text-shadow:0 1px 3px rgba(0,0,0,.6);white-space:nowrap;}
+
+/* ===== 任务栏 ===== */
+.taskbar{position:fixed;bottom:0;left:0;width:100%;height:46px;background:rgba(12,26,50,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid rgba(74,144,217,.2);display:flex;align-items:center;padding:0 6px;gap:2px;z-index:500;}
+.tb-btn{width:36px;height:36px;border:none;background:transparent;border-radius:8px;color:#e0e8f0;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.12s;flex-shrink:0;}
+.tb-btn:hover{background:rgba(74,144,217,.2);}
+.tb-btn.start svg{width:20px;height:20px;pointer-events:none;}
+.tb-search{flex:1;max-width:200px;margin:0 2px;height:28px;border-radius:6px;border:none;background:rgba(255,255,255,.06);color:#ccc;font-size:12px;padding:0 8px;outline:none;cursor:pointer;min-width:0;}
+.tb-search::placeholder{color:#6a82a0;font-size:11px;}
+.tb-sep{width:1px;height:20px;background:rgba(74,144,217,.15);margin:0 1px;flex-shrink:0;}
+.tb-tray{display:flex;align-items:center;gap:4px;margin-left:auto;font-size:11px;color:#a0b8d8;padding-left:4px;flex-shrink:0;}
+.tb-time{text-align:right;line-height:1.2;cursor:default;}
+.tb-time .t{font-size:12px;font-weight:500;}
+.tb-time .d{font-size:10px;opacity:.8;}
+.tb-company{font-size:10px;color:#4a90d9;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* ===== 开始菜单 ===== */
+.start-menu{position:fixed;bottom:50px;left:50%;transform:translateX(-50%) scale(.95);opacity:0;pointer-events:none;transition:all .18s cubic-bezier(.4,0,.2,1);z-index:600;width:90%;max-width:440px;}
+.start-menu.show{transform:translateX(-50%) scale(1);opacity:1;pointer-events:auto;}
+.sm-box{width:100%;background:rgba(15,30,55,.9);backdrop-filter:blur(32px);-webkit-backdrop-filter:blur(32px);border-radius:14px;border:1px solid rgba(74,144,217,.2);padding:12px;color:#e0e8f0;box-shadow:0 24px 70px rgba(0,0,0,.6);}
+.sm-search-row{display:flex;gap:6px;margin-bottom:10px;}
+.sm-search{width:100%;padding:8px 12px;border-radius:8px;border:none;background:rgba(255,255,255,.06);color:#fff;font-size:14px;outline:none;}
+.sm-search::placeholder{color:#6a82a0;}
+.sm-section{font-size:10px;color:#6a82a0;margin:4px 0 6px;text-transform:uppercase;letter-spacing:.5px;}
+.sm-apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:4px;}
+.sm-app{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:8px;cursor:pointer;transition:.12s;}
+.sm-app:hover,.sm-app:active{background:rgba(74,144,217,.15);}
+.sm-app .sa-img{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;}
+.sm-app .sa-label{font-size:10px;color:#c0d0e8;text-align:center;max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sm-power{display:flex;justify-content:flex-end;margin-top:8px;gap:6px;}
+.sm-power button{background:rgba(255,255,255,.06);border:none;color:#a0b8d8;font-size:18px;width:32px;height:32px;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.12s;}
+.sm-power button:hover{background:rgba(74,144,217,.2);}
+
+/* ===== 搜索面板 ===== */
+.search-panel{position:fixed;bottom:50px;left:50%;transform:translateX(-50%) scale(.95);opacity:0;pointer-events:none;transition:all .18s;z-index:590;width:90%;max-width:460px;}
+.search-panel.show{transform:translateX(-50%) scale(1);opacity:1;pointer-events:auto;}
+.sp-box{width:100%;background:rgba(15,30,55,.9);backdrop-filter:blur(32px);-webkit-backdrop-filter:blur(32px);border-radius:14px;padding:12px;border:1px solid rgba(74,144,217,.2);box-shadow:0 24px 70px rgba(0,0,0,.6);}
+.sp-search-row{display:flex;gap:6px;margin-bottom:10px;}
+.sp-input{width:100%;padding:8px 12px;border-radius:8px;border:none;background:rgba(255,255,255,.06);color:#fff;font-size:14px;outline:none;}
+.sp-input::placeholder{color:#6a82a0;}
+.sp-res{margin-top:10px;max-height:200px;overflow-y:auto;}
+.sp-item{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;cursor:pointer;transition:.12s;}
+.sp-item:hover{background:rgba(74,144,217,.1);}
+.sp-item .si-img{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:16px;background:linear-gradient(135deg,#1e4d8a,#2a6cb8);}
+.sp-item .si-name{font-size:13px;color:#c0d0e8;}
+
+/* ===== 窗口系统 ===== */
+.win-window{position:fixed;top:0;left:0;width:100%;height:100%;background:#0f1e35;border-radius:0;overflow:hidden;z-index:400;display:none;flex-direction:column;opacity:0;transform:scale(.92);transition:opacity .22s cubic-bezier(.4,0,.2,1),transform .22s cubic-bezier(.4,0,.2,1);}
+.win-window.show{display:flex;opacity:1;transform:scale(1);}
+.win-window.maximized{top:0!important;left:0!important;width:100%!important;height:100%!important;border-radius:0!important;}
+.win-titlebar{display:flex;align-items:center;background:#0c1a30;padding:0 10px;height:40px;gap:6px;cursor:grab;user-select:none;-webkit-user-select:none;border-bottom:1px solid rgba(74,144,217,.15);}
+.win-titlebar:active{cursor:grabbing;}
+.win-ctrl{width:14px;height:14px;border-radius:50%;border:none;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;font-size:9px;transition:.12s;}
+.win-ctrl.close{background:#e74c3c;}
+.win-ctrl.min{background:#f1c40f;}
+.win-ctrl.max{background:#2ecc71;}
+.win-ctrl:hover{filter:brightness(1.2);}
+.win-title{flex:1;font-size:13px;color:#c0d0e8;margin-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.win-body{display:flex;flex-direction:column;overflow:auto;background:#0f1e35;color:#e0e8f0;flex:1;min-height:0;}
+
+/* ===== 计算器（保留为办公辅助） ===== */
+.calc-display{background:#0a1628;color:#fff;padding:14px;font-size:clamp(24px,8vw,30px);text-align:right;min-height:62px;display:flex;align-items:flex-end;justify-content:flex-end;flex-shrink:0;border-bottom:1px solid rgba(74,144,217,.1);}
+.calc-keys{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;flex:1;overflow:auto;}
+.c-key{border:none;border-radius:6px;font-size:clamp(14px,5vw,18px);cursor:pointer;background:#142a4a;color:#e0e8f0;transition:.08s;}
+.c-key:active{background:#2a6cb8;}
+.c-key.op{background:#1e4d8a;font-weight:bold;}
+.c-key.fn{background:#1a2540;}
+.c-key.zero{grid-column:span 2;}
+
+/* ===== 浏览器 ===== */
+.browser-bar{display:flex;gap:4px;padding:6px 8px;background:#0c1a30;border-bottom:1px solid rgba(74,144,217,.1);flex-shrink:0;}
+.browser-bar input{flex:1;padding:5px 10px;border:1px solid rgba(74,144,217,.2);border-radius:6px;font-size:13px;outline:none;min-width:0;background:#0f1e35;color:#e0e8f0;}
+.browser-bar input:focus{border-color:#4a90d9;}
+.browser-bar button{padding:5px 12px;border:none;border-radius:6px;background:#2a6cb8;color:#fff;cursor:pointer;font-size:13px;flex-shrink:0;}
+.browser-frame{flex:1;position:relative;min-height:0;}
+.browser-frame iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:none;}
+
+/* ===== 日历 ===== */
+.cal-box{padding:14px;height:100%;overflow:auto;}
+.cal-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.cal-hd button{border:none;background:#142a4a;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:14px;color:#c0d0e8;}
+.cal-hd button:hover{background:#1e4d8a;}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;}
+.cal-grid .cd-head{font-size:11px;color:#6a82a0;padding:4px 0;}
+.cal-grid .cd-day{padding:6px 0;border-radius:6px;cursor:pointer;font-size:13px;transition:.1s;color:#c0d0e8;}
+.cal-grid .cd-day:hover{background:rgba(74,144,217,.15);}
+.cal-grid .cd-day.today{background:#2a6cb8;color:#fff;font-weight:600;}
+.cal-grid .cd-day.other{color:#4a5a70;}
+.cal-event-dot{width:4px;height:4px;border-radius:50%;background:#4a90d9;margin:1px auto 0;}
+
+/* ===== 设置列表 ===== */
+.settings-list{list-style:none;height:100%;overflow:auto;-webkit-overflow-scrolling:touch;}
+.settings-group{margin-bottom:8px;}
+.settings-group-title{padding:12px 16px 6px;font-size:13px;color:#6a82a0;font-weight:500;}
+.settings-item{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:rgba(20,40,70,.6);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid rgba(74,144,217,.08);cursor:pointer;transition:background .15s;}
+.settings-item:active{background:rgba(74,144,217,.1);}
+.settings-item .item-left{display:flex;align-items:center;gap:12px;}
+.settings-item .item-icon{font-size:20px;width:28px;text-align:center;}
+.settings-item .item-text{font-size:15px;color:#e0e8f0;}
+.settings-item .item-arrow{color:#6a82a0;font-size:14px;}
+.settings-item .item-value{font-size:13px;color:#6a82a0;}
+.settings-back{display:flex;align-items:center;gap:8px;padding:12px 16px;background:rgba(20,40,70,.6);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid rgba(74,144,217,.08);cursor:pointer;font-size:15px;color:#4a90d9;}
+.settings-content-area{padding:16px;}
+
+/* ===== 滑块行 ===== */
+.slider-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;}
+.slider-row label{font-size:14px;color:#c0d0e8;}
+.slider-row input[type=range]{width:55%;-webkit-appearance:none;height:4px;border-radius:2px;background:#1a3050;outline:none;}
+.slider-row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#4a90d9;cursor:pointer;}
+
+/* ===== 应用管理行 ===== */
+.app-manage-row{display:flex;align-items:center;padding:10px 16px;background:rgba(20,40,70,.6);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid rgba(74,144,217,.08);}
+.app-manage-row .ami-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;margin-right:12px;background:linear-gradient(135deg,#1e4d8a,#2a6cb8);flex-shrink:0;}
+.app-manage-row .ami-info{flex:1;min-width:0;}
+.app-manage-row .ami-name{font-size:15px;color:#e0e8f0;}
+.app-manage-row .ami-type{font-size:12px;color:#6a82a0;}
+.del-btn{padding:5px 14px;border:none;border-radius:6px;background:#c0392b;color:#fff;font-size:13px;font-weight:600;cursor:pointer;flex-shrink:0;white-space:nowrap;}
+.del-btn:active{background:#a93226;}
+
+/* ===== 存储空间 ===== */
+.storage-circle{width:140px;height:140px;border-radius:50%;margin:0 auto 12px;position:relative;display:flex;align-items:center;justify-content:center;}
+.storage-circle canvas{position:absolute;top:0;left:0;}
+.storage-info{position:relative;z-index:1;text-align:center;}
+.storage-used{font-size:28px;font-weight:700;color:#e0e8f0;}
+.storage-label{font-size:12px;color:#6a82a0;}
+.storage-details{margin-top:16px;}
+.storage-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(74,144,217,.08);font-size:14px;color:#c0d0e8;}
+.storage-row .dot{width:10px;height:10px;border-radius:50%;margin-right:8px;display:inline-block;}
+.storage-clean-btn{width:100%;padding:12px;border:none;border-radius:12px;background:#2a6cb8;color:#fff;font-size:15px;cursor:pointer;margin-top:16px;transition:.15s;}
+.storage-clean-btn:active{background:#1e5a9e;}
+
+/* ===== 关于 ===== */
+.about-center{text-align:center;padding:30px 0;}
+.about-icon{font-size:48px;margin-bottom:12px;}
+.about-name{font-size:20px;font-weight:600;color:#e0e8f0;}
+.about-version{font-size:14px;color:#6a82a0;margin-top:4px;}
+.about-company{font-size:13px;color:#4a90d9;margin-top:8px;letter-spacing:1px;}
+
+/* ===== 应用商店 ===== */
+.store-search{position:sticky;top:0;z-index:10;padding:10px 14px;background:#0c1a30;border-bottom:1px solid rgba(74,144,217,.1);}
+.store-search input{width:100%;padding:10px 14px;border:1px solid rgba(74,144,217,.15);border-radius:12px;background:#0f1e35;font-size:14px;color:#e0e8f0;outline:none;}
+.store-search input::placeholder{color:#6a82a0;}
+.store-search input:focus{border-color:#4a90d9;}
+.store-list{display:flex;flex-direction:column;padding:0 14px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch;}
+.store-app{display:flex;align-items:center;padding:12px 0;border-bottom:1px solid rgba(74,144,217,.06);}
+.store-app .store-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;margin-right:12px;flex-shrink:0;background:linear-gradient(135deg,#1e4d8a,#2a6cb8);}
+.store-app .store-info{flex:1;min-width:0;}
+.store-app .store-name{font-size:15px;font-weight:500;color:#e0e8f0;}
+.store-app .store-desc{font-size:12px;color:#6a82a0;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.store-app .store-btn{padding:6px 16px;border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;transition:.15s;flex-shrink:0;}
+.store-app .store-btn.download{background:#2a6cb8;color:#fff;}
+.store-app .store-btn.installed{background:#1a3050;color:#6a82a0;cursor:default;}
+
+/* ===== 文件管理器 ===== */
+.fm-list{display:flex;flex-direction:column;gap:6px;}
+.fm-item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;cursor:pointer;background:rgba(20,40,70,.5);color:#c0d0e8;transition:.12s;}
+.fm-item:hover{background:rgba(74,144,217,.12);}
+.fm-icon{font-size:20px;width:28px;text-align:center;}
+.fm-path{font-size:13px;color:#6a82a0;padding:8px 0;border-bottom:1px solid rgba(74,144,217,.08);margin-bottom:8px;}
+
+/* ===== 安装模态框 ===== */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;display:none;align-items:center;justify-content:center;}
+.modal-overlay.show{display:flex;}
+.install-modal{width:85%;max-width:340px;background:rgba(15,30,55,.95);backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);border-radius:20px;padding:24px;display:flex;flex-direction:column;align-items:center;animation:modalIn .22s ease;border:1px solid rgba(74,144,217,.2);box-shadow:0 24px 70px rgba(0,0,0,.5);}
+@keyframes modalIn{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
+.install-icon{font-size:48px;margin-bottom:12px;}
+.install-name{font-size:18px;font-weight:600;color:#e0e8f0;margin-bottom:4px;}
+.install-text{font-size:14px;color:#a0b8d8;margin-bottom:16px;}
+.install-perms{width:100%;background:rgba(255,255,255,.04);border-radius:12px;padding:12px;margin-bottom:16px;}
+.install-perm{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;color:#c0d0e8;}
+.install-perm .perm-icon{font-size:16px;}
+.install-btns{display:flex;gap:10px;width:100%;}
+.install-btns button{flex:1;padding:10px;border:none;border-radius:12px;font-size:15px;font-weight:500;cursor:pointer;transition:.15s;}
+.install-btns button:active{transform:scale(.97);}
+.install-btns .btn-cancel{background:rgba(255,255,255,.08);color:#a0b8d8;}
+.install-btns .btn-install{background:#2a6cb8;color:#fff;}
+.progress-wrap{width:100%;height:6px;background:rgba(255,255,255,.08);border-radius:3px;margin:12px 0;overflow:hidden;display:none;}
+.progress-wrap .progress-bar{height:100%;width:0%;background:#4a90d9;border-radius:3px;transition:width .1s;}
+
+/* ===== 语言选项 ===== */
+.lang-option{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;margin:6px 16px;background:rgba(20,40,70,.6);border-radius:10px;cursor:pointer;font-size:15px;color:#e0e8f0;}
+.lang-option .check{opacity:0;font-weight:bold;color:#4a90d9;}
+.lang-option.active .check{opacity:1;}
+
+/* ===== 主题壁纸网格 ===== */
+.wallpaper-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:12px;}
+.wallpaper-item{aspect-ratio:1;border-radius:14px;cursor:pointer;border:2px solid transparent;transition:.15s;}
+.wallpaper-item:hover{transform:scale(1.05);}
+.wallpaper-item.active{border-color:#4a90d9;box-shadow:0 0 10px rgba(74,144,217,.5);}
+
+/* ===== 安全按钮 ===== */
+.sec-btn{width:100%;padding:12px;border:none;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;margin-top:8px;transition:.12s;}
+.sec-btn:active{transform:scale(.97);}
+.sec-btn.primary{background:#2a6cb8;color:#fff;}
+.sec-btn.secondary{background:rgba(20,40,70,.6);color:#c0d0e8;}
+.sec-status{display:flex;align-items:center;gap:10px;padding:16px;font-size:15px;color:#c0d0e8;}
+.sec-dot{width:10px;height:10px;border-radius:50%;background:#10b981;}
+
+/* ===== Toast ===== */
+.toast{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.78);color:#fff;padding:8px 18px;border-radius:8px;font-size:13px;z-index:9999;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;}
+
+/* ===== 滚动条 ===== */
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-thumb{background:#1e4d8a;border-radius:2px;}
+::-webkit-scrollbar-track{background:transparent;}
+
+/* ===== 企业通讯录 ===== */
+.contact-search{padding:10px 14px;background:#0c1a30;border-bottom:1px solid rgba(74,144,217,.08);}
+.contact-search input{width:100%;padding:8px 14px;border:1px solid rgba(74,144,217,.15);border-radius:10px;background:#0f1e35;color:#e0e8f0;font-size:14px;outline:none;}
+.contact-search input:focus{border-color:#4a90d9;}
+.contact-search input::placeholder{color:#6a82a0;}
+.contact-dept{font-size:12px;color:#4a90d9;padding:8px 16px 4px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;}
+.contact-item{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid rgba(74,144,217,.05);cursor:pointer;transition:.1s;}
+.contact-item:hover{background:rgba(74,144,217,.08);}
+.contact-avatar{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;color:#fff;font-weight:600;}
+.contact-info{flex:1;min-width:0;}
+.contact-name{font-size:15px;color:#e0e8f0;}
+.contact-pos{font-size:12px;color:#6a82a0;margin-top:2px;}
+.contact-phone{font-size:13px;color:#4a90d9;}
+
+/* ===== OA 审批 ===== */
+.oa-tabs{display:flex;gap:0;padding:0 14px;background:#0c1a30;border-bottom:1px solid rgba(74,144,217,.08);}
+.oa-tab{padding:10px 16px;font-size:14px;color:#6a82a0;cursor:pointer;border-bottom:2px solid transparent;transition:.12s;background:none;border-left:none;border-right:none;border-top:none;}
+.oa-tab.active{color:#4a90d9;border-bottom-color:#4a90d9;}
+.oa-list{padding:8px 14px;}
+.oa-card{background:rgba(20,40,70,.5);border-radius:12px;padding:14px;margin-bottom:10px;border:1px solid rgba(74,144,217,.06);}
+.oa-card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+.oa-type{font-size:14px;font-weight:600;color:#e0e8f0;display:flex;align-items:center;gap:6px;}
+.oa-status{font-size:11px;padding:2px 10px;border-radius:10px;font-weight:500;}
+.oa-status.pending{background:rgba(251,191,36,.15);color:#fbbf24;}
+.oa-status.approved{background:rgba(16,185,129,.15);color:#10b981;}
+.oa-status.rejected{background:rgba(239,68,68,.15);color:#ef4444;}
+.oa-detail{font-size:13px;color:#a0b8d8;line-height:1.6;}
+.oa-meta{font-size:11px;color:#6a82a0;margin-top:8px;display:flex;gap:12px;}
+.oa-actions{display:flex;gap:8px;margin-top:10px;}
+.oa-btn{padding:6px 16px;border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;transition:.12s;}
+.oa-btn.approve{background:#10b981;color:#fff;}
+.oa-btn.reject{background:rgba(239,68,68,.15);color:#ef4444;}
+.oa-btn:hover{filter:brightness(1.1);}
+.oa-new-btn{position:sticky;bottom:10px;display:block;width:calc(100% - 28px);margin:10px 14px;padding:12px;border:none;border-radius:12px;background:#2a6cb8;color:#fff;font-size:15px;font-weight:600;cursor:pointer;}
+
+/* ===== 项目管理/看板 ===== */
+.kanban-bar{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#0c1a30;border-bottom:1px solid rgba(74,144,217,.08);}
+.kanban-title{font-size:15px;font-weight:600;color:#e0e8f0;}
+.kanban-add{background:#2a6cb8;color:#fff;border:none;padding:6px 14px;border-radius:8px;font-size:13px;cursor:pointer;font-weight:500;}
+.kanban-board{display:flex;gap:10px;padding:12px;overflow-x:auto;height:100%;}
+.kanban-col{min-width:260px;max-width:280px;background:rgba(20,40,70,.4);border-radius:12px;padding:10px;display:flex;flex-direction:column;max-height:100%;}
+.kanban-col-header{font-size:13px;font-weight:600;color:#c0d0e8;padding:4px 6px 10px;display:flex;justify-content:space-between;align-items:center;}
+.kanban-col-count{background:rgba(74,144,217,.15);color:#4a90d9;font-size:11px;padding:1px 8px;border-radius:10px;}
+.kanban-cards{display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1;}
+.kanban-card{background:rgba(30,55,90,.7);border-radius:10px;padding:12px;border:1px solid rgba(74,144,217,.06);cursor:grab;transition:.12s;}
+.kanban-card:hover{border-color:rgba(74,144,217,.2);transform:translateY(-1px);}
+.kanban-card-title{font-size:14px;color:#e0e8f0;margin-bottom:6px;}
+.kanban-card-desc{font-size:12px;color:#a0b8d8;margin-bottom:8px;line-height:1.4;}
+.kanban-card-footer{display:flex;justify-content:space-between;align-items:center;}
+.kanban-card-tag{font-size:10px;padding:2px 8px;border-radius:6px;font-weight:500;}
+.kanban-card-tag.dev{background:rgba(74,144,217,.15);color:#4a90d9;}
+.kanban-card-tag.design{background:rgba(168,85,247,.15);color:#a855f7;}
+.kanban-card-tag.marketing{background:rgba(16,185,129,.15);color:#10b981;}
+.kanban-card-tag.hr{background:rgba(251,146,60,.15);color:#fb923c;}
+.kanban-card-priority{font-size:10px;color:#fbbf24;}
+.kanban-card-assignee{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;font-weight:600;}
+
+/* ===== 企业公告 ===== */
+.announce-list{padding:8px 14px;}
+.announce-card{background:rgba(20,40,70,.5);border-radius:12px;padding:14px;margin-bottom:10px;border-left:3px solid #4a90d9;cursor:pointer;transition:.12s;}
+.announce-card:hover{background:rgba(74,144,217,.08);}
+.announce-card.urgent{border-left-color:#ef4444;}
+.announce-card.important{border-left-color:#fbbf24;}
+.announce-title{font-size:15px;font-weight:600;color:#e0e8f0;margin-bottom:6px;display:flex;align-items:center;gap:6px;}
+.announce-badge{font-size:10px;padding:1px 8px;border-radius:6px;font-weight:500;}
+.announce-badge.urgent{background:rgba(239,68,68,.15);color:#ef4444;}
+.announce-badge.important{background:rgba(251,191,36,.15);color:#fbbf24;}
+.announce-badge.normal{background:rgba(74,144,217,.15);color:#4a90d9;}
+.announce-content{font-size:13px;color:#a0b8d8;line-height:1.6;margin-bottom:8px;}
+.announce-meta{font-size:11px;color:#6a82a0;display:flex;gap:12px;}
+.announce-new-btn{position:sticky;bottom:10px;display:block;width:calc(100% - 28px);margin:10px 14px;padding:12px;border:none;border-radius:12px;background:#2a6cb8;color:#fff;font-size:15px;font-weight:600;cursor:pointer;}
+
+/* ===== 数据报表 ===== */
+.dashboard-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:14px;}
+.dash-card{background:rgba(20,40,70,.5);border-radius:12px;padding:14px;border:1px solid rgba(74,144,217,.06);}
+.dash-card.full{grid-column:span 2;}
+.dash-label{font-size:11px;color:#6a82a0;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+.dash-value{font-size:28px;font-weight:700;color:#e0e8f0;}
+.dash-change{font-size:12px;margin-top:4px;}
+.dash-change.up{color:#10b981;}
+.dash-change.down{color:#ef4444;}
+.dash-chart{margin-top:10px;height:60px;display:flex;align-items:flex-end;gap:3px;}
+.dash-bar{flex:1;background:linear-gradient(180deg,#4a90d9,#2a6cb8);border-radius:3px 3px 0 0;min-height:4px;transition:height .3s;}
+.dash-chart-line{margin-top:10px;height:60px;position:relative;}
+.dash-chart-line svg{width:100%;height:100%;}
+
+/* ===== 考勤打卡 ===== */
+.attendance-center{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px 20px;height:100%;}
+.attendance-clock{font-size:clamp(36px,10vw,48px);font-weight:200;color:#e0e8f0;letter-spacing:-1px;margin-bottom:6px;}
+.attendance-date{font-size:14px;color:#6a82a0;margin-bottom:24px;}
+.attendance-btn{width:140px;height:140px;border-radius:50%;border:none;background:linear-gradient(135deg,#2a6cb8,#4a90d9);color:#fff;font-size:18px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 8px 30px rgba(74,144,217,.3);transition:.15s;}
+.attendance-btn:active{transform:scale(.95);box-shadow:0 4px 15px rgba(74,144,217,.2);}
+.attendance-btn .clock-icon{font-size:28px;}
+.attendance-status{margin-top:20px;font-size:14px;color:#10b981;display:flex;align-items:center;gap:6px;}
+.attendance-history{width:100%;max-width:360px;margin-top:24px;}
+.attendance-row{display:flex;justify-content:space-between;padding:10px 14px;background:rgba(20,40,70,.4);border-radius:8px;margin-bottom:6px;font-size:13px;color:#c0d0e8;}
+
+/* ===== 内部信 ===== */
+.msg-list{padding:8px 14px;}
+.msg-item{display:flex;align-items:flex-start;gap:12px;padding:12px;border-bottom:1px solid rgba(74,144,217,.05);cursor:pointer;transition:.1s;border-radius:8px;}
+.msg-item:hover{background:rgba(74,144,217,.06);}
+.msg-item.unread{background:rgba(74,144,217,.04);}
+.msg-avatar{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;color:#fff;font-weight:600;}
+.msg-body{flex:1;min-width:0;}
+.msg-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;}
+.msg-name{font-size:14px;font-weight:600;color:#e0e8f0;}
+.msg-time{font-size:11px;color:#6a82a0;}
+.msg-preview{font-size:13px;color:#a0b8d8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.msg-unread-dot{width:8px;height:8px;border-radius:50%;background:#4a90d9;margin-top:6px;flex-shrink:0;}
+
+/* ===== 响应式 ===== */
+@media (max-width:600px){
+  .desk-icons{top:max(50px,env(safe-area-inset-top,16px));left:8px;gap:4px;max-height:calc(100vh - 56px);}
+  .desk-icon .di-img{width:32px;height:32px;font-size:16px;}
+  .desk-icon .di-label{font-size:10px;}
+  .taskbar{height:44px;padding:0 4px;gap:1px;}
+  .tb-btn{width:32px;height:32px;font-size:14px;}
+  .tb-search{height:26px;font-size:11px;padding:0 6px;max-width:140px;}
+  .start-menu,.search-panel{bottom:48px;width:95%;}
+  .win-titlebar{height:36px;}
+  .win-ctrl{width:12px;height:12px;}
+  .tb-time .t{font-size:11px;}
+  .tb-time .d{font-size:9px;}
+  .dashboard-grid{grid-template-columns:1fr;}
+  .dash-card.full{grid-column:span 1;}
+  .kanban-col{min-width:220px;max-width:240px;}
+}
+@media (max-width:380px){
+  .desk-icon .di-label{display:none;}
+  .desk-icon{width:36px;justify-content:center;}
+  .tb-search,.tb-sep{display:none;}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== 锁屏界面 ===== -->
+<div class="lock-screen" id="lockScreen">
+  <div class="lock-company">企业专用系统</div>
+  <div class="lock-time" id="lockTime">00:00:00</div>
+  <div class="lock-date" id="lockDate">----年--月--日</div>
+  <div class="lock-hint" id="lockHint">点击时间 → 输入企业密码（PIN：201312）</div>
+  <div class="pin-panel" id="pinPanel">
+    <div class="pin-display" id="pinDots">
+      <div class="pin-dot" id="pd0"></div>
+      <div class="pin-dot" id="pd1"></div>
+      <div class="pin-dot" id="pd2"></div>
+      <div class="pin-dot" id="pd3"></div>
+      <div class="pin-dot" id="pd4"></div>
+      <div class="pin-dot" id="pd5"></div>
+    </div>
+    <div class="pin-keypad" id="pinKeypad"></div>
+    <div class="pin-err" id="pinErr"></div>
+  </div>
+</div>
+
+<!-- ===== 桌面 ===== -->
+<div id="desktop">
+  <div class="desk-icons" id="deskIcons"></div>
+  <div id="winContainer"></div>
+
+  <!-- 任务栏 -->
+  <div class="taskbar">
+    <button class="tb-btn start" id="startBtn" title="开始菜单">
+      <svg viewBox="0 0 88 88">
+        <rect x="6" y="6" width="34" height="34" rx="4" fill="#2a6cb8"/>
+        <rect x="48" y="6" width="34" height="34" rx="4" fill="#4a90d9"/>
+        <rect x="6" y="48" width="34" height="34" rx="4" fill="#1e4d8a"/>
+        <rect x="48" y="48" width="34" height="34" rx="4" fill="#3b7dd8"/>
+      </svg>
+    </button>
+    <input class="tb-search" placeholder="🔍 搜索应用/同事/文档" id="tbSearch">
+    <button class="tb-btn" id="tbSearchBtn" title="搜索">🔍</button>
+    <div class="tb-sep"></div>
+    <div class="tb-tray">
+      <span class="tb-company" id="tbCompany">星辰科技</span>
+      <div class="tb-time" id="tbTime">
+        <div class="t" id="tbClock">00:00</div>
+        <div class="d" id="tbDate">----/--/--</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 开始菜单 -->
+  <div class="start-menu" id="startMenu">
+    <div class="sm-box">
+      <div class="sm-search-row">
+        <input class="sm-search" placeholder="🔍 键入以搜索" id="smSearchInput">
+        <button class="tb-btn" onclick="doStartSearch()">🔍</button>
+      </div>
+      <div class="sm-section">企业工具</div>
+      <div class="sm-apps" id="smPinned"></div>
+      <div class="sm-power">
+        <button title="锁屏" onclick="doLock()">🔒</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 搜索面板 -->
+  <div class="search-panel" id="searchPanel">
+    <div class="sp-box">
+      <div class="sp-search-row">
+        <input class="sp-input" placeholder="🔍 搜索应用/同事..." id="spInput">
+        <button class="tb-btn" onclick="doGlobalSearch()">🔍</button>
+      </div>
+      <div class="sp-res" id="spRes"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 安装确认模态框 ===== -->
+<div class="modal-overlay" id="installModal">
+  <div class="install-modal">
+    <div class="install-icon" id="installIcon">📦</div>
+    <div class="install-name" id="installName">应用名称</div>
+    <div class="install-text">要安装此软件吗？</div>
+    <div class="install-perms">
+      <div class="install-perm"><span class="perm-icon">📷</span> 访问相机</div>
+      <div class="install-perm"><span class="perm-icon">📍</span> 访问位置</div>
+      <div class="install-perm"><span class="perm-icon">💾</span> 存储空间</div>
+    </div>
+    <div class="progress-wrap" id="installProgress">
+      <div class="progress-bar" id="installProgressBar"></div>
+    </div>
+    <div class="install-btns" id="installBtns">
+      <button class="btn-cancel" onclick="closeInstallModal()">取消</button>
+      <button class="btn-install" onclick="startInstall()">安装</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Toast 提示 ===== -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===================================================================
+// Gongzhan OS Enterprise — 企业版核心逻辑
+// ===================================================================
+
+// ------ 全局状态 ------
+var installedAppsData = {};
+try { installedAppsData = JSON.parse(localStorage.getItem('gz_installed') || '{}'); } catch(e){}
+
+var language = 'zh';
+var brightness = 80;
+var fontSize = 16;
+var hasPassword = true;
+var currentTheme = 'linear-gradient(135deg,#0c1f3d,#0a1628)';
+var userPin = '201312';
+var pinStr = '';
+var zIdx = 500;
+var companyName = '星辰科技';
+
+// ------ 企业数据 ------
+var contactsData = [
+  {name:'张伟',pos:'CEO / 总经理',dept:'管理层',phone:'138-0000-0001',avatar:'张',color:'#2a6cb8'},
+  {name:'李娜',pos:'CTO / 技术总监',dept:'管理层',phone:'138-0000-0002',avatar:'李',color:'#1e4d8a'},
+  {name:'王强',pos:'高级前端工程师',dept:'技术部',phone:'138-0000-0010',avatar:'王',color:'#3b7dd8'},
+  {name:'赵敏',pos:'后端架构师',dept:'技术部',phone:'138-0000-0011',avatar:'赵',color:'#4a90d9'},
+  {name:'陈浩',pos:'UI/UX 设计师',dept:'设计部',phone:'138-0000-0020',avatar:'陈',color:'#a855f7'},
+  {name:'刘芳',pos:'产品经理',dept:'产品部',phone:'138-0000-0030',avatar:'刘',color:'#10b981'},
+  {name:'孙鹏',pos:'运营总监',dept:'运营部',phone:'138-0000-0040',avatar:'孙',color:'#f59e0b'},
+  {name:'周婷',pos:'HR 经理',dept:'人事部',phone:'138-0000-0050',avatar:'周',color:'#ef4444'},
+  {name:'吴磊',pos:'财务主管',dept:'财务部',phone:'138-0000-0060',avatar:'吴',color:'#06b6d4'},
+  {name:'郑秀',pos:'市场专员',dept:'市场部',phone:'138-0000-0070',avatar:'郑',color:'#fb923c'},
+  {name:'黄超',pos:'测试工程师',dept:'技术部',phone:'138-0000-0012',avatar:'黄',color:'#6366f1'},
+  {name:'林悦',pos:'数据分析师',dept:'运营部',phone:'138-0000-0041',avatar:'林',color:'#14b8a6'},
+];
+
+var oaData = [
+  {id:1,type:'请假审批',detail:'张伟 申请年假 3天（8/12-8/14）',status:'pending',applicant:'张伟',date:'2026-08-08',amount:''},
+  {id:2,type:'报销审批',detail:'李娜 申请差旅报销 ¥3,280',status:'pending',applicant:'李娜',date:'2026-08-07',amount:'¥3,280'},
+  {id:3,type:'采购审批',detail:'王强 申请采购开发服务器 ¥12,000',status:'approved',applicant:'王强',date:'2026-08-06',amount:'¥12,000'},
+  {id:4,type:'请假审批',detail:'赵敏 申请病假 1天（8/9）',status:'approved',applicant:'赵敏',date:'2026-08-05',amount:''},
+  {id:5,type:'用章申请',detail:'刘芳 申请公章-合同用印',status:'pending',applicant:'刘芳',date:'2026-08-08',amount:''},
+  {id:6,type:'报销审批',detail:'陈浩 申请设计软件订阅 ¥899/年',status:'rejected',applicant:'陈浩',date:'2026-08-04',amount:'¥899'},
+];
+
+var kanbanData = {
+  'todo':[
+    {id:1,title:'Q3 季度规划文档',desc:'完成第三季度业务规划初稿，包含各部门的OKR目标',tag:'hr',tagLabel:'人事',priority:'高',assignee:'张伟',avatar:'张',color:'#2a6cb8'},
+    {id:2,title:'官网改版设计稿',desc:'完成企业官网v3.0的视觉设计和交互原型',tag:'design',tagLabel:'设计',priority:'中',assignee:'陈浩',avatar:'陈',color:'#a855f7'},
+    {id:3,title:'客户拜访计划',desc:'华南区重点客户8月拜访安排',tag:'marketing',tagLabel:'市场',priority:'中',assignee:'郑秀',avatar:'郑',color:'#fb923c'},
+  ],
+  'doing':[
+    {id:4,title:'企业OA系统开发',desc:'审批流程模块+通讯录模块联调',tag:'dev',tagLabel:'开发',priority:'高',assignee:'王强',avatar:'王',color:'#3b7dd8'},
+    {id:5,title:'8月财务报表',desc:'月度损益表+现金流量表编制',tag:'hr',tagLabel:'财务',priority:'高',assignee:'吴磊',avatar:'吴',color:'#06b6d4'},
+  ],
+  'review':[
+    {id:6,title:'新产品发布会方案',desc:'发布会流程、嘉宾邀请、媒体对接',tag:'marketing',tagLabel:'市场',priority:'中',assignee:'孙鹏',avatar:'孙',color:'#f59e0b'},
+  ],
+  'done':[
+    {id:7,title:'员工体检安排',desc:'完成全员年度体检预约',tag:'hr',tagLabel:'人事',priority:'低',assignee:'周婷',avatar:'周',color:'#ef4444'},
+    {id:8,title:'服务器迁移',desc:'完成测试环境到生产环境的迁移',tag:'dev',tagLabel:'开发',priority:'高',assignee:'赵敏',avatar:'赵',color:'#4a90d9'},
+    {id:9,title:'品牌VI更新',desc:'完成新品牌标识在各渠道的替换',tag:'design',tagLabel:'设计',priority:'低',assignee:'陈浩',avatar:'陈',color:'#a855f7'},
+  ]
+};
+
+var announceData = [
+  {id:1,title:'关于2026年中秋放假安排的通知',content:'根据国务院办公厅通知，2026年中秋节放假时间为9月25日（周四）至9月27日（周六），共3天。9月28日（周日）正常上班。请各部门提前做好工作安排。',level:'important',author:'行政部',date:'2026-08-08'},
+  {id:2,title:'紧急：台风预警，明日弹性办公',content:'受台风"海燕"影响，气象台已发布橙色预警。为保障员工安全，明日（8/9）全员启动弹性办公机制，无需到岗。请保持企业微信在线，准时参加线上晨会。',level:'urgent',author:'应急管理组',date:'2026-08-08'},
+  {id:3,title:'新员工入职欢迎',content:'欢迎林悦（数据分析师）、黄超（测试工程师）于本周一正式加入星辰科技！请各部门同事协助新人快速融入团队。',level:'normal',author:'人事部',date:'2026-08-04'},
+  {id:4,title:'Q3 季度目标宣贯会',content:'定于8月12日（周三）14:00在三楼大会议室召开Q3季度目标宣贯会，请各部门负责人及项目组长准时参加，需提前准备本部门OKR草案。',level:'important',author:'管理层',date:'2026-08-06'},
+  {id:5,title:'企业邮箱系统升级通知',content:'IT部门将于本周六（8/10）22:00-次日02:00进行企业邮箱系统升级，期间邮件服务将暂停约4小时，请提前做好安排。',level:'normal',author:'IT部',date:'2026-08-07'},
+];
+
+var msgData = [
+  {id:1,name:'李娜',preview:'明天的架构评审会议材料我发你邮箱了，请查收',time:'10:32',unread:true,avatar:'李',color:'#1e4d8a'},
+  {id:2,name:'王强',preview:'OA审批模块已经部署到测试环境了，你试试看流程是否通顺',time:'09:15',unread:true,avatar:'王',color:'#3b7dd8'},
+  {id:3,name:'周婷',preview:'8月考勤异常名单已整理好，请各主管确认',time:'昨天',unread:false,avatar:'周',color:'#ef4444'},
+  {id:4,name:'孙鹏',preview:'Q3运营数据周报已更新，增长率比预期高了3个百分点',time:'昨天',unread:false,avatar:'孙',color:'#f59e0b'},
+  {id:5,name:'刘芳',preview:'新版产品需求文档v2.3已上传到协作文档，请审阅',time:'前天',unread:false,avatar:'刘',color:'#10b981'},
+  {id:6,name:'吴磊',preview:'7月财务报表已通过审计，电子版发你备份',time:'08/05',unread:false,avatar:'吴',color:'#06b6d4'},
+];
+
+// ------ localStorage 恢复 ------
+try { language = localStorage.getItem('gz_language') || 'zh'; } catch(e){}
+try { currentTheme = localStorage.getItem('gz_theme') || 'linear-gradient(135deg,#0c1f3d,#0a1628)'; } catch(e){}
+try { brightness = parseInt(localStorage.getItem('gz_brightness')) || 80; } catch(e){}
+try { fontSize = parseInt(localStorage.getItem('gz_fontsize')) || 16; } catch(e){}
+try { hasPassword = localStorage.getItem('gz_has_password') !== 'false'; } catch(e){}
+try { userPin = localStorage.getItem('gz_user_pin') || '201312'; } catch(e){}
+try { companyName = localStorage.getItem('gz_company') || '星辰科技'; } catch(e){}
+
+// ===================================================================
+// 时钟
+// ===================================================================
+function updClock(){
+  var n=new Date(),h=(''+n.getHours()).padStart(2,'0'),m=(''+n.getMinutes()).padStart(2,'0'),s=(''+n.getSeconds()).padStart(2,'0'),
+      y=n.getFullYear(),mo=(''+(n.getMonth()+1)).padStart(2,'0'),d=(''+n.getDate()).padStart(2,'0'),w=['日','一','二','三','四','五','六'];
+  var el=document.getElementById('lockTime');if(el)el.textContent=h+':'+m+':'+s;
+  el=document.getElementById('lockDate');if(el)el.textContent=y+'年'+mo+'月'+d+'日 星期'+w[n.getDay()];
+  el=document.getElementById('tbClock');if(el)el.textContent=h+':'+m;
+  el=document.getElementById('tbDate');if(el)el.textContent=y+'/'+mo+'/'+d;
+}
+setInterval(updClock,1000);updClock();
+
+// ===================================================================
+// PIN 解锁
+// ===================================================================
+buildPad();
+var lt=document.getElementById('lockTime');
+if(lt)lt.addEventListener('click',function(){var p=document.getElementById('pinPanel');if(p)p.classList.add('show');var e=document.getElementById('pinErr');if(e)e.textContent='';});
+
+function buildPad(){
+  var k=document.getElementById('pinKeypad');if(!k)return;k.innerHTML='';
+  [1,2,3,4,5,6,7,8,9,'⌫',0,'确定'].forEach(function(x){
+    var b=document.createElement('button');b.className='pin-key'+(x==='⌫'||x==='确定'?' fn':'');b.textContent=x;
+    b.onclick=function(){handleK(x);};k.appendChild(b);
+  });
+}
+
+function handleK(k){
+  if(k==='⌫')pinStr=pinStr.slice(0,-1);
+  else if(k==='确定'){if(pinStr===userPin)unlock();else{pinStr='';updDots();var e=document.getElementById('pinErr');if(e)e.textContent='密码错误';setTimeout(function(){var x=document.getElementById('pinErr');if(x)x.textContent='';},1800);return;}}
+  else if(pinStr.length<6)pinStr+=k;
+  updDots();
+}
+
+function updDots(){for(var i=0;i<6;i++){var e=document.getElementById('pd'+i);if(e)e.className='pin-dot'+(i<pinStr.length?' filled':'');}}
+
+function unlock(){
+  var p=document.getElementById('pinPanel');if(p)p.classList.remove('show');
+  var s=document.getElementById('lockScreen');if(s)s.classList.add('hidden');
+  var d=document.getElementById('desktop');if(d)d.classList.add('active');
+  showToast('欢迎回来 — '+companyName);
+}
+
+// ===================================================================
+// 开始菜单 & 搜索
+// ===================================================================
+var startBtn=document.getElementById('startBtn'),startMenu=document.getElementById('startMenu'),searchPanel=document.getElementById('searchPanel'),tbSearch=document.getElementById('tbSearch');
+if(startBtn)startBtn.addEventListener('click',function(e){e.stopPropagation();if(searchPanel)searchPanel.classList.remove('show');if(startMenu)startMenu.classList.toggle('show');});
+document.addEventListener('click',function(e){
+  if(startMenu&&startMenu.classList.contains('show')&&!startMenu.contains(e.target)&&startBtn&&!startBtn.contains(e.target))startMenu.classList.remove('show');
+  if(searchPanel&&searchPanel.classList.contains('show')&&!searchPanel.contains(e.target)&&tbSearch&&!tbSearch.contains(e.target))searchPanel.classList.remove('show');
+});
+if(tbSearch)tbSearch.addEventListener('click',function(){if(startMenu)startMenu.classList.remove('show');if(searchPanel)searchPanel.classList.add('show');var i=document.getElementById('spInput');if(i)i.focus();});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(startMenu)startMenu.classList.remove('show');if(searchPanel)searchPanel.classList.remove('show');}});
+
+// ===================================================================
+// 桌面图标
+// ===================================================================
+function initDeskIcons(){
+  var icons=[
+    {id:'contacts',icon:'👥',label:'通讯录'},
+    {id:'oa',icon:'📋',label:'OA审批'},
+    {id:'kanban',icon:'📊',label:'项目管理'},
+    {id:'announce',icon:'📢',label:'企业公告'},
+    {id:'messages',icon:'✉️',label:'内部信'},
+    {id:'attendance',icon:'⏰',label:'考勤打卡'},
+    {id:'dashboard',icon:'📈',label:'数据报表'},
+    {id:'browser',icon:'🌐',label:'企业浏览器'},
+    {id:'calendar',icon:'📅',label:'日历'},
+    {id:'calc',icon:'🧮',label:'计算器'},
+    {id:'files',icon:'💻',label:'企业云盘'},
+    {id:'settings',icon:'⚙️',label:'系统设置'},
+    {id:'appstore',icon:'🛒',label:'应用商店'},
+  ];
+  var c=document.getElementById('deskIcons');if(!c)return;c.innerHTML='';
+  icons.forEach(function(a){var d=document.createElement('div');d.className='desk-icon';d.onclick=function(){openWin(a.id);};d.innerHTML='<div class="di-img" style="background:linear-gradient(135deg,#1e4d8a,#2a6cb8)">'+a.icon+'</div><div class="di-label">'+a.label+'</div>';c.appendChild(d);});
+  Object.keys(installedAppsData).forEach(function(id){var app=installedAppsData[id];var d=document.createElement('div');d.className='desk-icon';d.setAttribute('data-app-id',id);d.onclick=function(){openWin(id);};d.innerHTML='<div class="di-img" style="background:linear-gradient(135deg,#1e4d8a,#2a6cb8)">'+app.icon+'</div><div class="di-label">'+app.name+'</div>';c.appendChild(d);});
+}
+initDeskIcons();
+
+// ===================================================================
+// 开始菜单
+// ===================================================================
+function initStartMenu(){
+  var items=[
+    {id:'contacts',icon:'👥',label:'通讯录'},{id:'oa',icon:'📋',label:'OA审批'},
+    {id:'kanban',icon:'📊',label:'项目管理'},{id:'announce',icon:'📢',label:'企业公告'},
+    {id:'messages',icon:'✉️',label:'内部信'},{id:'attendance',icon:'⏰',label:'考勤打卡'},
+    {id:'dashboard',icon:'📈',label:'数据报表'},{id:'browser',icon:'🌐',label:'企业浏览器'},
+    {id:'calendar',icon:'📅',label:'日历'},{id:'calc',icon:'🧮',label:'计算器'},
+    {id:'files',icon:'💻',label:'企业云盘'},{id:'settings',icon:'⚙️',label:'系统设置'},
+    {id:'appstore',icon:'🛒',label:'应用商店'},
+  ];
+  var c=document.getElementById('smPinned');if(!c)return;c.innerHTML='';
+  items.forEach(function(a){c.innerHTML+='<div class="sm-app" onclick="openWin(\''+a.id+'\');startMenu.classList.remove(\'show\')"><div class="sa-img" style="background:linear-gradient(135deg,#1e4d8a,#2a6cb8)">'+a.icon+'</div><div class="sa-label">'+a.label+'</div></div>';});
+}
+initStartMenu();
+
+// ===================================================================
+// 窗口管理
+// ===================================================================
+function openWin(id){
+  if(startMenu)startMenu.classList.remove('show');
+  if(searchPanel)searchPanel.classList.remove('show');
+  var w=document.getElementById('win-'+id);
+  if(w){w.classList.remove('maximized');w.dataset.maximized='false';w.style.left=w.dataset.origLeft||'60px';w.style.top=w.dataset.origTop||'80px';w.style.width=w.dataset.origWidth||'400px';w.style.height=w.dataset.origHeight||'560px';renderWinContent(id);w.style.zIndex=++zIdx;w.classList.add('show');return;}
+  var win=document.createElement('div');win.className='win-window show';win.id='win-'+id;win.style.zIndex=++zIdx;win.dataset.maximized='false';win.style.left='60px';win.style.top='80px';win.style.width='420px';win.style.height='560px';
+  var titles={contacts:'企业通讯录',oa:'OA审批',kanban:'项目管理',announce:'企业公告',messages:'内部信',attendance:'考勤打卡',dashboard:'数据报表',browser:'企业浏览器',calendar:'日历',calc:'计算器',files:'企业云盘',settings:'系统设置',appstore:'应用商店'};
+  win.innerHTML='<div class="win-titlebar" data-drag="'+id+'"><button class="win-ctrl close" onclick="closeWin(\''+id+'\')"></button><button class="win-ctrl min" onclick="minimizeWin(\''+id+'\')"></button><button class="win-ctrl max" onclick="toggleMaximize(\''+id+'\')">⛶</button><span class="win-title">'+(titles[id]||installedAppsData[id]&&installedAppsData[id].name||id)+'</span></div><div class="win-body" id="wb-'+id+'"></div>';
+  document.getElementById('winContainer').appendChild(win);makeDrag(win.querySelector('.win-titlebar'),win);renderWinContent(id);
+}
+
+function closeWin(id){var w=document.getElementById('win-'+id);if(w){w.classList.remove('show','maximized');w.dataset.maximized='false';}}
+function minimizeWin(id){closeWin(id);}
+function toggleMaximize(id){var w=document.getElementById('win-'+id);if(!w)return;if(w.dataset.maximized==='true'){w.dataset.maximized='false';w.classList.remove('maximized');w.style.left=w.dataset.origLeft||'60px';w.style.top=w.dataset.origTop||'80px';w.style.width=w.dataset.origWidth||'400px';w.style.height=w.dataset.origHeight||'560px';}else{w.dataset.origLeft=w.style.left||'60px';w.dataset.origTop=w.style.top||'80px';w.dataset.origWidth=w.style.width||'400px';w.dataset.origHeight=w.style.height||'560px';w.dataset.maximized='true';w.classList.add('maximized');}}
+
+function makeDrag(bar,win){
+  var dx,dy,d=false;if(!bar)return;
+  bar.addEventListener('mousedown',function(e){if(win.dataset.maximized==='true')return;d=true;dx=e.clientX-win.offsetLeft;dy=e.clientY-win.offsetTop;win.style.zIndex=++zIdx;e.preventDefault();});
+  document.addEventListener('mousemove',function(e){if(d){win.style.left=(e.clientX-dx)+'px';win.style.top=(e.clientY-dy)+'px';}});
+  document.addEventListener('mouseup',function(){d=false;});
+  bar.addEventListener('touchstart',function(e){if(win.dataset.maximized==='true')return;d=true;var t=e.touches[0];dx=t.clientX-win.offsetLeft;dy=t.clientY-win.offsetTop;win.style.zIndex=++zIdx;},{passive:true});
+  bar.addEventListener('touchmove',function(e){if(d){var t=e.touches[0];win.style.left=(t.clientX-dx)+'px';win.style.top=(t.clientY-dy)+'px';e.preventDefault();}},{passive:false});
+  bar.addEventListener('touchend',function(){d=false;});
+}
+
+// ===================================================================
+// 窗口内容渲染
+// ===================================================================
+function renderWinContent(id){
+  var b=document.getElementById('wb-'+id);if(!b)return;
+
+  // ------ 企业通讯录 ------
+  if(id==='contacts'){
+    var html='<div class="contact-search"><input type="text" placeholder="🔍 搜索同事姓名/部门..." oninput="filterContacts(this.value)"></div><div id="contactList">';
+    var depts={};
+    contactsData.forEach(function(c){if(!depts[c.dept])depts[c.dept]=[];depts[c.dept].push(c);});
+    Object.keys(depts).forEach(function(d){
+      html+='<div class="contact-dept">'+d+'</div>';
+      depts[d].forEach(function(c){
+        html+='<div class="contact-item" onclick="callContact(\''+c.phone+'\')"><div class="contact-avatar" style="background:'+c.color+'">'+c.avatar+'</div><div class="contact-info"><div class="contact-name">'+c.name+'</div><div class="contact-pos">'+c.pos+'</div></div><div class="contact-phone">📞</div></div>';
+      });
+    });
+    html+='</div>';
+    b.innerHTML=html;
+  }
+
+  // ------ OA 审批 ------
+  else if(id==='oa'){
+    window._oaTab='pending';
+    renderOA(b);
+  }
+
+  // ------ 项目管理/看板 ------
+  else if(id==='kanban'){
+    renderKanban(b);
+  }
+
+  // ------ 企业公告 ------
+  else if(id==='announce'){
+    renderAnnounce(b);
+  }
+
+  // ------ 内部信 ------
+  else if(id==='messages'){
+    var html='<div class="msg-list">';
+    msgData.forEach(function(m){
+      html+='<div class="msg-item '+(m.unread?'unread':'')+'" onclick="readMsg('+m.id+')"><div class="msg-avatar" style="background:'+m.color+'">'+m.avatar+'</div><div class="msg-body"><div class="msg-header"><span class="msg-name">'+m.name+'</span><span class="msg-time">'+m.time+'</span></div><div class="msg-preview">'+(m.unread?'<b>':'')+m.preview+(m.unread?'</b>':'')+'</div></div>'+(m.unread?'<div class="msg-unread-dot"></div>':'')+'</div>';
+    });
+    html+='</div>';
+    b.innerHTML=html;
+  }
+
+  // ------ 考勤打卡 ------
+  else if(id==='attendance'){
+    var now=new Date();
+    var clockStr=(''+now.getHours()).padStart(2,'0')+':'+(''+now.getMinutes()).padStart(2,'0');
+    var today=now.getFullYear()+'-'+(''+(now.getMonth()+1)).padStart(2,'0')+'-'+(''+now.getDate()).padStart(2,'0');
+    var checkedIn=localStorage.getItem('gz_att_'+today)==='true';
+    var checkInTime=localStorage.getItem('gz_att_time_'+today)||'09:00';
+    var statusText=checkedIn?'✅ 今日已打卡（'+checkInTime+'）':'⏰ 尚未打卡';
+    var btnText=checkedIn?'已打卡':'上班打卡';
+    var btnDisabled=checkedIn?'disabled style="opacity:.5;cursor:default"':'';
+    b.innerHTML=
+      '<div class="attendance-center">'+
+        '<div class="attendance-clock" id="attClock">'+clockStr+'</div>'+
+        '<div class="attendance-date">'+today+' 星期五</div>'+
+        '<button class="attendance-btn" id="attBtn" onclick="doAttendance()" '+btnDisabled+'>'+
+          '<span class="clock-icon">⏰</span><span id="attBtnText">'+btnText+'</span></button>'+
+        '<div class="attendance-status" id="attStatus">'+(checkedIn?'<span style="color:#10b981">✔</span> '+statusText:'<span style="color:#6a82a0">○ 等待打卡</span>')+'</div>'+
+        '<div class="attendance-history">'+
+          '<div style="font-size:13px;color:#6a82a0;margin-bottom:8px;padding:0 4px">本周考勤</div>'+
+          '<div class="attendance-row"><span>周一 8/4</span><span style="color:#10b981">09:02 ✓</span></div>'+
+          '<div class="attendance-row"><span>周二 8/5</span><span style="color:#10b981">08:55 ✓</span></div>'+
+          '<div class="attendance-row"><span>周三 8/6</span><span style="color:#10b981">09:01 ✓</span></div>'+
+          '<div class="attendance-row"><span>周四 8/7</span><span style="color:#10b981">08:48 ✓</span></div>'+
+          '<div class="attendance-row"><span>今日 8/8</span><span style="color:'+(checkedIn?'#10b981':'#fbbf24')+'">'+(checkedIn?checkInTime+' ✓':'待打卡')+'</span></div>'+
+        '</div></div>';
+    setInterval(function(){var el=document.getElementById('attClock');if(el){var n=new Date();el.textContent=(''+n.getHours()).padStart(2,'0')+':'+(''+n.getMinutes()).padStart(2,'0');}},30000);
+  }
+
+  // ------ 数据报表 ------
+  else if(id==='dashboard'){
+    b.innerHTML=
+      '<div class="dashboard-grid">'+
+        '<div class="dash-card"><div class="dash-label">本月营收</div><div class="dash-value">¥2,847万</div><div class="dash-change up">↑ 12.5% 同比</div><div class="dash-chart" id="chart1"></div></div>'+
+        '<div class="dash-card"><div class="dash-label">活跃客户</div><div class="dash-value">1,286</div><div class="dash-change up">↑ 8.3% 环比</div><div class="dash-chart" id="chart2"></div></div>'+
+        '<div class="dash-card"><div class="dash-label">项目完成率</div><div class="dash-value">87%</div><div class="dash-change up">↑ 5.2% 环比</div><div class="dash-chart" id="chart3"></div></div>'+
+        '<div class="dash-card"><div class="dash-label">本月支出</div><div class="dash-value">¥1,562万</div><div class="dash-change down">↓ 3.1% 同比</div><div class="dash-chart" id="chart4"></div></div>'+
+        '<div class="dash-card full"><div class="dash-label">Q3 营收趋势（周）</div><div class="dash-chart-line"><svg viewBox="0 0 300 60" preserveAspectRatio="none"><polyline points="0,45 50,38 100,42 150,28 200,32 250,18 300,22" fill="none" stroke="#4a90d9" stroke-width="2"/><polyline points="0,50 50,48 100,45 150,40 200,35 250,30 300,25" fill="none" stroke="#10b981" stroke-width="1.5" stroke-dasharray="3,2"/></svg></div><div style="display:flex;justify-content:space-between;font-size:11px;color:#6a82a0;margin-top:4px"><span>W1</span><span>W2</span><span>W3</span><span>W4</span><span>W5</span><span>W6</span><span>W7</span></div></div>'+
+        '<div class="dash-card full"><div class="dash-label">部门业绩排行</div><div style="margin-top:10px">'+
+          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="font-size:12px;color:#a0b8d8;width:50px">技术部</span><div style="flex:1;height:8px;background:#1a3050;border-radius:4px;overflow:hidden"><div style="width:92%;height:100%;background:linear-gradient(90deg,#4a90d9,#2a6cb8);border-radius:4px"></div></div><span style="font-size:12px;color:#e0e8f0;width:40px">92%</span></div>'+
+          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="font-size:12px;color:#a0b8d8;width:50px">市场部</span><div style="flex:1;height:8px;background:#1a3050;border-radius:4px;overflow:hidden"><div style="width:85%;height:100%;background:linear-gradient(90deg,#f59e0b,#fbbf24);border-radius:4px"></div></div><span style="font-size:12px;color:#e0e8f0;width:40px">85%</span></div>'+
+          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="font-size:12px;color:#a0b8d8;width:50px">运营部</span><div style="flex:1;height:8px;background:#1a3050;border-radius:4px;overflow:hidden"><div style="width:78%;height:100%;background:linear-gradient(90deg,#10b981,#34d399);border-radius:4px"></div></div><span style="font-size:12px;color:#e0e8f0;width:40px">78%</span></div>'+
+          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="font-size:12px;color:#a0b8d8;width:50px">设计部</span><div style="flex:1;height:8px;background:#1a3050;border-radius:4px;overflow:hidden"><div style="width:71%;height:100%;background:linear-gradient(90deg,#a855f7,#c084fc);border-radius:4px"></div></div><span style="font-size:12px;color:#e0e8f0;width:40px">71%</span></div>'+
+          '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;color:#a0b8d8;width:50px">人事部</span><div style="flex:1;height:8px;background:#1a3050;border-radius:4px;overflow:hidden"><div style="width:65%;height:100%;background:linear-gradient(90deg,#ef4444,#f87171);border-radius:4px"></div></div><span style="font-size:12px;color:#e0e8f0;width:40px">65%</span></div>'+
+        '</div></div>'+
+      '</div>';
+    // 简单柱状图
+    setTimeout(function(){
+      for(var i=1;i<=4;i++){
+        var c=document.getElementById('chart'+i);if(!c)continue;
+        var bars='';for(var j=0;j<12;j++){var h=Math.random()*50+10;bars+='<div class="dash-bar" style="height:'+h+'px"></div>';}
+        c.innerHTML=bars;
+      }
+    },50);
+  }
+
+  // ------ 浏览器 ------
+  else if(id==='browser'){
+    b.innerHTML='<div class="browser-bar"><input value="" id="bUrl" placeholder="输入网址或搜索内容..."><button onclick="navigateBrowser()">前往</button></div><div class="browser-frame"><iframe id="bIframe" src="https://www.baidu.com"></iframe></div>';
+    var bu=document.getElementById('bUrl');if(bu)bu.onkeydown=function(e){if(e.key==='Enter')navigateBrowser();};
+  }
+
+  // ------ 日历 ------
+  else if(id==='calendar'){
+    var now=new Date(),cy=now.getFullYear(),cm=now.getMonth();
+    function renderCal(){
+      var days=['日','一','二','三','四','五','六'],fd=new Date(cy,cm,1).getDay(),lm=new Date(cy,cm+1,0).getDate(),pm=new Date(cy,cm,0).getDate();
+      var html='<div class="cal-box"><div class="cal-hd"><button onclick="changeCalMonth(-1)">◀</button><span style="font-size:14px;font-weight:600;color:#e0e8f0">'+cy+'年 '+(cm+1)+'月</span><button onclick="changeCalMonth(1)">▶</button></div><div class="cal-grid">';
+      for(var i=0;i<days.length;i++)html+='<div class="cd-head">'+days[i]+'</div>';
+      for(var i=fd-1;i>=0;i--)html+='<div class="cd-day other">'+(pm-fd+i+1)+'</div>';
+      for(var i=1;i<=lm;i++){var tc=(cy===now.getFullYear()&&cm===now.getMonth()&&i===now.getDate())?' today':'';html+='<div class="cd-day'+tc+'">'+(i<10?'&nbsp;'+i:i);if(i===8||i===12||i===25)html+='<div class="cal-event-dot"></div>';html+='</div>';}
+      var rm=42-fd-lm;for(var i=1;i<=rm;i++)html+='<div class="cd-day other">'+i+'</div>';
+      html+='</div><div style="margin-top:12px;padding:10px;background:rgba(74,144,217,.06);border-radius:8px"><div style="font-size:13px;color:#4a90d9;font-weight:600;margin-bottom:6px">📌 本月企业日程</div><div style="font-size:12px;color:#a0b8d8;line-height:1.8">• 8/12 Q3目标宣贯会<br>• 8/15 全员培训日<br>• 8/25 中秋节前团建<br>• 8/28 产品发布会</div></div></div>';
+      b.innerHTML=html;
+    }
+    window.changeCalMonth=function(dir){cm+=dir;if(cm>11){cm=0;cy++;}if(cm<0){cm=11;cy--;}renderCal();};
+    renderCal();
+  }
+
+  // ------ 计算器 ------
+  else if(id==='calc'){
+    var d='0',p='',o='',r=false;
+    b.innerHTML='<div class="calc-display" id="cd">0</div><div class="calc-keys">'+[['C','±','%','÷'],['7','8','9','×'],['4','5','6','-'],['1','2','3','+'],['0','.','=']].map(function(row){return row.map(function(k){var c='c-key';if(k==='C'||k==='±'||k==='%')c+=' fn';if(k==='÷'||k==='×'||k==='-'||k==='+'||k==='=')c+=' op';if(k==='0')c+=' zero';return '<button class="'+c+'" data-k="'+k+'">'+k+'</button>';}).join('');}).join('')+'</div>';
+    b.querySelectorAll('[data-k]').forEach(function(el){el.onclick=function(){var k=el.dataset.k;if(k>='0'&&k<='9'){d=r?k:(d==='0'?'':d)+k;r=false;}else if(k==='.'){if(r){d='0';r=false;}if(d.indexOf('.')===-1)d+='.';}else if(k==='C'){d='0';p='';o='';}else if(k==='±'){d=d.charAt(0)==='-'?d.slice(1):'-'+d;}else if(k==='%'){d=String(Number(d)/100);}else if(k==='='){if(p&&o){d=String(calc(+p,+d,o));p='';o='';r=true;}}else{if(p&&o&&!r){d=String(calc(+p,+d,o));}p=d;o=k;r=true;}var cd=document.getElementById('cd');if(cd)cd.textContent=d.length>12?d.slice(0,12):d;};});
+    function calc(a,b,op){if(op==='+')return a+b;if(op==='-')return a-b;if(op==='×')return a*b;if(op==='÷')return b===0?'Err':a/b;return b;}
+  }
+
+  // ------ 企业云盘 ------
+  else if(id==='files'){
+    b.innerHTML='<div class="fm-path">企业云盘 > 内部存储</div><div class="fm-list">'+
+      '<div class="fm-item" onclick="openDrive(\'docs\')"><span class="fm-icon">📁</span> 公司文档</div>'+
+      '<div class="fm-item" onclick="openDrive(\'finance\')"><span class="fm-icon">📁</span> 财务报表</div>'+
+      '<div class="fm-item" onclick="openDrive(\'hr\')"><span class="fm-icon">📁</span> 人事档案</div>'+
+      '<div class="fm-item" onclick="openDrive(\'project\')"><span class="fm-icon">📁</span> 项目资料</div>'+
+      '<div class="fm-item" onclick="openDrive(\'shared\')"><span class="fm-icon">📁</span> 共享区</div>'+
+      '</div><div id="fileContent" style="margin-top:12px;color:#6a82a0;padding:0 4px">请选择文件夹</div>';
+  }
+
+  // ------ 设置 ------
+  else if(id==='settings'){
+    b.innerHTML='<ul class="settings-list" id="settingsList"></ul><div class="settings-content-area" id="settingsContent" style="display:none"></div>';
+    renderSettingsHome();
+  }
+
+  // ------ 应用商店 ------
+  else if(id==='appstore'){
+    b.innerHTML='<div class="store-search"><input type="text" placeholder="搜索企业应用" id="storeSearch" oninput="filterStore(this.value)"></div><div class="store-list" id="storeList">'+renderStoreItems('')+'</div>';
+  }
+
+  // ------ 用户安装应用 ------
+  else if(installedAppsData[id]){
+    b.innerHTML='<div class="browser-frame" style="position:relative;flex:1;min-height:0"><iframe src="'+installedAppsData[id].url+'" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none"></iframe></div>';
+  }
+}
+
+// ===================================================================
+// 浏览器导航
+// ===================================================================
+function navigateBrowser(){
+  var u=document.getElementById('bUrl').value.trim();if(!u)return;
+  var iframe=document.getElementById('bIframe');
+  if(/^https?:\/\//i.test(u))iframe.src=u;
+  else if(/^[\w-]+\.[\w-]+\./.test(u)||/\.\w{2,}$/.test(u))iframe.src='https://'+u;
+  else iframe.src='https://www.baidu.com/s?wd='+encodeURIComponent(u);
+}
+
+// ===================================================================
+// 通讯录搜索
+// ===================================================================
+function filterContacts(q){
+  q=q.toLowerCase();
+  var html='';
+  var filtered=contactsData.filter(function(c){return c.name.toLowerCase().indexOf(q)!==-1||c.dept.toLowerCase().indexOf(q)!==-1||c.pos.toLowerCase().indexOf(q)!==-1;});
+  var depts={};
+  filtered.forEach(function(c){if(!depts[c.dept])depts[c.dept]=[];depts[c.dept].push(c);});
+  Object.keys(depts).forEach(function(d){
+    html+='<div class="contact-dept">'+d+'</div>';
+    depts[d].forEach(function(c){
+      html+='<div class="contact-item" onclick="callContact(\''+c.phone+'\')"><div class="contact-avatar" style="background:'+c.color+'">'+c.avatar+'</div><div class="contact-info"><div class="contact-name">'+c.name+'</div><div class="contact-pos">'+c.pos+'</div></div><div class="contact-phone">📞</div></div>';
+    });
+  });
+  if(filtered.length===0)html='<div style="text-align:center;color:#6a82a0;padding:20px">未找到匹配同事</div>';
+  var list=document.getElementById('contactList');if(list)list.innerHTML=html;
+}
+
+function callContact(phone){showToast('正在呼叫 '+phone+' ...');}
+
+// ===================================================================
+// OA 审批
+// ===================================================================
+function renderOA(b){
+  var tabs=[{id:'pending',label:'待审批'},{id:'approved',label:'已通过'},{id:'rejected',label:'已驳回'}];
+  var html='<div class="oa-tabs">';
+  tabs.forEach(function(t){html+='<button class="oa-tab '+(window._oaTab===t.id?'active':'')+'" onclick="setOATab(\''+t.id+'\')">'+t.label+'</button>';});
+  html+='</div><div class="oa-list" id="oaList"></div><button class="oa-new-btn" onclick="showToast(\'新建审批功能开发中\')">＋ 新建审批</button>';
+  b.innerHTML=html;
+  renderOAList();
+}
+
+function setOATab(tab){window._oaTab=tab;var tabs=document.querySelectorAll('.oa-tab');tabs.forEach(function(t){t.classList.remove('active');});event.target.classList.add('active');renderOAList();}
+
+function renderOAList(){
+  var list=document.getElementById('oaList');if(!list)return;
+  var filtered=oaData.filter(function(o){return o.status===window._oaTab;});
+  if(filtered.length===0){list.innerHTML='<div style="text-align:center;color:#6a82a0;padding:30px">暂无'+window._oaTab+'的审批</div>';return;}
+  var html='';
+  filtered.forEach(function(o){
+    html+='<div class="oa-card"><div class="oa-card-header"><span class="oa-type">📄 '+o.type+'</span><span class="oa-status '+o.status+'">'+(o.status==='pending'?'待审批':o.status==='approved'?'已通过':'已驳回')+'</span></div><div class="oa-detail">'+o.detail+'</div>'+(o.amount?'<div style="font-size:13px;color:#4a90d9;margin-top:4px">金额：'+o.amount+'</div>':'')+'<div class="oa-meta"><span>申请人：'+o.applicant+'</span><span>'+o.date+'</span></div>'+(o.status==='pending'?'<div class="oa-actions"><button class="oa-btn approve" onclick="approveOA('+o.id+',true)">✓ 通过</button><button class="oa-btn reject" onclick="approveOA('+o.id+',false)">✗ 驳回</button></div>':'')+'</div>';
+  });
+  list.innerHTML=html;
+}
+
+function approveOA(id,approved){
+  oaData=oaData.map(function(o){if(o.id===id)o.status=approved?'approved':'rejected';return o;});
+  renderOAList();
+  showToast(approved?'已通过审批':'已驳回审批');
+}
+
+// ===================================================================
+// 项目管理看板
+// ===================================================================
+function renderKanban(b){
+  var cols=[{id:'todo',label:'待办'},{id:'doing',label:'进行中'},{id:'review',label:'待评审'},{id:'done',label:'已完成'}];
+  var html='<div class="kanban-bar"><span class="kanban-title">📊 项目看板 — '+companyName+'</span><button class="kanban-add" onclick="showToast(\'新建任务功能开发中\')">＋ 新建</button></div><div class="kanban-board">';
+  cols.forEach(function(col){
+    var cards=kanbanData[col.id]||[];
+    html+='<div class="kanban-col"><div class="kanban-col-header"><span>'+col.label+'</span><span class="kanban-col-count">'+cards.length+'</span></div><div class="kanban-cards" id="kc-'+col.id+'">';
+    cards.forEach(function(c){
+      html+='<div class="kanban-card" draggable="true" ondragstart="dragCard(event,\''+col.id+'\','+c.id+')"><div class="kanban-card-title">'+c.title+'</div><div class="kanban-card-desc">'+c.desc+'</div><div class="kanban-card-footer"><span class="kanban-card-tag '+c.tag+'">'+c.tagLabel+'</span><span class="kanban-card-priority">'+(c.priority==='高'?'🔴 高':c.priority==='中'?'🟡 中':'🟢 低')+'</span></div><div style="display:flex;justify-content:flex-end;margin-top:6px"><div class="kanban-card-assignee" style="background:'+c.color+'">'+c.avatar+'</div></div></div>';
+    });
+    html+='</div></div>';
+  });
+  html+='</div>';
+  b.innerHTML=html;
+}
+
+// ===================================================================
+// 企业公告
+// ===================================================================
+function renderAnnounce(b){
+  var html='<div class="announce-list">';
+  announceData.forEach(function(a){
+    var badge=a.level==='urgent'?'<span class="announce-badge urgent">紧急</span>':a.level==='important'?'<span class="announce-badge important">重要</span>':'<span class="announce-badge normal">通知</span>';
+    html+='<div class="announce-card '+a.level+'" onclick="readAnnounce('+a.id+')"><div class="announce-title">'+badge+a.title+'</div><div class="announce-content">'+a.content.substring(0,60)+(a.content.length>60?'...':'')+'</div><div class="announce-meta"><span>📢 '+a.author+'</span><span>📅 '+a.date+'</span></div></div>';
+  });
+  html+='</div><button class="announce-new-btn" onclick="showToast(\'发布公告功能开发中\')">＋ 发布公告</button>';
+  b.innerHTML=html;
+}
+
+function readAnnounce(id){
+  var a=announceData.find(function(x){return x.id===id;});if(!a)return;
+  showToast('已读：'+a.title);
+}
+
+// ===================================================================
+// 内部信
+// ===================================================================
+function readMsg(id){
+  var m=msgData.find(function(x){return x.id===id;});if(!m)return;
+  m.unread=false;
+  var b=document.getElementById('wb-messages');if(b)renderWinContent('messages');
+  showToast('已读消息：'+m.name);
+}
+
+// ===================================================================
+// 考勤打卡
+// ===================================================================
+function doAttendance(){
+  var now=new Date();
+  var today=now.getFullYear()+'-'+(''+(now.getMonth()+1)).padStart(2,'0')+'-'+(''+now.getDate()).padStart(2,'0');
+  var time=(''+now.getHours()).padStart(2,'0')+':'+(''+now.getMinutes()).padStart(2,'0');
+  localStorage.setItem('gz_att_'+today,'true');
+  localStorage.setItem('gz_att_time_'+today,time);
+  var btn=document.getElementById('attBtn');if(btn){btn.disabled=true;btn.style.opacity='.5';btn.style.cursor='default';}
+  var bt=document.getElementById('attBtnText');if(bt)bt.textContent='已打卡';
+  var st=document.getElementById('attStatus');if(st)st.innerHTML='<span style="color:#10b981">✔</span> ✅ 打卡成功（'+time+'）';
+  showToast('打卡成功！时间：'+time);
+}
+
+// ===================================================================
+// 文件管理
+// ===================================================================
+function openDrive(type){
+  var cont=document.getElementById('fileContent');if(!cont)return;
+  var data={
+    docs:{title:'公司文档',items:[{n:'2026年战略规划.pdf',s:'2.4MB'},{n:'员工手册v3.2.docx',s:'856KB'},{n:'企业文化手册.pdf',s:'5.1MB'},{n:'会议纪要-8月.docx',s:'124KB'}]},
+    finance:{title:'财务报表',items:[{n:'2026年7月损益表.xlsx',s:'98KB'},{n:'Q2现金流量表.xlsx',s:'112KB'},{n:'年度预算方案.xlsx',s:'245KB'}]},
+    hr:{title:'人事档案',items:[{n:'员工花名册.xlsx',s:'156KB'},{n:'考勤汇总-7月.xlsx',s:'89KB'},{n:'薪酬方案-2026.docx',s:'67KB'}]},
+    project:{title:'项目资料',items:[{n:'OA系统需求文档.docx',s:'1.2MB'},{n:'官网改版设计方案.pptx',s:'8.7MB'},{n:'Q3产品路线图.xlsx',s:'203KB'}]},
+    shared:{title:'共享区',items:[{n:'团队建设照片.zip',s:'24MB'},{n:'客户名录.xlsx',s:'178KB'},{n:'供应商资料夹',s:'—'}]},
+  };
+  var d=data[type];if(!d){cont.innerHTML='<div style="color:#6a82a0">空文件夹</div>';return;}
+  var html='<div style="color:#4a90d9;margin-bottom:8px">📁 '+d.title+'</div><div class="fm-list">';
+  d.items.forEach(function(f){html+='<div class="fm-item"><span class="fm-icon">📄</span> '+f.n+' <span style="margin-left:auto;font-size:12px;color:#6a82a0">'+f.s+'</span></div>';});
+  html+='</div>';cont.innerHTML=html;
+}
+
+// ===================================================================
+// 设置
+// ===================================================================
+function renderSettingsHome(){
+  var b=document.getElementById('settingsList'),c=document.getElementById('settingsContent');if(!b||!c)return;
+  b.style.display='block';c.style.display='none';
+  var zh=language==='zh';
+  b.innerHTML=
+    '<li class="settings-group"><div class="settings-group-title">企业信息</div>'+
+      '<div class="settings-item" onclick="renderSettingsSub(\'company\')"><div class="item-left"><span class="item-icon">🏢</span><span class="item-text">企业信息</span></div><span class="item-value">'+companyName+'</span></div>'+
+      '<div class="settings-item" onclick="renderSettingsSub(\'account\')"><div class="item-left"><span class="item-icon">👤</span><span class="item-text">账户管理</span></div><span class="item-arrow">›</span></div>'+
+    '</li>'+
+    '<li class="settings-group"><div class="settings-group-title">显示</div>'+
+      '<div class="settings-item" onclick="renderSettingsSub(\'display\')"><div class="item-left"><span class="item-icon">🔆</span><span class="item-text">显示</span></div><span class="item-arrow">›</span></div>'+
+    '</li>'+
+    '<li class="settings-group"><div class="settings-group-title">通用</div>'+
+      '<div class="settings-item" onclick="renderSettingsSub(\'language\')"><div class="item-left"><span class="item-icon">🌐</span><span class="item-text">语言</span></div><span class="item-arrow">›</span></div>'+
+      '<div class="settings-item" onclick="renderSettingsSub(\'storage\')"><div class="item-left"><span class="item-icon">💾</span><span class="item-text">存储空间</span></div><span class="item-arrow">›</span></div>'+
+      '<div class="settings-item" onclick="renderSettingsSub(\'apps\')"><div class="item-left"><span class="item-icon">📱</span><span class="item-text">应用管理</span></div><span class="item-value">'+Object.keys(installedAppsData).length+' 个</span></div>'+
+      '<div class="settings-item" onclick="renderSettingsSub(\'security\')"><div class="item-left"><span class="item-icon">🔒</span><span class="item-text">安全</span></div><span class="item-arrow">›</span></div>'+
+    '</li>'+
+    '<li class="settings-group"><div class="settings-group-title">个性化</div>'+
+      '<div class="settings-item" onclick="renderSettingsSub(\'theme\')"><div class="item-left"><span class="item-icon">🎨</span><span class="item-text">主题</span></div><span class="item-arrow">›</span></div>'+
+    '</li>'+
+    '<li class="settings-group"><div class="settings-group-title">关于</div>'+
+      '<div class="settings-item" onclick="renderSettingsSub(\'about\')"><div class="item-left"><span class="item-icon">ℹ️</span><span class="item-text">关于系统</span></div><span class="item-arrow">›</span></div>'+
+    '</li>';
+}
+
+function renderSettingsSub(page){
+  var list=document.getElementById('settingsList'),content=document.getElementById('settingsContent');if(!list||!content)return;
+  list.style.display='none';content.style.display='block';
+  var zh=language==='zh';
+
+  if(page==='company'){
+    content.innerHTML='<div class="settings-back" onclick="renderSettingsHome()">← 返回</div><div class="settings-content-area">'+
+      '<div style="text-align:center;padding:20px 0"><div style="font-size:48px">🏢</div><div style="font-size:20px;font-weight:600;color:#e0e8f0;margin-top:8px">'+companyName+'</div><div style="font-size:13px;color:#6a82a0;margin-top:4px">企业ID：XZKJ-2026-001</div></div>'+
+      '<div class="settings-item" style="border-radius:8px;margin-bottom:8px"><span class="item-text">企业名称</span><span class="item-value">'+companyName+'</span></div>'+
+      '<div class="settings-item" style="border-radius:8px;margin-bottom:8px"><span class="item-text">管理员</span><span class="item-value">张伟（CEO）</span></div>'+
+      '<div class="settings-item" style="border-radius:8px;margin-bottom:8px"><span class="item-text">员工数</span><span class="item-value">86 人</span></div>'+
+      '<div class="settings-item" style="border-radius:8px;margin-bottom:8px"><span class="item-text">部门数</span><span class="item-value">6 个</span></div>'+
+      '<div class="settings-item" style="border-radius:8px;margin-bottom:8px"><span class="item-text">企业域名</span><span class="item-value">@xingchen.com</span></div>'+
+      '<button class="sec-btn primary" style="margin-top:16px" onclick="editCompany()">修改企业信息</button></div>';
+  }
+  else if(page==='account'){
+    content.innerHTML='<div class="settings-back" onclick="renderSettingsHome()">← 返回</div><div class="settings-content-area">'+
+      '<div style="text-align:center;padding:16px 0"><div style="width:64px;height:64px;border-radius:50%;background:#2a6cb8;display:inline-flex;align-items:center;justify-content:center;font-size:28px;color:#fff;font-weight:600">张</div><div style="font-size:18px;font-weight:600;color:#e0e8f0;margin-top:8px">张伟</div><div style="font-size:13px;color:#6a82a0">CEO / 总经理 · '+companyName+'</div></div>'+
+      '<div class="settings-item" style="border-radius:8px;margin-bottom:8px"><span class="item-text">工号</span><span class="item-value">XZ-0001</span></div>'+
+      '<div class="settings-item" style="border-radius:8px;margin-bottom:8px"><span class="item-text">邮箱</span><span class="item-value">zhangwei@xingchen.com</span></div>'+
+      '<div class="settings-item" style="border-radius:8px;margin-bottom:8px"><span class="item-text">手机号</span><span class="item-value">138-0000-0001</span></div>'+
+      '<div class="settings-item" style="border-radius:8px;margin-bottom:8px"><span class="item-text">入职日期</span><span class="item-value">2020-03-15</span></div>'+
+      '<div class="settings-item" style="border-radius:8px;margin-bottom:8px"><span class="item-text">权限等级</span><span class="item-value" style="color:#fbbf24">★★★★★ 管理员</span></div></div>';
+  }
+  else if(page==='display'){
+    content.innerHTML='<div class="settings-back" onclick="renderSettingsHome()">← 返回</div><div class="settings-content-area">'+
+      '<div class="slider-row"><label>字体大小</label><input type="range" min="12" max="24" value="'+fontSize+'" oninput="setFontSize(this.value)"></div>'+
+      '<div class="slider-row"><label>亮度</label><input type="range" min="20" max="100" value="'+brightness+'" oninput="setBrightness(this.value)"></div></div>';
+  }
+  else if(page==='language'){
+    content.innerHTML='<div class="settings-back" onclick="renderSettingsHome()">← 返回</div><div class="settings-content-area">'+
+      '<div class="lang-option '+(language==='zh'?'active':'')+'" onclick="setLanguage(\'zh\',this)"><span>简体中文</span><span class="check">✓</span></div>'+
+      '<div class="lang-option '+(language==='en'?'active':'')+'" onclick="setLanguage(\'en\',this)"><span>English</span><span class="check">✓</span></div></div>';
+  }
+  else if(page==='theme'){
+    var themes=[
+      {n:'深蓝商务',nEn:'Navy Business',c:'linear-gradient(135deg,#0c1f3d,#0a1628)'},
+      {n:'午夜蓝',nEn:'Midnight Blue',c:'linear-gradient(135deg,#0f1f3d,#162e50)'},
+      {n:'企业灰蓝',nEn:'Corporate Blue',c:'linear-gradient(135deg,#1a2a40,#243b5e)'},
+      {n:'深海',nEn:'Deep Sea',c:'linear-gradient(135deg,#0a1628,#0d2137)'},
+      {n:'钢蓝',nEn:'Steel Blue',c:'linear-gradient(135deg,#1e3a5f,#2a5298)'},
+      {n:'墨黑',nEn:'Pure Black',c:'linear-gradient(135deg,#000000,#1a1a2e)'},
+      {n:'暗金',nEn:'Dark Gold',c:'linear-gradient(135deg,#1a1500,#2d2000)'},
+      {n:'深青',nEn:'Dark Teal',c:'linear-gradient(135deg,#0a1f1a,#0f3333)'},
+    ];
+    var html='';
+    for(var i=0;i<themes.length;i++){html+='<div class="wallpaper-item '+(currentTheme===themes[i].c?'active':'')+'" style="background:'+themes[i].c+'" onclick="setTheme(\''+themes[i].c+'\',this)" title="'+themes[i].n+'"></div>';}
+    content.innerHTML='<div class="settings-back" onclick="renderSettingsHome()">← 返回</div><div class="settings-content-area"><div class="wallpaper-grid">'+html+'</div></div>';
+  }
+  else if(page==='storage'){renderStoragePage(content);}
+  else if(page==='apps'){renderAppManage(content);}
+  else if(page==='security'){renderSecurityPage(content);}
+  else if(page==='about'){
+    content.innerHTML='<div class="settings-back" onclick="renderSettingsHome()">← 返回</div><div style="text-align:center;padding:30px 0">'+
+      '<div style="font-size:48px">🏢</div><div style="font-size:20px;font-weight:600;color:#e0e8f0;margin-top:8px">Gongzhan OS Enterprise</div>'+
+      '<div style="font-size:14px;color:#6a82a0;margin-top:4px">企业专用操作系统 v2.0.0</div>'+
+      '<div style="font-size:13px;color:#4a90d9;margin-top:8px;letter-spacing:1px">专为 '+companyName+' 定制</div></div>';
+  }
+}
+
+function editCompany(){
+  var name=prompt('修改企业名称：',companyName);
+  if(name&&name.trim()){companyName=name.trim();localStorage.setItem('gz_company',companyName);var el=document.getElementById('tbCompany');if(el)el.textContent=companyName;renderSettingsHome();showToast('企业信息已更新');}
+}
+
+// ------ 语言 ------
+function setLanguage(lang,el){
+  language=lang;localStorage.setItem('gz_language',lang);
+  var opts=document.querySelectorAll('.lang-option');for(var i=0;i<opts.length;i++)opts[i].classList.remove('active');
+  el.classList.add('active');renderSettingsHome();showToast(lang==='zh'?'已切换为中文':'Switched to English');
+}
+
+// ------ 主题 ------
+function setTheme(color,el){
+  currentTheme=color;localStorage.setItem('gz_theme',color);
+  document.body.style.background=color;var desk=document.getElementById('desktop');if(desk)desk.style.background=color;
+  var items=document.querySelectorAll('.wallpaper-item');for(var i=0;i<items.length;i++)items[i].classList.remove('active');
+  el.classList.add('active');
+}
+
+// ------ 亮度 ------
+function setBrightness(v){brightness=v;localStorage.setItem('gz_brightness',v);var desk=document.getElementById('desktop');if(desk)desk.style.filter='brightness('+(v/80)+')';}
+
+// ------ 字体 ------
+function setFontSize(v){fontSize=v;localStorage.setItem('gz_fontsize',v);document.body.style.fontSize=v+'px';}
+
+// ===================================================================
+// 存储空间
+// ===================================================================
+var TOTAL_STORAGE=128*1024;
+function getStorageUsage(){
+  var systemSize=32*1024,appSize=0,dataSize=2048,cacheSize=512;
+  var appKeys=Object.keys(installedAppsData);appSize=appKeys.length*2048;
+  return{systemSize:systemSize,appSize:appSize,dataSize:dataSize,cacheSize:cacheSize};
+}
+function formatSize(kb){if(kb<1024)return kb+'KB';var mb=kb/1024;if(mb<1024)return mb.toFixed(1)+'MB';return(mb/1024).toFixed(1)+'GB';}
+function renderStoragePage(c){
+  var zh=language==='zh',usage=getStorageUsage(),used=usage.systemSize+usage.appSize+usage.dataSize+usage.cacheSize,free=Math.max(0,TOTAL_STORAGE-used),p=Math.min(100,Math.round(used/TOTAL_STORAGE*100));
+  c.innerHTML='<div class="settings-back" onclick="renderSettingsHome()">← 返回</div>'+
+    '<div style="text-align:center;padding:16px 0"><div style="width:120px;height:120px;border-radius:50%;margin:0 auto;position:relative;display:flex;align-items:center;justify-content:center;background:conic-gradient(#4a90d9 0% '+p+'%,#1a3050 '+p+'% 100%)"><div style="position:relative;z-index:1;text-align:center"><div style="font-size:24px;font-weight:700;color:#e0e8f0">'+p+'%</div><div style="font-size:11px;color:#6a82a0">已使用</div></div><div style="position:absolute;inset:8px;border-radius:50%;background:#0f1e35"></div></div></div>'+
+    '<div style="text-align:center;font-size:13px;color:#6a82a0">已用 '+formatSize(used)+' / 共 '+formatSize(TOTAL_STORAGE)+'</div>'+
+    '<div style="margin-top:16px"><div class="storage-row"><span><span class="dot" style="background:#2a6cb8"></span>系统固件</span><span>'+(usage.systemSize/1024).toFixed(0)+'MB</span></div>'+
+    '<div class="storage-row"><span><span class="dot" style="background:#f59e0b"></span>企业应用</span><span>'+(usage.appSize/1024).toFixed(1)+'MB</span></div>'+
+    '<div class="storage-row"><span><span class="dot" style="background:#10b981"></span>企业数据</span><span>'+(usage.dataSize/1024).toFixed(1)+'MB</span></div>'+
+    '<div class="storage-row"><span><span class="dot" style="background:#ef4444"></span>缓存</span><span>'+usage.cacheSize+'KB</span></div>'+
+    '<div class="storage-row"><span><span class="dot" style="background:#4a90d9"></span>可用空间</span><span>'+(free/1024).toFixed(1)+'MB</span></div></div>'+
+    '<button class="storage-clean-btn" onclick="cleanCache(this)">清理缓存 '+usage.cacheSize+'KB</button>';
+}
+
+function cleanCache(btn){
+  btn.textContent='清理中...';btn.disabled=true;
+  setTimeout(function(){btn.textContent='清理完成';btn.style.background='#10b981';showToast('已清理 512KB 缓存');setTimeout(function(){btn.textContent='清理缓存 512KB';btn.style.background='#2a6cb8';btn.disabled=false;},2000);},1500);
+}
+
+// ===================================================================
+// 安全
+// ===================================================================
+function renderSecurityPage(c){
+  var zh=language==='zh';
+  c.innerHTML='<div class="settings-back" onclick="renderSettingsHome()">← 返回</div><div class="settings-content-area">'+
+    '<div class="sec-status"><div class="sec-dot"></div><span>'+(hasPassword?(zh?'已设置企业密码':'Password Set'):(zh?'未设置密码':'No Password'))+'</span></div>'+
+    (hasPassword?'<button class="sec-btn primary" onclick="changePassword()">'+(zh?'修改密码':'Change Password')+'</button>':'<button class="sec-btn primary" onclick="enablePassword()">'+(zh?'设置密码':'Set Password')+'</button>')+
+    '<div style="margin-top:16px;padding:12px;background:rgba(74,144,217,.06);border-radius:10px"><div style="font-size:13px;color:#a0b8d8;line-height:1.6">🔐 企业安全策略<br>• 密码长度：6位数字<br>• 连续输错5次将锁定30分钟<br>• 支持远程擦除企业数据<br>• 设备绑定：本机已绑定</div></div></div>';
+}
+
+function changePassword(){
+  var zh=language==='zh',oldP=prompt(zh?'请输入旧密码':'Enter old password');
+  if(oldP!==userPin){alert(zh?'密码错误':'Wrong password');return;}
+  var newP=prompt(zh?'请输入6位新密码':'Enter new 6-digit PIN');
+  if(!/^\d{6}$/.test(newP)){alert(zh?'必须是6位数字':'Must be 6 digits');return;}
+  userPin=newP;localStorage.setItem('gz_user_pin',userPin);
+  var hint=document.getElementById('lockHint');if(hint)hint.innerHTML=zh?'点击时间 → 输入企业密码（PIN：'+userPin+'）':'Click time → Enter PIN: '+userPin;
+  showToast(zh?'密码已修改':'Password changed');
+}
+function enablePassword(){hasPassword=true;localStorage.setItem('gz_has_password','true');renderSettingsHome();}
+
+// ===================================================================
+// 应用管理
+// ===================================================================
+function renderAppManage(container){
+  var zh=language==='zh',ua=Object.entries(installedAppsData);
+  var html='<div class="settings-back" onclick="renderSettingsHome()">← 返回</div><div class="settings-content-area">';
+  if(ua.length===0)html+='<div style="text-align:center;color:#6a82a0;padding:20px">暂无用户安装应用</div>';
+  else ua.forEach(function(e){html+='<div class="app-manage-row"><div class="ami-icon">'+(e[1].icon||'📦')+'</div><div class="ami-info"><div class="ami-name">'+(zh?e[1].name:e[1].nameEn||e[1].name)+'</div><div class="ami-type">用户安装</div></div><button class="del-btn" onclick="doDelete(\''+e[0]+'\')">删除</button></div>';});
+  html+='</div>';container.innerHTML=html;
+}
+
+function doDelete(id){
+  if(!installedAppsData[id])return;var zh=language==='zh',name=installedAppsData[id].name;
+  if(confirm((zh?'确定要删除"'+name+'"?':'Delete "'+name+'"?'))){
+    delete installedAppsData[id];localStorage.setItem('gz_installed',JSON.stringify(installedAppsData));
+    var el=document.querySelector('.desk-icon[data-app-id="'+id+'"]');if(el)el.parentNode.removeChild(el);
+    closeWin(id);var area=document.querySelector('.settings-content-area');if(area)renderAppManage(area);
+    filterStore(document.getElementById('storeSearch')?document.getElementById('storeSearch').value:'');showToast(zh?'已删除':'Deleted');
+  }
+}
+
+// ===================================================================
+// 应用商店（企业版精简）
+// ===================================================================
+var STORE_APPS=[
+  {id:'teambition',name:'Teambition',nameEn:'Teambition',icon:'📋',url:'https://www.teambition.com',desc:'企业项目协作平台',descEn:'Enterprise project collaboration'},
+  {id:'feishu',name:'飞书',nameEn:'Lark',icon:'📝',url:'https://www.feishu.cn',desc:'先进企业协作与管理平台',descEn:'Advanced enterprise collaboration'},
+  {id:'dingtalk',name:'钉钉',nameEn:'DingTalk',icon:'💬',url:'https://www.dingtalk.com',desc:'数字化企业办公平台',descEn:'Digital enterprise platform'},
+  {id:'wechatwork',name:'企业微信',nameEn:'WeCom',icon:'💼',url:'https://work.weixin.qq.com',desc:'企业级通讯与办公工具',descEn:'Enterprise communication & office'},
+  {id:'tencentmeeting',name:'腾讯会议',nameEn:'Tencent Meeting',icon:'🎥',url:'https://meeting.tencent.com',desc:'云端视频会议解决方案',descEn:'Cloud video conferencing'},
+  {id:'zoom',name:'Zoom',nameEn:'Zoom',icon:'🖥️',url:'https://zoom.us',desc:'视频会议与网络研讨会',descEn:'Video conferencing & webinars'},
+  {id:'slack',name:'Slack',nameEn:'Slack',icon:'💬',url:'https://slack.com',desc:'团队即时通讯工具',descEn:'Team instant messaging'},
+  {id:'notion',name:'Notion',nameEn:'Notion',icon:'📓',url:'https://www.notion.so',desc:'一体化工作空间',descEn:'All-in-one workspace'},
+  {id:'jira',name:'Jira',nameEn:'Jira',icon:'🎯',url:'https://www.atlassian.com/jira',desc:'敏捷项目管理工具',descEn:'Agile project management'},
+  {id:'confluence',name:'Confluence',nameEn:'Confluence',icon:'📚',url:'https://www.atlassian.com/confluence',desc:'企业知识库管理',descEn:'Enterprise knowledge base'},
+  {id:'salesforce',name:'Salesforce',nameEn:'Salesforce',icon:'☁️',url:'https://www.salesforce.com',desc:'客户关系管理CRM',descEn:'Customer relationship management'},
+  {id:'sap',name:'SAP',nameEn:'SAP',icon:'🏭',url:'https://www.sap.com',desc:'企业资源规划ERP',descEn:'Enterprise resource planning'},
+  {id:'workday',name:'Workday',nameEn:'Workday',icon:'👥',url:'https://www.workday.com',desc:'人力资源管理HCM',descEn:'Human capital management'},
+  {id:'okta',name:'Okta',nameEn:'Okta',icon:'🔐',url:'https://www.okta.com',desc:'企业身份认证SSO',descEn:'Enterprise identity & SSO'},
+  {id:'zendesk',name:'Zendesk',nameEn:'Zendesk',icon:'🎧',url:'https://www.zendesk.com',desc:'客户服务平台',descEn:'Customer service platform'},
+  {id:'hubspot',name:'HubSpot',nameEn:'HubSpot',icon:'📊',url:'https://www.hubspot.com',desc:'营销自动化平台',descEn:'Marketing automation'},
+  {id:'tower',name:'Tower',nameEn:'Tower',icon:'🗼',url:'https://tower.im',desc:'轻松协作的项目管理',descEn:'Easy team collaboration'},
+  {id:'wps',name:'WPS 365',nameEn:'WPS 365',icon:'📄',url:'https://www.wps.cn',desc:'企业办公套件',descEn:'Enterprise office suite'},
+  {id:'yongyou',name:'用友',nameEn:'Yonyou',icon:'📈',url:'https://www.yonyou.com',desc:'企业数智化平台',descEn:'Enterprise digital platform'},
+  {id:'kingdee',name:'金蝶云',nameEn:'Kingdee Cloud',icon:'🦋',url:'https://www.kingdee.com',desc:'企业管理云服务',descEn:'Enterprise cloud services'},
+];
+
+function renderStoreItems(q){
+  var zh=language==='zh',kw=q.toLowerCase(),html='';
+  for(var i=0;i<STORE_APPS.length;i++){var a=STORE_APPS[i];if(a.name.toLowerCase().indexOf(kw)===-1&&a.nameEn.toLowerCase().indexOf(kw)===-1)continue;var ins=!!installedAppsData[a.id];
+    html+='<div class="store-app"><div class="store-icon">'+a.icon+'</div><div class="store-info"><div class="store-name">'+(zh?a.name:a.nameEn)+'</div><div class="store-desc">'+(zh?a.desc:a.descEn)+'</div></div><button class="store-btn '+(ins?'installed':'download')+'" onclick="'+(ins?'':'showInstallModal(\''+a.id+'\',\''+a.name+'\',\''+a.icon+'\',\''+a.url+'\')')+'">'+(ins?(zh?'已安装':'Installed'):(zh?'安装':'Install'))+'</button></div>';
+  }
+  return html;
+}
+function filterStore(q){var l=document.getElementById('storeList');if(l)l.innerHTML=renderStoreItems(q);}
+
+// ===================================================================
+// 安装流程
+// ===================================================================
+function showInstallModal(id,name,icon,url){
+  var zh=language==='zh';
+  var el=document.getElementById('installIcon');if(el)el.textContent=icon;
+  el=document.getElementById('installName');if(el)el.textContent=zh?name:id;
+  el=document.getElementById('installProgress');if(el)el.style.display='none';
+  el=document.getElementById('installBtns');if(el)el.style.display='flex';
+  window._pendingInstall={id:id,name:name,icon:icon,url:url};
+  el=document.getElementById('installModal');if(el)el.classList.add('show');
+}
+function closeInstallModal(){var el=document.getElementById('installModal');if(el)el.classList.remove('show');window._pendingInstall=null;}
+function startInstall(){
+  var zh=language==='zh',pb=document.getElementById('installProgressBar'),pw=document.getElementById('installProgress'),btns=document.getElementById('installBtns');
+  if(btns)btns.style.display='none';if(pw)pw.style.display='block';
+  var p=0;(function step(){if(p<=100){if(pb)pb.style.width=p+'%';p+=Math.random()*15;setTimeout(step,80);}else{var d=window._pendingInstall;if(d){installedAppsData[d.id]={name:d.name,nameEn:d.id,icon:d.icon,url:d.url};localStorage.setItem('gz_installed',JSON.stringify(installedAppsData));initDeskIcons();filterStore(document.getElementById('storeSearch')?document.getElementById('storeSearch').value:'');}showToast(zh?'安装成功':'Installed');closeInstallModal();}})();
+}
+
+// ===================================================================
+// 搜索
+// ===================================================================
+function doStartSearch(){
+  var v=document.getElementById('smSearchInput').value.trim();if(!v)return;
+  openWin('browser');setTimeout(function(){var bu=document.getElementById('bUrl');if(bu){bu.value=v;navigateBrowser();}},200);
+}
+function doGlobalSearch(){
+  var v=document.getElementById('spInput').value.trim().toLowerCase();if(!v)return;
+  var ids=['contacts','oa','kanban','announce','messages','attendance','dashboard','browser','calendar','calc','files','settings','appstore'];
+  for(var i=0;i<ids.length;i++){if(ids[i].indexOf(v)!==-1){openWin(ids[i]);return;}}
+  // 搜索通讯录
+  var found=contactsData.find(function(c){return c.name.toLowerCase().indexOf(v)!==-1;});
+  if(found){openWin('contacts');showToast('找到同事：'+found.name);return;}
+  if(installedAppsData[v]){openWin(v);return;}
+  showToast('未找到匹配项');
+}
+
+// ===================================================================
+// 工具函数
+// ===================================================================
+function showToast(msg){var t=document.getElementById('toast');if(!t)return;t.textContent=msg;t.classList.add('show');setTimeout(function(){t.classList.remove('show');},2000);}
+function doLock(){
+  if(startMenu)startMenu.classList.remove('show');
+  if(searchPanel)searchPanel.classList.remove('show');
+  var desk=document.getElementById('desktop');if(desk)desk.classList.remove('active');
+  var sc=document.getElementById('lockScreen');if(sc)sc.classList.remove('hidden');
+  var panel=document.getElementById('pinPanel');if(panel)panel.classList.remove('show');
+  pinStr='';updDots();
+}
+
+// 初始化企业名称显示
+var tbC=document.getElementById('tbCompany');if(tbC)tbC.textContent=companyName;
+</script>
+</body>
+</html>

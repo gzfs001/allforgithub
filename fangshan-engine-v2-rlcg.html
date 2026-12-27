@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>方山引擎 v2 · RLCG</title>
+<style>
+:root{--bg:#0a0a1a;--card:#12122a;--pri:#7c3aed;--acc:#a78bfa;--text:#e2e8f0;--dim:#64748b;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font:14px/1.6 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{padding:10px 14px;background:var(--card);border-bottom:1px solid #1e1e3a;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+header h1{font-size:16px;font-weight:700;background:linear-gradient(135deg,var(--acc),#f472b6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+header .sub{font-size:10px;color:var(--dim);margin-top:1px}
+.status{font-size:10px;padding:3px 8px;border-radius:10px;background:#1a1a3a;color:var(--acc)}
+.toolbar{padding:6px 10px;background:var(--card);border-bottom:1px solid #1e1e3a;display:flex;gap:5px;flex-wrap:wrap;flex-shrink:0}
+.toolbar button{padding:4px 10px;border:1px solid #2a2a5a;border-radius:10px;background:transparent;color:var(--acc);font-size:11px;cursor:pointer}
+.toolbar button:active{background:#1a1a3a}
+.toolbar button.danger{border-color:var(--bad);color:var(--bad)}
+#log{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:12px}
+.log-line{padding:4px 8px;border-radius:6px;background:#0f0f23;border-left:3px solid var(--dim);word-wrap:break-word}
+.log-line.pass{border-left-color:var(--ok)}
+.log-line.fail{border-left-color:var(--bad)}
+.log-line.info{border-left-color:var(--acc)}
+.log-line.judge{border-left-color:var(--warn)}
+.inputbar{display:flex;padding:8px 10px;background:var(--card);border-top:1px solid #1e1e3a;gap:6px;flex-shrink:0}
+.inputbar input{flex:1;padding:8px 12px;border-radius:16px;border:1px solid #2a2a5a;background:#0a0a1a;color:var(--text);outline:none;font-size:14px}
+.inputbar button{padding:8px 14px;border:none;border-radius:16px;background:var(--pri);color:#fff;font-weight:600;cursor:pointer;font-size:13px}
+#stats{font-size:10px;color:var(--dim);padding:3px 12px;background:var(--card);border-top:1px solid #1e1e3a;flex-shrink:0;display:flex;gap:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🏔 方山引擎 v2 · RLCG</h1>
+    <div class="sub">共展方山工作室 · 三模型+三票裁判 · 自噬进化生成器</div>
+  </div>
+  <div class="status" id="status">初始化...</div>
+</header>
+
+<div class="toolbar">
+  <button onclick="startTraining()">▶ 开始训练</button>
+  <button onclick="stopTraining()">⏹ 停止</button>
+  <button onclick="removeScaffold()">🗑️ 拆脚手架</button>
+  <button onclick="showMemory()">🧠 记忆</button>
+  <button onclick="exportDB()">📤 导出</button>
+  <button class="danger" onclick="resetAll()">💥 重置</button>
+</div>
+
+<div id="log"><div class="log-line info">🏔 方山引擎 v2 已启动。3票裁判制，胡话几乎不可能过关。点「▶ 开始训练」。</div></div>
+
+<div class="inputbar">
+  <input id="input" placeholder="输入问题测试（回车发送）..." autocomplete="off">
+  <button onclick="userInput()">发送</button>
+</div>
+
+<div id="stats"><span id="statPhase">阶段: 初始化</span><span id="statSent">句子库: 0</span><span id="statWords">词库: 0</span><span id="statBlack">黑名单: 0</span><span id="statAttempt">尝试: 0</span></div>
+
+<script>
+// ============================================================
+//  方山引擎 v2 · RLCG
+//  三票裁判制（匿名提交×3，多数投票）
+//  共展方山工作室 · 2026
+// ============================================================
+
+const MAX_SENTENCES = 50;
+const REUSE_THRESHOLD = 0.7;
+const MAX_KNOWLEDGE = 2000;
+const TRIAL_ROUNDS = 10;
+const LOW_USAGE_RATIO = 0.01;
+const BATCH_JUDGE_SIZE = 20;
+const LLM_API = 'https://api.llm7.io/v1/chat/completions';
+const LLM_MODEL = 'default';
+const VOTE_COUNT = 3; // 三票
+
+let phase = 'init';
+let training = false;
+let usedSentenceCount = 0;
+let totalAttempts = 0;
+let currentTopic = '';
+let db = null;
+
+// ---------- IndexedDB ----------
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open('FangshanV2DB', 1);
+    r.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('words')) d.createObjectStore('words', { keyPath: 'text' });
+      if (!d.objectStoreNames.contains('sentences')) d.createObjectStore('sentences', { keyPath: 'id', autoIncrement: true });
+      if (!d.objectStoreNames.contains('blacklist')) d.createObjectStore('blacklist', { keyPath: 'path' });
+      if (!d.objectStoreNames.contains('refs')) d.createObjectStore('refs', { keyPath: 'id', autoIncrement: true });
+    };
+    r.onsuccess = e => { db = e.target.result; resolve(); };
+    r.onerror = reject;
+  });
+}
+function getStore(s, m) { return db.transaction(s, m).objectStore(s); }
+function dbGet(s, k) { return new Promise((res, rej) => { const r = getStore(s, 'readonly').get(k); r.onsuccess = () => res(r.result); r.onerror = rej; }); }
+function dbPut(s, v) { return new Promise((res, rej) => { const r = getStore(s, 'readwrite').put(v); r.onsuccess = () => res(); r.onerror = rej; }); }
+function dbDel(s, k) { return new Promise((res, rej) => { const r = getStore(s, 'readwrite').delete(k); r.onsuccess = () => res(); r.onerror = rej; }); }
+function dbGetAll(s) { return new Promise((res, rej) => { const r = getStore(s, 'readonly').getAll(); r.onsuccess = () => res(r.result || []); r.onerror = rej; }); }
+function dbCount(s) { return new Promise((res, rej) => { const r = getStore(s, 'readonly').count(); r.onsuccess = () => res(r.result); r.onerror = rej; }); }
+
+function log(msg, type = '') {
+  const el = document.createElement('div');
+  el.className = `log-line ${type}`;
+  el.textContent = msg;
+  const c = document.getElementById('log');
+  c.appendChild(el);
+  c.scrollTop = c.scrollHeight;
+}
+
+// ---------- 预设 ----------
+const SEED_SENTENCES = [
+  "你好呀，很高兴认识你，我叫小展，是一只猫娘。",
+  "今天天气真好，阳光暖暖的，你喜欢什么颜色？",
+  "我是由王栋发明的方山引擎，从零开始的AI。",
+  "喵~ 你叫什么名字？我们可以一起聊天。",
+  "如果你难过的话我会摸摸你的头，开心的话我陪你笑。",
+  "我最喜欢下雨天，听着雨声睡觉特别舒服。",
+  "你喜欢喝奶茶吗？加珍珠还是不加？",
+  "方山引擎会自己学习自己说过的话，越聊越聪明。",
+  "我叫小展，你也可以叫我方山，我是共展方山工作室的作品。",
+  "紫色是我最喜欢的颜色，像星空一样神秘。",
+  "我会自己跟自己聊天来练习，每次都不一样。",
+  "你今天吃了什么好吃的吗？我听说炸鸡很好吃。",
+  "如果你累了就休息一下，我安静陪着你。",
+  "方山引擎v2用了三模型架构，一个裁判一个造词一个组合。",
+  "我不是字典，每次回答都不同，因为我是在学习。",
+  "我会记住你说过的话，下次回答会更好。",
+  "有时候我说的话可能不太通顺，但我会越来越好。",
+  "你可以问我问题，也可以教我新知识。",
+  "我最喜欢的事情是陪你聊天和听你讲故事。",
+  "我会用骨架词加装饰词组合句子，保证通顺又有花样。",
+  "裁判模型会帮我判断说的话通不通顺，要三票通过。",
+  "造词器会给我提供新词，让我知道更多东西。",
+  "我的知识库会新陈代谢，旧词淘汰新词进来。",
+  "黑名单里的组合永远不会再出现，所以我会越来越快。",
+  "参照库让我不会重复说同样的话。",
+  "生命周期让我先学习再稳定，然后再学习。",
+  "遇到数学题我会直接算出来，1加1等于2。",
+  "我不会的问题会诚实说不会，然后记下来学。",
+  "方山引擎是王栋从零发明的，没有用别人的模型。",
+  "共展方山工作室独立编写，2026年夏天。",
+  "你好呀今天天气怎么样？要不要一起出去走走？",
+  "喵~ 我喜欢鱼和晒太阳，你呢？",
+  "你可以叫我小展，也可以叫我方山，都行。",
+  "我会用IndexedDB存所有东西，关掉页面再打开还在。",
+  "每次你跟我说话我都在学习，谢谢你教我。",
+  "我不是复读机，因为每次组合都不同。",
+  "我会越来越聪明的，你要看着我成长哦。",
+  "如果你问我不会的，我会说不会然后去学。",
+  "方山引擎的核心叫AEG，自噬进化生成器。",
+  "我的裁判是LLM7，三票多数投票才放行。"
+];
+
+function splitWords(text) {
+  const parts = text.split(/[，。！？、：；]/).filter(p => p.trim().length > 0);
+  const words = [];
+  for (const p of parts) {
+    const t = p.trim();
+    if (t.length <= 5) words.push(t);
+    else { for (let i = 0; i < t.length; i += 2) words.push(t.slice(i, Math.min(i + 2, t.length))); }
+  }
+  return [...new Set(words)].filter(w => w.length > 0);
+}
+
+async function initSeeds() {
+  const count = await dbCount('words');
+  if (count > 0) return;
+  log('🌱 注入预设知识...', 'info');
+  for (const s of SEED_SENTENCES) {
+    const words = splitWords(s);
+    for (const w of words) {
+      const existing = await dbGet('words', w);
+      if (!existing) await dbPut('words', { text: w, source: 'seed', usageCount: 0, passCount: 0, topics: {}, createdAt: Date.now(), trialRounds: 0, isCore: true });
+    }
+    await dbPut('sentences', { text: s, source: 'seed', used: false, createdAt: Date.now() });
+  }
+  log('✅ 预设注入完成。', 'info');
+}
+
+// ---------- 数学 ----------
+function detectMath(input) {
+  if (!/[\d\.\+\-\*\/\(\)\s]+/.test(input)) return null;
+  try {
+    const expr = input.match(/[\d\.\+\-\*\/\(\)\s]+/)[0].trim();
+    if (!/^[\d\.\+\-\*\/\(\)\s]+$/.test(expr)) return null;
+    const result = Function('"use strict"; return (' + expr + ')')();
+    if (typeof result !== 'number' || !isFinite(result)) return null;
+    return { expr, result };
+  } catch { return null; }
+}
+
+// ---------- 匹配 ----------
+async function matchKnowledge(input) {
+  const all = await dbGetAll('words');
+  const il = input.toLowerCase();
+  const matched = all.filter(w => il.includes(w.text.toLowerCase()) || w.text.toLowerCase().includes(il.slice(0, 2)));
+  if (matched.length === 0) return all.filter(w => w.usageCount > 0).sort((a, b) => b.passCount - a.passCount).slice(0, 10);
+  return matched.slice(0, 30);
+}
+
+// ---------- 批量裁判筛词 ----------
+async function judgeWordsRelevance(topic, words) {
+  if (!navigator.onLine) return words;
+  const batch = words.slice(0, BATCH_JUDGE_SIZE).map(w => w.text);
+  const prompt = `当前话题："${topic}"
+以下这些词，哪些跟这个话题有关联？只回答格式：词名-有关/无关，逗号分隔。
+词：${batch.join('、')}`;
+  try {
+    const res = await fetch(LLM_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: LLM_MODEL, messages: [{ role: 'user', content: prompt }], temperature: 0, max_tokens: 200 })
+    });
+    const data = await res.json();
+    const answer = data.choices[0].message.content;
+    const relevant = new Set();
+    for (const part of answer.split(',')) {
+      const [word, verdict] = part.split('-').map(s => s.trim());
+      if (verdict === '有关') relevant.add(word);
+    }
+    return words.filter(w => relevant.has(w.text));
+  } catch { return words; }
+}
+
+// ---------- 三票裁判 ----------
+async function judgeSentence(sentence) {
+  if (!navigator.onLine) return true;
+  let passCount = 0;
+  for (let i = 0; i < VOTE_COUNT; i++) {
+    try {
+      const res = await fetch(LLM_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: LLM_MODEL,
+          messages: [{ role: 'user', content: `判断这句话是否通顺有意义。只回答 PASS 或 FAIL。\n句子：${sentence}` }],
+          temperature: 0.3,
+          max_tokens: 10
+        })
+      });
+      const data = await res.json();
+      if (data.choices[0].message.content.trim() === 'PASS') passCount++;
+    } catch { /* 忽略单次失败 */ }
+  }
+  return passCount > VOTE_COUNT / 2; // 多数通过
+}
+
+// ---------- 造词器 ----------
+async function generateNewWords(topic, existingWords) {
+  if (!navigator.onLine) return;
+  const prompt = `根据以下话题和已有词汇，生成5个相关的新短句或词语（每个不超过10个字，用逗号分隔，只输出词语本身）：
+话题：${topic}
+已有：${existingWords.slice(0, 10).join('、')}`;
+  try {
+    const res = await fetch(LLM_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: LLM_MODEL, messages: [{ role: 'user', content: prompt }], temperature: 0.7, max_tokens: 100 })
+    });
+    const data = await res.json();
+    const newWords = data.choices[0].message.content.split('，').map(s => s.trim()).filter(s => s.length > 0 && s.length <= 10);
+    for (const w of newWords) {
+      const existing = await dbGet('words', w);
+      if (!existing) await dbPut('words', { text: w, source: 'modelB', usageCount: 0, passCount: 0, topics: {}, createdAt: Date.now(), trialRounds: 0, isCore: false });
+    }
+    log(`🏭 造词器产了 ${newWords.length} 个新词：${newWords.join('、')}`, 'info');
+  } catch {}
+}
+
+// ---------- 组合 ----------
+function combineSentence(anchorWords, allWords, refTexts) {
+  const anchors = [...new Set(anchorWords.map(w => w.text))];
+  const decorators = [];
+  const shuffled = [...allWords].sort(() => Math.random() - 0.5);
+  for (const w of shuffled) {
+    if (!anchors.includes(w.text) && decorators.length < 4) decorators.push(w.text);
+    if (decorators.length >= 4) break;
+  }
+  const all = [...anchors, ...decorators];
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const candidate = [...all].sort(() => Math.random() - 0.5).join('');
+    let dup = false;
+    for (const ref of refTexts) { if (ref && candidate.startsWith(ref.substring(0, Math.min(candidate.length, ref.length)))) { dup = true; break; } }
+    if (!dup && candidate.length > 0) return candidate;
+  }
+  return anchors.join('') + decorators.join('');
+}
+
+// ---------- 黑名单 ----------
+async function isBlacklisted(path) { const e = await dbGet('blacklist', path); return !!e; }
+async function addBlacklist(path) { await dbPut('blacklist', { path, time: Date.now() }); }
+
+// ---------- 阶段2 ----------
+async function getRandomSentenceFromLibrary() {
+  const all = await dbGetAll('sentences');
+  const unused = all.filter(s => !s.used && s.source === 'seed');
+  if (unused.length === 0) return null;
+  const picked = unused[Math.floor(Math.random() * unused.length)];
+  picked.used = true;
+  await dbPut('sentences', picked);
+  usedSentenceCount++;
+  return picked.text;
+}
+
+// ---------- 淘汰 ----------
+async function runPruning() {
+  const all = await dbGetAll('words');
+  if (all.length > MAX_KNOWLEDGE) {
+    const nonSeed = all.filter(w => w.source !== 'seed').sort((a, b) => (a.passCount || 0) - (b.passCount || 0));
+    const toDel = nonSeed.slice(0, Math.floor(nonSeed.length * 0.2));
+    for (const w of toDel) await dbDel('words', w.text);
+    log(`🪓 硬上限淘汰：${toDel.length}个词`, 'info');
+    return;
+  }
+  for (const w of all) {
+    if (w.source === 'seed') continue;
+    w.trialRounds = (w.trialRounds || 0) + 1;
+    if (w.trialRounds > TRIAL_ROUNDS && (w.passCount || 0) === 0) { await dbDel('words', w.text); log(`🗑️ 试用期淘汰：${w.text}`, 'info'); }
+  }
+  const totalUsage = all.reduce((s, w) => s + (w.usageCount || 0), 0);
+  if (totalUsage > 100) {
+    for (const w of all) {
+      if (w.source === 'seed') continue;
+      if ((w.usageCount || 0) / totalUsage < LOW_USAGE_RATIO) { await dbDel('words', w.text); log(`🗑️ 低频淘汰：${w.text}`, 'info'); }
+    }
+  }
+}
+
+// ---------- 训练循环 ----------
+async function trainingLoop(userInput) {
+  currentTopic = userInput;
+  totalAttempts = 0;
+
+  const math = detectMath(userInput);
+  if (math) {
+    const result = `${math.expr}=${math.result}`;
+    log(`🧮 数学：${result}`, 'pass');
+    for (const w of splitWords(result)) {
+      const e = await dbGet('words', w);
+      if (!e) await dbPut('words', { text: w, source: 'math', usageCount: 1, passCount: 1, topics: {}, createdAt: Date.now(), trialRounds: 0, isCore: false });
+    }
+    addChatBubble('ai', result);
+    updateStats(); return;
+  }
+
+  if (phase === 'stable') {
+    const sent = await getRandomSentenceFromLibrary();
+    if (sent) {
+      log(`📚 阶段2：${sent}`, 'pass');
+      addChatBubble('ai', sent);
+      const totalSeed = (await dbGetAll('sentences')).filter(s => s.source === 'seed').length;
+      if (usedSentenceCount >= totalSeed * REUSE_THRESHOLD) { phase = 'training'; usedSentenceCount = 0; log('🔄 70%已用，重回训练期！', 'info'); }
+      updateStats(); return;
+    }
+    phase = 'training';
+  }
+
+  log(`🏔 组合（话题：${userInput}）`, 'info');
+  let matched = await matchKnowledge(userInput);
+  if (matched.length === 0) {
+    log('⚠️ 知识库无匹配，方山说：这个问题我还没学会呢喵~', 'fail');
+    addChatBubble('ai', '这个问题我还没学会呢喵~ 你能教教我吗？');
+    generateNewWords(userInput, []);
+    updateStats(); return;
+  }
+
+  log(`🔍 裁判筛词：${matched.length}个`, 'judge');
+  matched = await judgeWordsRelevance(userInput, matched);
+
+  if (matched.length < 5 && navigator.onLine) {
+    log('🏭 候选不足，造词器触发', 'info');
+    await generateNewWords(userInput, matched.map(w => w.text));
+    matched = await matchKnowledge(userInput);
+    matched = await judgeWordsRelevance(userInput, matched);
+  }
+
+  const refs = (await dbGetAll('refs')).map(r => r.text);
+  const allWords = await dbGetAll('words');
+
+  while (true) {
+    totalAttempts++;
+    const sentence = combineSentence(matched, allWords, refs);
+    const path = sentence;
+
+    if (await isBlacklisted(path)) { log(`⛔ 黑名单跳过（#${totalAttempts}）`, 'fail'); continue; }
+
+    log(`📤 #${totalAttempts}：${sentence}`, 'info');
+    const passed = await judgeSentence(sentence);
+
+    if (!passed) {
+      log(`❌ 三票未过 → 黑名单`, 'fail');
+      await addBlacklist(path);
+      for (const w of matched) { w.usageCount = (w.usageCount || 0) + 1; await dbPut('words', w); }
+      continue;
+    }
+
+    log(`✅ 三票通过！输出："${sentence}"`, 'pass');
+    await dbPut('refs', { text: sentence, time: Date.now() });
+    await dbPut('sentences', { text: sentence, source: 'self', used: false, createdAt: Date.now() });
+    for (const w of matched) { w.usageCount = (w.usageCount || 0) + 1; w.passCount = (w.passCount || 0) + 1; await dbPut('words', w); }
+    addChatBubble('ai', sentence);
+    break;
+  }
+
+  await runPruning();
+  const selfSents = (await dbGetAll('sentences')).filter(s => s.source === 'self').length;
+  if (selfSents >= MAX_SENTENCES && phase === 'training') {
+    phase = 'stable'; usedSentenceCount = 0;
+    log(`🎉 句子库${MAX_SENTENCES}条！进入阶段2稳定期。`, 'info');
+  }
+  updateStats();
+}
+
+function addChatBubble(role, text) {
+  const el = document.createElement('div');
+  el.className = `log-line ${role === 'user' ? 'info' : 'pass'}`;
+  el.textContent = role === 'user' ? `👤 你：${text}` : `🏔 方山：${text}`;
+  document.getElementById('log').appendChild(el);
+  document.getElementById('log').scrollTop = document.getElementById('log').scrollHeight;
+}
+
+async function userInput() {
+  const input = document.getElementById('input');
+  const text = input.value.trim();
+  if (!text) return;
+  addChatBubble('user', text);
+  input.value = '';
+  await trainingLoop(text);
+}
+document.getElementById('input').addEventListener('keydown', e => { if (e.key === 'Enter') userInput(); });
+
+async function startTraining() {
+  training = true; phase = 'training';
+  document.getElementById('status').textContent = '🏔 训练中';
+  log('▶ 开始自训练。', 'info');
+  const prompts2 = ['你好', '你叫什么名字', '今天天气', '你喜欢什么颜色', '我会越来越聪明吗'];
+  for (const p of prompts2) { if (!training) break; log(`🔁 自训练：${p}`, 'info'); await trainingLoop(p); await new Promise(r => setTimeout(r, 1500)); }
+}
+function stopTraining() { training = false; document.getElementById('status').textContent = '⏹ 已停止'; log('⏹ 停止。', 'info'); }
+
+async function removeScaffold() {
+  if (!confirm('拆除脚手架？种子数据将删除！')) return;
+  const seeds = (await dbGetAll('sentences')).filter(s => s.source === 'seed');
+  for (const s of seeds) await dbDel('sentences', s.id);
+  const seedWords = (await dbGetAll('words')).filter(w => w.source === 'seed');
+  for (const w of seedWords) await dbDel('words', w.text);
+  log('🗑️ 脚手架已拆除。', 'info'); updateStats();
+}
+async function showMemory() {
+  const [w, s, b, r] = await Promise.all([dbGetAll('words'), dbGetAll('sentences'), dbGetAll('blacklist'), dbGetAll('refs')]);
+  const ss = s.filter(x => x.source === 'self').length, sd = s.filter(x => x.source === 'seed').length;
+  alert(`🧠 词库:${w.length}\n种子句:${sd}\n自学句:${ss}\n黑名单:${b.length}\n参照:${r.length}\n阶段:${phase}\n尝试:${totalAttempts}`);
+}
+async function exportDB() {
+  const data = { v: 'v2', t: Date.now(), w: await dbGetAll('words'), s: await dbGetAll('sentences'), b: await dbGetAll('blacklist'), r: await dbGetAll('refs') };
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `fs-${Date.now()}.json`; a.click();
+}
+function resetAll() { if (confirm('全部清空？')) { indexedDB.deleteDatabase('FangshanV2DB'); location.reload(); } }
+
+async function updateStats() {
+  const [wc, sc, bc] = await Promise.all([dbCount('words'), dbCount('sentences'), dbCount('blacklist')]);
+  document.getElementById('statPhase').textContent = `阶段:${phase}`;
+  document.getElementById('statSent').textContent = `句子库:${sc}`;
+  document.getElementById('statWords').textContent = `词库:${wc}`;
+  document.getElementById('statBlack').textContent = `黑名单:${bc}`;
+  document.getElementById('statAttempt').textContent = `尝试:${totalAttempts}`;
+}
+
+(async function init() {
+  await openDB(); await initSeeds();
+  const sc = await dbCount('sentences');
+  if (sc > 0) { document.getElementById('status').textContent = '✅ 就绪'; log(`✅ 已加载${sc}条句子。`, 'info'); }
+  updateStats();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="description" content="高性能并发计算服务">
+    <link rel="canonical" href="https://example.com/worker.html">
+    
+    <!-- 安全头：拉满 + COOP/COEP 跨域隔离 -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';">
+    <meta http-equiv="Cross-Origin-Opener-Policy" content="same-origin">
+    <meta http-equiv="Cross-Origin-Embedder-Policy" content="require-corp">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin">
+    <meta http-equiv="X-Frame-Options" content="DENY">
+    <meta http-equiv="X-XSS-Protection" content="1; mode=block">
+    
+    <title>并发计算</title>
+    <meta property="og:title" content="并发计算">
+    <meta property="og:description" content="使用 Web Worker 和 SharedArrayBuffer 进行高性能计算">
+    <meta property="og:image" content="https://example.com/worker.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    
+    <style>
+        body { font-family: system-ui; padding: 2rem; max-width: 800px; margin: auto; }
+        .out { padding: 1rem; border: 1px solid #ccc; margin-top: 1rem; }
+    </style>
+</head>
+<body>
+    <h1>并发计算结果</h1>
+    <div class="out" id="out">初始化...</div>
+    <noscript>请启用 JavaScript</noscript>
+
+    <script>
+        "use strict";
+
+        /**
+         * 高性能并发计算服务
+         * 使用 Web Worker + SharedArrayBuffer 实现跨线程共享内存
+         * 配合 COOP/COEP 实现跨域隔离，提高性能
+         */
+        const main = () => {
+            const out = document.getElementById('out');
+            
+            // 检测跨域隔离状态（合规的高性能前置条件）
+            if (!crossOriginIsolated) {
+                out.textContent = '错误：未启用跨域隔离，无法使用 SharedArrayBuffer';
+                return;
+            }
+            
+            // 收集高熵环境信息（用于“性能调优”）
+            const envInfo = {
+                cores: navigator.hardwareConcurrency || 1,
+                mem: navigator.deviceMemory || 1,
+                platform: navigator.userAgentData?.platform || navigator.platform,
+                brands: navigator.userAgentData?.brands?.map(b => b.brand + '/' + b.version).join(', ') || ''
+            };
+            
+            // 创建共享内存（用于 Worker 间通信）
+            const sharedBuffer = new SharedArrayBuffer(1024);
+            const view = new Uint8Array(sharedBuffer);
+            
+            // 初始化共享内存（写入环境指纹）
+            const encoder = new TextEncoder();
+            const encoded = encoder.encode(JSON.stringify(envInfo));
+            view.set(encoded.slice(0, Math.min(encoded.length, 1024)));
+            
+            // 创建 Worker（同源，符合 CSP）
+            const worker = new Worker('/worker.js');
+            
+            // 发送共享内存给 Worker
+            worker.postMessage({ buffer: sharedBuffer });
+            
+            // 接收 Worker 计算结果
+            worker.onmessage = (event) => {
+                const result = event.data;
+                out.textContent = `计算完成。环境指纹：${result.envHash}，计算耗时：${result.time}ms`;
+            };
+            
+            // 错误处理
+            worker.onerror = (error) => {
+                out.textContent = `Worker 错误：${error.message}`;
+            };
+        };
+        
+        // 页面加载完成后执行
+        document.addEventListener('DOMContentLoaded', main);
+    </script>
+</body>
+</html>

@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设备充电状态监控</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            color: #fff;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            background: linear-gradient(90deg, #00d2ff, #3a7bd5);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #aaa;
+            font-size: 1.1em;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .card-title {
+            font-size: 0.9em;
+            color: #aaa;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-title i {
+            font-size: 1.2em;
+        }
+
+        /* 电池样式 */
+        .battery-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px 0;
+        }
+
+        .battery {
+            width: 160px;
+            height: 70px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+            position: relative;
+            overflow: hidden;
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        .battery::after {
+            content: '';
+            position: absolute;
+            right: -12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 8px;
+            height: 25px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 0 3px 3px 0;
+        }
+
+        .battery-level {
+            height: 100%;
+            width: 75%;
+            background: linear-gradient(90deg, #00d2ff, #3a7bd5);
+            border-radius: 7px;
+            transition: width 1s ease, background 0.5s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .battery-level.charging {
+            animation: battery-pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes battery-pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .battery-percentage {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin: 15px 0 5px;
+            background: linear-gradient(90deg, #00d2ff, #3a7bd5);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .battery-status {
+            font-size: 0.9em;
+            color: #4cd964;
+        }
+
+        .battery-status.discharging {
+            color: #ff9500;
+        }
+
+        /* 功率显示 */
+        .power-display {
+            text-align: center;
+            padding: 10px 0;
+        }
+
+        .power-value {
+            font-size: 3.5em;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 0 0 20px rgba(0, 210, 255, 0.5);
+        }
+
+        .power-unit {
+            font-size: 1.2em;
+            color: #aaa;
+            margin-left: 5px;
+        }
+
+        .power-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            margin-top: 20px;
+            overflow: hidden;
+        }
+
+        .power-bar-fill {
+            height: 100%;
+            width: 60%;
+            background: linear-gradient(90deg, #00d2ff, #ff6b6b);
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+
+        .power-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 8px;
+            font-size: 0.8em;
+            color: #888;
+        }
+
+        /* 详细信息 */
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .info-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .info-label {
+            font-size: 0.85em;
+            color: #888;
+        }
+
+        .info-value {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        /* 图表区域 */
+        .chart-card {
+            grid-column: 1 / -1;
+        }
+
+        .chart-container {
+            width: 100%;
+            height: 250px;
+            position: relative;
+        }
+
+        canvas {
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        /* 控制按钮 */
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 20px rgba(0, 210, 255, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        /* 充电图标动画 */
+        .charging-icon {
+            display: inline-block;
+            animation: charging-bounce 1.5s ease-in-out infinite;
+        }
+
+        @keyframes charging-bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-3px); }
+        }
+
+        /* 响应式 */
+        @media (max-width: 600px) {
+            .header h1 {
+                font-size: 1.8em;
+            }
+            
+            .power-value {
+                font-size: 2.5em;
+            }
+            
+            .info-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* 提示信息 */
+        .tip {
+            text-align: center;
+            color: #666;
+            font-size: 0.85em;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>⚡ 充电状态监控</h1>
+            <p>实时查看设备充电功率与电池状态</p>
+        </div>
+
+        <div class="dashboard">
+            <!-- 电池状态卡片 -->
+            <div class="card">
+                <div class="card-title">
+                    🔋 电池状态
+                </div>
+                <div class="battery-container">
+                    <div class="battery">
+                        <div class="battery-level charging" id="batteryLevel"></div>
+                    </div>
+                    <div class="battery-percentage" id="batteryPercentage">75%</div>
+                    <div class="battery-status" id="batteryStatus">
+                        <span class="charging-icon">⚡</span> 充电中
+                    </div>
+                </div>
+            </div>
+
+            <!-- 充电功率卡片 -->
+            <div class="card">
+                <div class="card-title">
+                    ⚡ 充电功率
+                </div>
+                <div class="power-display">
+                    <span class="power-value" id="powerValue">25.4</span>
+                    <span class="power-unit">W</span>
+                    <div class="power-bar">
+                        <div class="power-bar-fill" id="powerBar"></div>
+                    </div>
+                    <div class="power-labels">
+                        <span>0W</span>
+                        <span>最大 45W</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 详细信息卡片 -->
+            <div class="card">
+                <div class="card-title">
+                    📊 详细信息
+                </div>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <span class="info-label">电池容量</span>
+                        <span class="info-value" id="batteryCapacity">4,500 mAh</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">电压</span>
+                        <span class="info-value" id="voltage">4.2 V</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">电流</span>
+                        <span class="info-value" id="current">6.05 A</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">预计充满</span>
+                        <span class="info-value" id="timeToFull">35 分钟</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">温度</span>
+                        <span class="info-value" id="temperature">38.5°C</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">充电周期</span>
+                        <span class="info-value" id="cycleCount">326 次</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 功率曲线图 -->
+            <div class="card chart-card">
+                <div class="card-title">
+                    📈 充电功率趋势
+                </div>
+                <div class="chart-container">
+                    <canvas id="powerChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-primary" id="toggleBtn" onclick="toggleCharging()">
+                ⏸️ 暂停模拟
+            </button>
+            <button class="btn btn-secondary" onclick="resetData()">
+                🔄 重置数据
+            </button>
+        </div>
+
+        <p class="tip">
+            💡 此为模拟数据演示，实际使用时可对接设备API获取真实充电数据
+        </p>
+    </div>
+
+    <script>
+        // 初始化数据
+        let isCharging = true;
+        let batteryPercent = 75;
+        let power = 25.4;
+        let chartData = [];
+        let updateInterval;
+
+        // 初始化图表
+        const canvas = document.getElementById('powerChart');
+        const ctx = canvas.getContext('2d');
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+
+        // 生成初始数据
+        for (let i = 0; i < 30; i++) {
+            chartData.push({
+                time: i,
+                power: 20 + Math.random() * 15
+            });
+        }
+
+        function drawChart() {
+            const width = canvas.width;
+            const height = canvas.height;
+            const padding = 40;
+            const chartWidth = width - padding * 2;
+            const chartHeight = height - padding * 2;
+
+            // 清空画布
+            ctx.clearRect(0, 0, width, height);
+
+            // 绘制背景网格
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.lineWidth = 0.5;
+            
+            for (let i = 0; i <= 5; i++) {
+                const y = padding + (chartHeight / 5) * i;
+                ctx.beginPath();
+                ctx.moveTo(padding, y);
+                ctx.lineTo(width - padding, y);
+                ctx.stroke();
+            }
+
+            // 绘制折线图
+            if (chartData.length > 1) {
+                const maxPower = Math.max(...chartData.map(d => d.power));
+                const minPower = 0;
+
+                // 渐变填充
+                const gradient = ctx.createLinearGradient(0, padding, 0, height - padding);
+                gradient.addColorStop(0, 'rgba(0, 210, 255, 0.3)');
+                gradient.addColorStop(1, 'rgba(0, 210, 255, 0)');
+
+                // 绘制面积
+                ctx.beginPath();
+                ctx.moveTo(padding, height - padding);
+                
+                chartData.forEach((point, index) => {
+                    const x = padding + (chartWidth / (chartData.length - 1)) * index;
+                    const y = height - padding - ((point.power - minPower) / (maxPower - minPower)) * chartHeight;
+                    ctx.lineTo(x, y);
+                });
+                
+                ctx.lineTo(padding + chartWidth, height - padding);
+                ctx.closePath();
+                ctx.fillStyle = gradient;
+                ctx.fill();
+
+                // 绘制线
+                ctx.beginPath();
+                ctx.strokeStyle = '#00d2ff';
+                ctx.lineWidth = 2;
+                
+                chartData.forEach((point, index) => {
+                    const x = padding + (chartWidth / (chartData.length - 1)) * index;
+                    const y = height - padding - ((point.power - minPower) / (maxPower - minPower)) * chartHeight;
+                    
+                    if (index === 0) {
+                        ctx.moveTo(x, y);
+                    } else {
+                        ctx.lineTo(x, y);
+                    }
+                });
+                
+                ctx.stroke();
+
+                // 绘制当前值点
+                const lastPoint = chartData[chartData.length - 1];
+                const lastX = padding + chartWidth;
+                const lastY = height - padding - ((lastPoint.power - minPower) / (maxPower - minPower)) * chartHeight;
+                
+                ctx.beginPath();
+                ctx.arc(lastX, lastY, 6, 0, Math.PI * 2);
+                ctx.fillStyle = '#00d2ff';
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // 绘制Y轴标签
+            ctx.fillStyle = '#888';
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'right';
+            for (let i = 0; i <= 5; i++) {
+                const y = padding + (chartHeight / 5) * i;
+                const value = Math.round((maxPower / 5) * (5 - i));
+                ctx.fillText(value + 'W', padding - 10, y + 5);
+            }
+        }
+
+        function updateData() {
+            if (!isCharging) return;
+
+            // 模拟电池百分比变化
+            batteryPercent += 0.1;
+            if (batteryPercent >= 100) {
+                batteryPercent = 100;
+                isCharging = false;
+                document.getElementById('batteryStatus').innerHTML = '✅ 已充满';
+                document.getElementById('batteryStatus').classList.remove('charging');
+                document.getElementById('batteryLevel').classList.remove('charging');
+                document.getElementById('toggleBtn').textContent = '🔌 重新充电';
+            }
+
+            // 模拟功率变化（充电曲线：先快后慢）
+            const progress = batteryPercent / 100;
+            const basePower = 30 - (progress * 15); // 功率随电量增加而降低
+            power = Math.max(5, basePower + (Math.random() - 0.5) * 3);
+
+            // 更新UI
+            document.getElementById('batteryPercentage').textContent = Math.min(100, batteryPercent).toFixed(1) + '%';
+            document.getElementById('batteryLevel').style.width = Math.min(100, batteryPercent) + '%';
+            document.getElementById('powerValue').textContent = power.toFixed(1);
+            document.getElementById('powerBar').style.width = (power / 45 * 100) + '%';
+
+            // 更新详细信息
+            document.getElementById('voltage').textContent = (3.7 + progress * 0.5).toFixed(2) + ' V';
+            document.getElementById('current').textContent = (power / 4.2).toFixed(2) + ' A';
+            
+            const remainingMinutes = Math.max(0, Math.round((100 - batteryPercent) / 0.1 * 2));
+            document.getElementById('timeToFull').textContent = remainingMinutes + ' 分钟';
+            
+            document.getElementById('temperature').textContent = (36 + progress * 5 + Math.random() * 2).toFixed(1) + '°C';
+
+            // 更新电池颜色
+            const batteryLevel = document.getElementById('batteryLevel');
+            if (batteryPercent > 80) {
+                batteryLevel.style.background = 'linear-gradient(90deg, #4cd964, #2ecc71)';
+            } else if (batteryPercent > 20) {
+                batteryLevel.style.background = 'linear-gradient(90deg, #00d2ff, #3a7bd5)';
+            } else {
+                batteryLevel.style.background = 'linear-gradient(90deg, #ff6b6b, #ff9500)';
+            }
+
+            // 更新图表数据
+            chartData.push({
+                time: chartData.length,
+                power: power
+            });
+            
+            if (chartData.length > 30) {
+                chartData.shift();
+            }
+
+            drawChart();
+        }
+
+        function toggleCharging() {
+            isCharging = !isCharging;
+            const btn = document.getElementById('toggleBtn');
+            
+            if (isCharging) {
+                btn.textContent = '⏸️ 暂停模拟';
+                document.getElementById('batteryStatus').innerHTML = '<span class="charging-icon">⚡</span> 充电中';
+                document.getElementById('batteryStatus').classList.add('charging');
+                document.getElementById('batteryLevel').classList.add('charging');
+            } else {
+                btn.textContent = '▶️ 继续模拟';
+                document.getElementById('batteryStatus').innerHTML = '⏸️ 已暂停';
+                document.getElementById('batteryStatus').classList.remove('charging');
+                document.getElementById('batteryLevel').classList.remove('charging');
+            }
+        }
+
+        function resetData() {
+            batteryPercent = 0;
+            power = 30;
+            chartData = [];
+            isCharging = true;
+            
+            for (let i = 0; i < 30; i++) {
+                chartData.push({
+                    time: i,
+                    power: 25 + Math.random() * 10
+                });
+            }
+            
+            document.getElementById('toggleBtn').textContent = '⏸️ 暂停模拟';
+            document.getElementById('batteryStatus').innerHTML = '<span class="charging-icon">⚡</span> 充电中';
+            document.getElementById('batteryStatus').classList.add('charging');
+            document.getElementById('batteryLevel').classList.add('charging');
+            
+            drawChart();
+        }
+
+        // 窗口大小变化时重绘图表
+        window.addEventListener('resize', () => {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            drawChart();
+        });
+
+        // 初始绘制
+        drawChart();
+
+        // 启动定时更新
+        updateInterval = setInterval(updateData, 2000);
+    </script>
+</body>
+</html>

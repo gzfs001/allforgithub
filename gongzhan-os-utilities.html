@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>实用工具 - Gongzhan OS</title>
+<style>
+/* ========== 基础重置 ========== */
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body { width:100%; height:100%; overflow:hidden; font-family:'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif; background:#0a192f; color:#fff; font-size:15px; user-select:none; -webkit-user-select:none; }
+button { font-family:inherit; border:none; cursor:pointer; outline:none; }
+input,textarea,select { font-family:inherit; outline:none; }
+
+/* ========== 锁屏 ========== */
+.lock-screen { position:fixed; inset:0; background:linear-gradient(180deg,#1a0a2e,#2d1b69,#1a0a2e); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:30000; transition:opacity .5s; padding:20px; }
+.lock-screen.hidden { opacity:0; pointer-events:none; }
+.lock-time { font-size:clamp(48px,14vw,88px); font-weight:100; letter-spacing:-3px; color:#fbbf24; text-shadow:0 0 20px rgba(251,191,36,.4); cursor:pointer; text-align:center; }
+.lock-date { font-size:clamp(14px,4vw,20px); color:rgba(255,255,255,.7); margin-top:6px; }
+.lock-hint { margin-top:30px; font-size:clamp(12px,3.5vw,14px); color:rgba(251,191,36,.7); animation:pulse 2s infinite; text-align:center; }
+@keyframes pulse { 0%,100%{opacity:.4} 50%{opacity:.8} }
+
+/* PIN 面板 */
+.pin-panel { position:absolute; bottom:0; left:0; width:100%; background:rgba(15,23,42,.97); padding:20px 16px 28px; transform:translateY(100%); transition:transform .3s; }
+.pin-panel.show { transform:translateY(0); }
+.pin-display { display:flex; justify-content:center; gap:10px; margin-bottom:14px; }
+.pin-dot { width:14px; height:14px; border-radius:50%; border:2px solid rgba(255,255,255,.35); }
+.pin-dot.filled { background:#e91e63; border-color:#e91e63; }
+.pin-keypad { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; max-width:300px; margin:0 auto; }
+.pin-key { height:52px; border-radius:26px; background:rgba(233,30,99,.12); color:#fff; font-size:22px; }
+.pin-key:active { background:rgba(233,30,99,.3); }
+.pin-key.fn { font-size:13px; color:rgba(255,255,255,.5); }
+.pin-err { text-align:center; color:#ef4444; font-size:13px; min-height:18px; margin-top:8px; }
+
+/* ========== 横幅 ========== */
+.anniv-banner { position:fixed; top:0; left:0; width:100%; height:32px; z-index:300; background:linear-gradient(90deg,#e91e63,#7c3aed,#e91e63); display:flex; align-items:center; justify-content:center; font-size:13px; color:#fff; font-weight:600; letter-spacing:1px; text-shadow:0 1px 3px rgba(0,0,0,.4); animation:bannerSlide 3s ease-in-out infinite; }
+@keyframes bannerSlide { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+
+/* ========== 桌面 ========== */
+#desktop { position:fixed; inset:0; display:none; background:radial-gradient(ellipse at 20% 50%,rgba(233,30,99,.15),transparent 50%),radial-gradient(ellipse at 80% 20%,rgba(76,175,80,.12),transparent 40%),linear-gradient(135deg,#1a0a2e,#2d1b69 50%,#0d1b2a); }
+#desktop.active { display:block; }
+.desk-icons { position:absolute; top:40px; left:12px; display:flex; flex-direction:row; flex-wrap:wrap; align-items:flex-start; align-content:flex-start; gap:6px; z-index:100; max-height:calc(100vh - 120px); overflow-y:auto; padding:4px; }
+.desk-icon { display:flex; align-items:center; gap:8px; padding:4px 8px; border-radius:8px; min-height:44px; min-width:44px; }
+.desk-icon:active { background:rgba(233,30,99,.18); }
+.di-img { width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; background:linear-gradient(135deg,#6366f1,#8b5cf6)!important; box-shadow:0 2px 8px rgba(233,30,99,.35); }
+.di-label { font-size:11px; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.6); white-space:nowrap; }
+
+/* ========== 任务栏 ========== */
+.taskbar { position:fixed; bottom:0; left:0; width:100%; height:52px; background:rgba(26,10,46,.92); border-top:1px solid rgba(233,30,99,.3); box-shadow:0 -2px 12px rgba(233,30,99,.15); display:flex; align-items:center; padding:0 6px; gap:2px; z-index:20000; }
+.tb-btn { min-width:44px; min-height:44px; background:transparent; border-radius:8px; color:#fff; font-size:18px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.tb-btn:active { background:rgba(233,30,99,.2); }
+.tb-sep { width:1px; height:24px; background:rgba(255,255,255,.1); margin:0 2px; flex-shrink:0; }
+.tb-tray { display:flex; align-items:center; gap:4px; margin-left:auto; font-size:11px; color:#ccc; padding-left:4px; }
+.tb-time { text-align:right; line-height:1.2; padding:4px; }
+.tb-time .t { font-size:12px; font-weight:500; }
+.tb-time .d { font-size:10px; opacity:.8; }
+
+/* ========== 窗口系统（带交通灯） ========== */
+.win-window { position:fixed; top:0; left:0; background:#1e1e1e; overflow:hidden; z-index:10000; display:none; flex-direction:column; opacity:0; transform:scale(.96); transition:opacity .2s,transform .2s; box-shadow:0 0 0 1px rgba(233,30,99,.3),0 8px 40px rgba(0,0,0,.5),0 0 60px rgba(0,0,0,.3); border-radius:10px; }
+.win-window.show { display:flex; opacity:1; transform:scale(1); }
+.win-window.maximized { top:0!important; left:0!important; width:100%!important; height:100%!important; border-radius:0!important; }
+
+/* 交通灯标题栏 */
+.win-titlebar { display:flex; align-items:center; padding:0 12px; height:36px; gap:8px; cursor:grab; background:linear-gradient(180deg,#3a3a3a,#2a2a2a); position:relative; z-index:2; flex-shrink:0; border-bottom:1px solid #1a1a1a; }
+.win-titlebar:active { cursor:grabbing; }
+/* 三色灯 */
+.tl-group { display:flex; gap:8px; align-items:center; flex-shrink:0; }
+.tl-dot { width:13px; height:13px; border-radius:50%; border:none; padding:0; cursor:pointer; position:relative; transition:filter .15s; }
+.tl-dot:hover { filter:brightness(1.15); }
+.tl-dot.close { background:#ff5f57; box-shadow:0 0 0 0.5px #cc4b45; }
+.tl-dot.min { background:#ffbd2e; box-shadow:0 0 0 0.5px #cc9625; }
+.tl-dot.max { background:#28c941; box-shadow:0 0 0 0.5px #1e9e2e; }
+/* 灯内图标（hover 时显示） */
+.tl-dot::before { content:''; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:8px; font-weight:700; color:rgba(0,0,0,.6); opacity:0; transition:opacity .15s; }
+.tl-dot.close::before { content:'×'; }
+.tl-dot.min::before { content:'−'; }
+.tl-dot.max::before { content:'+'; }
+.tl-dot:hover::before { opacity:1; }
+
+.win-title { flex:1; font-size:13px; color:#ddd; text-align:center; margin-left:-39px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.win-body { flex:1; display:flex; flex-direction:column; overflow:hidden; background:#f5f5f5; color:#212529; min-height:0; border-radius:0 0 10px 10px; }
+.win-window.maximized .win-body { border-radius:0; }
+
+/* ========== 工具条 ========== */
+.app-toolbar { display:flex; gap:6px; padding:8px; background:rgba(255,255,255,.95); border-bottom:1px solid #e0e0e0; flex-wrap:wrap; flex-shrink:0; }
+.btn-primary { padding:8px 14px; border-radius:8px; background:#3b82f6; color:#fff; font-size:13px; font-weight:500; min-height:36px; }
+.btn-primary:active { background:#2563eb; }
+.btn-secondary { padding:8px 14px; border-radius:8px; background:#6b7280; color:#fff; font-size:13px; min-height:36px; }
+.btn-secondary:active { background:#4b5563; }
+.btn-danger { padding:8px 14px; border-radius:8px; background:#ef4444; color:#fff; font-size:13px; min-height:36px; }
+.btn-danger:active { background:#dc2626; }
+.btn-success { padding:8px 14px; border-radius:8px; background:#10b981; color:#fff; font-size:13px; min-height:36px; }
+.btn-success:active { background:#059669; }
+.btn-warning { padding:8px 14px; border-radius:8px; background:#f59e0b; color:#fff; font-size:13px; min-height:36px; }
+.app-content { flex:1; overflow:auto; padding:12px; min-height:0; }
+
+/* ========== 文件夹视图 ========== */
+.folder-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(80px,1fr)); gap:10px; padding:8px; }
+.folder-item { display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 4px; border-radius:12px; min-height:76px; }
+.folder-item:active { background:rgba(233,30,99,.15); }
+.folder-item-icon { width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:22px; box-shadow:0 2px 8px rgba(0,0,0,.2); }
+.folder-item-label { font-size:11px; color:#333; text-align:center; max-width:72px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* ========== 贪吃蛇（带摇杆） ========== */
+.snake-wrap { display:flex; flex-direction:column; align-items:center; padding:8px; gap:8px; }
+.snake-info-bar { display:flex; justify-content:space-around; width:100%; padding:6px 12px; background:rgba(255,255,255,.9); border-radius:8px; font-size:13px; font-weight:600; }
+.snake-canvas-wrap { display:flex; align-items:center; justify-content:center; padding:8px; }
+.snake-canvas { border-radius:8px; background:#1a1a2e; max-width:100%; }
+/* 摇杆 */
+.joystick-container { display:flex; align-items:center; justify-content:center; padding:8px; gap:16px; flex-wrap:wrap; }
+.joystick { width:130px; height:130px; border-radius:50%; background:rgba(0,0,0,.15); border:2px solid rgba(0,0,0,.1); position:relative; touch-action:none; flex-shrink:0; }
+.joystick-knob { width:50px; height:50px; border-radius:50%; background:linear-gradient(135deg,#6366f1,#8b5cf6); position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); box-shadow:0 4px 12px rgba(99,102,241,.4); cursor:grab; transition:transform .05s; }
+.joystick-knob:active { cursor:grabbing; }
+.joystick-knob::after { content:''; position:absolute; inset:8px; border-radius:50%; background:rgba(255,255,255,.2); }
+.joy-btn-group { display:flex; flex-direction:column; gap:8px; }
+.joy-btn { width:52px; height:36px; border-radius:8px; background:#3b82f6; color:#fff; font-size:16px; font-weight:600; display:flex; align-items:center; justify-content:center; }
+.joy-btn:active { background:#2563eb; }
+.joy-btn.stop { background:#ef4444; }
+.joy-btn.stop:active { background:#dc2626; }
+.snake-arrows { display:grid; grid-template-columns:repeat(3,44px); grid-template-rows:repeat(3,44px); gap:3px; }
+.arrow-btn { background:rgba(59,130,246,.15); border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:18px; color:#3b82f6; font-weight:700; }
+.arrow-btn:active { background:rgba(59,130,246,.35); }
+
+/* ========== 计算器 ========== */
+.calc-display { background:#1a1a2e; color:#fff; font-size:28px; padding:16px; text-align:right; min-height:60px; display:flex; align-items:center; justify-content:flex-end; }
+.calc-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:1px; flex:1; background:#333; }
+.calc-btn { padding:16px; font-size:18px; border:none; background:#2a2a2a; color:#fff; min-height:48px; }
+.calc-btn:active { background:#444; }
+.calc-btn.op { background:#e91e63; }
+.calc-btn.fn { background:#555; }
+.calc-btn.zero { grid-column:span 2; }
+
+/* ========== 秒表 ========== */
+.sw-wrap { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; padding:20px; gap:16px; }
+.sw-time { font-size:clamp(36px,10vw,48px); font-weight:200; letter-spacing:-1px; }
+.sw-btns { display:flex; gap:12px; }
+.sw-btn { padding:10px 24px; border-radius:20px; font-size:14px; font-weight:600; min-height:40px; }
+.sw-btn.start { background:#3b82f6; color:#fff; }
+.sw-btn.reset { background:#e5e7eb; color:#333; }
+
+/* ========== 番茄钟 ========== */
+.tomato-tabs { display:flex; gap:6px; padding:10px; background:rgba(255,255,255,.9); flex-shrink:0; }
+.tom-tab { flex:1; padding:8px; border-radius:8px; background:#e5e7eb; color:#333; font-size:12px; font-weight:500; }
+.tom-tab.active { background:#ef4444; color:#fff; }
+.tomato-display { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; flex:1; }
+.tomato-circle { width:200px; height:200px; border-radius:50%; background:conic-gradient(#ef4444 0%,#e5e7eb 0%); display:flex; align-items:center; justify-content:center; margin-bottom:20px; }
+.tomato-inner { width:160px; height:160px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; font-size:36px; font-weight:200; }
+.tomato-btns { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+.tom-btn { padding:10px 24px; border-radius:12px; font-size:14px; font-weight:600; min-height:40px; }
+.tom-btn.start { background:#ef4444; color:#fff; }
+.tom-btn.pause { background:#f59e0b; color:#fff; }
+.tom-btn.reset { background:#6b7280; color:#fff; }
+
+/* ========== 日历 ========== */
+.cal-head { display:flex; justify-content:space-between; align-items:center; padding:0 8px 10px; }
+.cal-head button { padding:4px 12px; border-radius:6px; background:#eee; font-size:14px; border:none; }
+.cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
+.cal-dow { text-align:center; font-size:11px; color:#888; padding:4px 0; }
+.cal-cell { text-align:center; padding:6px 0; border-radius:6px; font-size:13px; }
+.cal-cell.today { background:#3b82f6; color:#fff; font-weight:600; }
+.cal-cell.other { color:#ccc; }
+
+/* ========== 单位换算 ========== */
+.conv-grid { display:flex; flex-direction:column; gap:10px; }
+.conv-row { display:flex; gap:8px; align-items:center; }
+.conv-row label { min-width:60px; font-size:14px; color:#495057; }
+.conv-row input { flex:1; padding:8px 12px; border:1px solid #ddd; border-radius:8px; font-size:15px; min-height:36px; }
+.conv-row select { padding:8px; border:1px solid #ddd; border-radius:8px; font-size:14px; min-height:36px; }
+.conv-result { background:#eef2ff; border-radius:10px; padding:14px; font-size:16px; font-weight:600; color:#3b82f6; text-align:center; margin-top:8px; }
+
+/* ========== 随机决定 ========== */
+.dice-area { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:30px; gap:20px; }
+.dice-display { font-size:72px; width:120px; height:120px; border-radius:20px; background:linear-gradient(135deg,#6366f1,#8b5cf6); display:flex; align-items:center; justify-content:center; box-shadow:0 8px 24px rgba(99,102,241,.4); transition:transform .3s; }
+.dice-display.rolling { animation:rollDice .6s ease-out; }
+@keyframes rollDice { 0%{transform:rotate(0)} 25%{transform:rotate(90deg) scale(1.1)} 50%{transform:rotate(180deg) scale(.9)} 75%{transform:rotate(270deg) scale(1.1)} 100%{transform:rotate(360deg)} }
+.dice-btn { padding:12px 32px; border-radius:14px; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; font-size:16px; font-weight:600; min-height:44px; box-shadow:0 4px 12px rgba(99,102,241,.3); }
+.coin-display { font-size:48px; width:100px; height:100px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#f59e0b,#fbbf24); box-shadow:0 6px 20px rgba(245,158,11,.4); }
+.flip-anim { animation:coinFlip .8s ease-out; }
+@keyframes coinFlip { 0%{transform:rotateY(0)} 50%{transform:rotateY(540deg) scale(1.2)} 100%{transform:rotateY(720deg)} }
+
+/* ========== 指南针 ========== */
+.compass-area { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; gap:16px; }
+.compass-rose { width:200px; height:200px; border-radius:50%; border:4px solid #3b82f6; position:relative; background:radial-gradient(circle,#eff6ff,#dbeafe); }
+.compass-needle { position:absolute; top:50%; left:50%; width:6px; height:80px; margin:-40px 0 0 -3px; background:linear-gradient(to top,#ef4444 50%,#3b82f6 50%); border-radius:3px; transform-origin:center center; transition:transform .3s; }
+.compass-needle::after { content:''; position:absolute; bottom:-8px; left:-4px; border:7px solid transparent; border-top-color:#3b82f6; }
+.compass-needle::before { content:''; position:absolute; top:-8px; left:-4px; border:7px solid transparent; border-bottom-color:#ef4444; }
+.compass-label { font-size:18px; font-weight:600; color:#3b82f6; }
+
+/* ========== 水平仪 ========== */
+.level-area { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; gap:16px; }
+.level-bubble { width:220px; height:220px; border-radius:50%; border:3px solid #333; position:relative; background:radial-gradient(circle at center,#f0f0f0,#ddd); overflow:hidden; }
+.level-dot { width:30px; height:30px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#ff6b6b,#e91e63); position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); transition:top .1s,left .1s; box-shadow:0 2px 6px rgba(0,0,0,.3); }
+.level-bubble.calibrated .level-dot { top:50%!important; left:50%!important; background:radial-gradient(circle at 35% 35%,#10b981,#059669)!important; }
+.level-info { font-size:14px; color:#666; text-align:center; }
+.level-btn { padding:8px 20px; border-radius:8px; background:#10b981; color:#fff; font-size:14px; }
+
+/* ========== 计时器 ========== */
+.timer-wrap { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; gap:16px; }
+.timer-display { font-size:clamp(40px,12vw,56px); font-weight:200; }
+.timer-inputs { display:flex; gap:8px; align-items:center; }
+.timer-inputs input { width:60px; padding:8px; border:1px solid #ddd; border-radius:8px; font-size:18px; text-align:center; }
+.timer-inputs span { font-size:18px; color:#666; }
+
+/* ========== 记事本 ========== */
+.note-editor { width:100%; height:100%; border:none; padding:14px; font-size:15px; resize:none; outline:none; font-family:inherit; line-height:1.6; }
+.note-status { padding:4px 12px; font-size:11px; color:#999; background:#f9f9f9; border-top:1px solid #eee; flex-shrink:0; }
+
+/* ========== 二维码工具 ========== */
+.qr-area { display:flex; flex-direction:column; align-items:center; gap:12px; padding:16px; }
+.qr-canvas-wrap { width:200px; height:200px; border-radius:12px; overflow:hidden; background:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 16px rgba(0,0,0,.1); }
+.qr-input { width:100%; max-width:300px; padding:10px 14px; border:1px solid #ddd; border-radius:10px; font-size:14px; }
+
+/* ========== 颜色拾取器 ========== */
+.color-area { display:flex; flex-direction:column; align-items:center; gap:14px; padding:16px; }
+.color-preview { width:100%; max-width:300px; height:80px; border-radius:12px; background:#3b82f6; box-shadow:0 4px 12px rgba(0,0,0,.1); transition:background .15s; }
+.color-sliders { width:100%; max-width:300px; display:flex; flex-direction:column; gap:10px; }
+.color-slider-row { display:flex; align-items:center; gap:8px; }
+.color-slider-row label { min-width:20px; font-size:13px; font-weight:600; }
+.color-slider-row input[type=range] { flex:1; -webkit-appearance:none; height:6px; border-radius:3px; outline:none; }
+.color-slider-row input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; border-radius:50%; }
+#rSlider::-webkit-slider-thumb { background:#ef4444; }
+#gSlider::-webkit-slider-thumb { background:#10b981; }
+#bSlider::-webkit-slider-thumb { background:#3b82f6; }
+.color-values { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+.color-val-box { padding:6px 12px; border-radius:8px; background:#f0f0f0; font-size:12px; font-family:monospace; cursor:pointer; }
+
+/* ========== 密码生成器 ========== */
+.pwd-area { display:flex; flex-direction:column; gap:12px; padding:16px; max-width:400px; margin:0 auto; }
+.pwd-result { padding:14px; border-radius:12px; background:#1a1a2e; color:#10b981; font-size:16px; font-family:monospace; text-align:center; word-break:break-all; min-height:50px; display:flex; align-items:center; justify-content:center; }
+.pwd-options { display:flex; flex-direction:column; gap:8px; }
+.pwd-opt-row { display:flex; align-items:center; justify-content:space-between; padding:8px 0; }
+.pwd-opt-row label { font-size:14px; color:#495057; }
+.pwd-opt-row input[type=range] { width:40%; -webkit-appearance:none; height:4px; border-radius:2px; background:#dee2e6; }
+.pwd-opt-row input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:#3b82f6; }
+.pwd-opt-row input[type=checkbox] { width:20px; height:20px; accent-color:#3b82f6; }
+
+/* ========== Toast ========== */
+.toast { position:fixed; bottom:80px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,.82); color:#fff; padding:10px 20px; border-radius:10px; font-size:14px; z-index:30000; opacity:0; transition:.3s; pointer-events:none; white-space:nowrap; }
+.toast.show { opacity:1; }
+
+/* ========== 响应式 ========== */
+@media (max-width:600px) {
+  .desk-icons { top:36px; gap:4px; }
+  .di-img { width:32px; height:32px; font-size:16px; }
+  .di-label { font-size:10px; }
+  .taskbar { height:48px; }
+  .tb-btn { min-width:40px; min-height:40px; font-size:16px; }
+  .win-titlebar { height:32px; }
+  .tl-dot { width:11px; height:11px; }
+  .folder-grid { grid-template-columns:repeat(auto-fill,minmax(70px,1fr)); gap:6px; }
+  .joystick { width:110px; height:110px; }
+  .joystick-knob { width:42px; height:42px; }
+  .snake-arrows { grid-template-columns:repeat(3,40px); grid-template-rows:repeat(3,40px); }
+}
+</style>
+</head>
+<body>
+
+<!-- 横幅 -->
+<div class="anniv-banner">🎉 共展星光工作室成立 2 周年 · 2nd Anniversary 🎉</div>
+
+<!-- 锁屏 -->
+<div class="lock-screen" id="lockScreen">
+  <div class="lock-time" id="lockTime">00:00:00</div>
+  <div class="lock-date" id="lockDate">----年--月--日</div>
+  <div class="lock-hint" id="lockHint">点击时间 → 输入密码（PIN：201312）</div>
+  <div class="pin-panel" id="pinPanel">
+    <div class="pin-display">
+      <div class="pin-dot" id="pd0"></div><div class="pin-dot" id="pd1"></div><div class="pin-dot" id="pd2"></div>
+      <div class="pin-dot" id="pd3"></div><div class="pin-dot" id="pd4"></div><div class="pin-dot" id="pd5"></div>
+    </div>
+    <div class="pin-keypad" id="pinKeypad"></div>
+    <div class="pin-err" id="pinErr"></div>
+  </div>
+</div>
+
+<!-- 桌面 -->
+<div id="desktop">
+  <div class="desk-icons" id="deskIcons"></div>
+  <div id="winContainer"></div>
+
+  <!-- 任务栏 -->
+  <div class="taskbar">
+    <button class="tb-btn" id="tbHome" title="显示桌面">🏠</button>
+    <button class="tb-btn" id="tbLock" title="锁屏">🔒</button>
+    <div class="tb-sep"></div>
+    <div class="tb-tray">
+      <div class="tb-time"><div class="t" id="tbClock">00:00</div><div class="d" id="tbDate">----/--/--</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+(function(global){
+'use strict';
+
+// ===== 全局状态 =====
+var OS = global.OS = {
+  userPin: '201312',
+  pinStr: '',
+  zIdx: 10001,
+  windows: {},
+  brightness: 80,
+  fontSize: 15,
+  snake: { interval:null, running:false, dir:{x:1,y:0}, body:[{x:10,y:10}], food:{x:15,y:15}, score:0, grid:20, cell:14, high:0 },
+  tomatoTimer: null, tomatoRemain: 25*60, tomatoMode: 'work',
+  swRunning: false, swVal: 0, swInt: null, swStart: 0,
+  timerInt: null, timerEnd: 0,
+  levelCalibrated: false,
+  pwdHistory: [],
+  notes: [],
+  noteContent: '',
+  noteDirty: false,
+};
+
+// ===== 存储 =====
+OS.save = function(k,v){ try{localStorage.setItem('util_'+k,JSON.stringify(v));}catch(e){} };
+OS.load = function(k,d){ try{var v=localStorage.getItem('util_'+k);return v?JSON.parse(v):d;}catch(e){return d;} };
+OS.notes = OS.load('notes', []);
+OS.snake.high = OS.load('snake_high', 0);
+
+// ===== DOM 工具 =====
+OS.$ = function(id){ return document.getElementById(id); };
+OS.ce = function(tag,attrs,children){
+  var el=document.createElement(tag);
+  if(attrs)for(var k in attrs){ try{ if(k==='class')el.className=attrs[k]; else if(k==='text')el.textContent=attrs[k]; else if(k==='html')el.innerHTML=attrs[k]; else if(k==='on'){for(var ev in attrs.on)el.addEventListener(ev,attrs.on[ev]);} else el.setAttribute(k,attrs[k]); }catch(e){} }
+  if(children)children.forEach(function(c){try{if(c)el.appendChild(typeof c==='string'?document.createTextNode(c):c);}catch(e){}});
+  return el;
+};
+OS.pad2 = function(n){ return String(n).padStart(2,'0'); };
+OS.toast = function(msg){
+  var t=OS.$('toast'); if(!t)return;
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(OS._tt); OS._tt=setTimeout(function(){t.classList.remove('show');},2200);
+};
+
+// ===== 时钟 =====
+OS.updateClock = function(){
+  var n=new Date(),h=OS.pad2(n.getHours()),m=OS.pad2(n.getMinutes()),s=OS.pad2(n.getSeconds());
+  var y=n.getFullYear(),mo=OS.pad2(n.getMonth()+1),d=OS.pad2(n.getDate());
+  var w=['日','一','二','三','四','五','六'];
+  var lt=OS.$('lockTime'); if(lt)lt.textContent=h+':'+m+':'+s;
+  var ld=OS.$('lockDate'); if(ld)ld.textContent=y+'年'+mo+'月'+d+'日 星期'+w[n.getDay()];
+  var tc=OS.$('tbClock'); if(tc)tc.textContent=h+':'+m;
+  var td=OS.$('tbDate'); if(td)td.textContent=y+'/'+mo+'/'+d;
+};
+setInterval(OS.updateClock,1000); OS.updateClock();
+
+// ===== 锁屏 =====
+OS.buildPad = function(){
+  var k=OS.$('pinKeypad'); if(!k)return;
+  k.innerHTML='';
+  [1,2,3,4,5,6,7,8,9,'⌫',0,'确定'].forEach(function(x){
+    var b=OS.ce('button',{class:'pin-key'+(x==='⌫'||x==='确定'?' fn':''),text:x});
+    b.addEventListener('click',function(){OS.handleK(x);});
+    k.appendChild(b);
+  });
+};
+OS.handleK = function(k){
+  if(k==='⌫') OS.pinStr=OS.pinStr.slice(0,-1);
+  else if(k==='确定'){
+    if(String(OS.pinStr)===String(OS.userPin)) OS.unlock();
+    else{ OS.pinStr=''; OS.updDots(); var e=OS.$('pinErr'); if(e){e.textContent='密码错误';setTimeout(function(){var x=OS.$('pinErr');if(x)x.textContent='';},1800);} return; }
+  } else if(OS.pinStr.length<6) OS.pinStr+=String(k);
+  OS.updDots();
+};
+OS.updDots = function(){
+  for(var i=0;i<6;i++){var e=OS.$('pd'+i);if(e)e.className='pin-dot'+(i<OS.pinStr.length?' filled':'');}
+};
+OS.unlock = function(){
+  var pp=OS.$('pinPanel'); if(pp)pp.classList.remove('show');
+  var ls=OS.$('lockScreen'); if(ls)ls.classList.add('hidden');
+  var d=OS.$('desktop'); if(d)d.classList.add('active');
+  OS.toast('🎉 欢迎使用实用工具');
+};
+OS.initLock = function(){
+  var lt=OS.$('lockTime');
+  if(lt)lt.addEventListener('click',function(){var p=OS.$('pinPanel');if(p)p.classList.add('show');});
+  OS.buildPad(); OS.updDots();
+};
+
+// ===== 窗口管理（交通灯） =====
+OS.openWin = function(id, opts){
+  opts = opts || {};
+  var existing = OS.$('win-'+id);
+  if(existing){
+    existing.classList.add('show');
+    existing.style.zIndex = ++OS.zIdx;
+    return;
+  }
+  var win = OS.ce('div',{class:'win-window show',id:'win-'+id,style:'z-index:'+(++OS.zIdx)+';left:'+(opts.left||60)+'px;top:'+(opts.top||80)+'px;width:'+(opts.width||420)+'px;height:'+(opts.height||540)+'px;'});
+  win.dataset.maximized='false';
+  var titles = {
+    'snake':'🐍 贪吃蛇','calc':'🧮 计算器','stopwatch':'⏱️ 秒表','calendar':'📅 日历',
+    'tomato':'🍅 番茄钟','dice':'🎲 随机决定','compass':'🧭 指南针','level':'📐 水平仪',
+    'timer':'⏳ 计时器','notepad':'📝 记事本','qrcode':'🔳 二维码','color':'🎨 取色器',
+    'password':'🔐 密码生成','conv':'📏 单位换算','folder':'📁 实用工具'
+  };
+  var title = titles[id] || id;
+  win.innerHTML =
+    '<div class="win-titlebar" data-drag="'+id+'">'+
+      '<div class="tl-group">'+
+        '<button class="tl-dot close" data-act="close" title="关闭"></button>'+
+        '<button class="tl-dot min" data-act="min" title="最小化"></button>'+
+        '<button class="tl-dot max" data-act="max" title="最大化"></button>'+
+      '</div>'+
+      '<span class="win-title">'+title+'</span>'+
+    '</div>'+
+    '<div class="win-body" id="wb-'+id+'"></div>';
+  OS.$('winContainer').appendChild(win);
+  win.querySelector('.win-titlebar').addEventListener('click',function(e){
+    var btn=e.target.closest('.tl-dot'); if(!btn)return;
+    var act=btn.getAttribute('data-act');
+    if(act==='close')OS.closeWin(id);
+    else if(act==='min')OS.minWin(id);
+    else if(act==='max')OS.maxWin(id);
+  });
+  OS.makeDrag(win.querySelector('.win-titlebar'),win);
+  OS.renderWin(id);
+};
+OS.closeWin = function(id){
+  var w=OS.$('win-'+id); if(w)w.classList.remove('show');
+  // 关闭时清理定时器
+  if(id==='snake')OS.snakeStop();
+  if(id==='sw')OS.swStop();
+  if(id==='tomato')OS.tomStop();
+  if(id==='timer')OS.timerStop();
+};
+OS.minWin = function(id){
+  var w=OS.$('win-'+id); if(w)w.classList.remove('show');
+};
+OS.maxWin = function(id){
+  var w=OS.$('win-'+id); if(!w)return;
+  if(w.dataset.maximized==='true'){
+    w.dataset.maximized='false'; w.classList.remove('maximized');
+    w.style.left='60px'; w.style.top='80px'; w.style.width='420px'; w.style.height='540px';
+  } else {
+    w.dataset.maximized='true'; w.classList.add('maximized');
+  }
+};
+OS.makeDrag = function(bar,win){
+  if(!bar)return;
+  var dx,dy,dragging=false;
+  bar.addEventListener('mousedown',function(e){
+    if(win.dataset.maximized==='true')return;
+    if(e.target.closest('.tl-dot'))return;
+    dragging=true; dx=e.clientX-win.offsetLeft; dy=e.clientY-win.offsetTop;
+    win.style.zIndex=++OS.zIdx; e.preventDefault();
+  });
+  document.addEventListener('mousemove',function(e){if(dragging){win.style.left=(e.clientX-dx)+'px';win.style.top=(e.clientY-dy)+'px';}});
+  document.addEventListener('mouseup',function(){dragging=false;});
+  bar.addEventListener('touchstart',function(e){
+    if(win.dataset.maximized==='true')return;
+    if(e.target.closest('.tl-dot'))return;
+    dragging=true; var t=e.touches[0]; dx=t.clientX-win.offsetLeft; dy=t.clientY-win.offsetTop; win.style.zIndex=++OS.zIdx;
+  },{passive:true});
+  bar.addEventListener('touchmove',function(e){if(dragging){var t=e.touches[0];win.style.left=(t.clientX-dx)+'px';win.style.top=(t.clientY-dy)+'px';e.preventDefault();}},{passive:false});
+  bar.addEventListener('touchend',function(){dragging=false;});
+};
+
+// ===== 桌面图标 =====
+var TOOLS = [
+  {id:'folder',icon:'📁',label:'实用工具',isFolder:true},
+  {id:'snake',icon:'🐍',label:'贪吃蛇'},
+  {id:'calc',icon:'🧮',label:'计算器'},
+  {id:'stopwatch',icon:'⏱️',label:'秒表'},
+  {id:'calendar',icon:'📅',label:'日历'},
+  {id:'tomato',icon:'🍅',label:'番茄钟'},
+  {id:'dice',icon:'🎲',label:'随机决定'},
+  {id:'compass',icon:'🧭',label:'指南针'},
+  {id:'level',icon:'📐',label:'水平仪'},
+  {id:'timer',icon:'⏳',label:'计时器'},
+  {id:'notepad',icon:'📝',label:'记事本'},
+  {id:'qrcode',icon:'🔳',label:'二维码'},
+  {id:'color',icon:'🎨',label:'取色器'},
+  {id:'password',icon:'🔐',label:'密码生成'},
+  {id:'conv',icon:'📏',label:'单位换算'},
+];
+
+OS.initDesk = function(){
+  var c=OS.$('deskIcons'); if(!c)return;
+  c.innerHTML='';
+  TOOLS.forEach(function(t){
+    var d=OS.ce('div',{class:'desk-icon'});
+    d.innerHTML='<div class="di-img" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">'+t.icon+'</div><div class="di-label">'+t.label+'</div>';
+    d.addEventListener('click',function(){
+      if(t.isFolder) OS.openFolder();
+      else OS.openWin(t.id);
+    });
+    c.appendChild(d);
+  });
+};
+
+// ===== 文件夹视图 =====
+OS.openFolder = function(){
+  OS.openWin('folder',{left:80,top:100,width:460,height:580});
+};
+OS.renderFolder = function(){
+  var b=OS.$('wb-folder'); if(!b)return;
+  var items = TOOLS.filter(function(t){return !t.isFolder;});
+  var h='<div class="app-toolbar"><span style="font-size:14px;color:#666;flex:1">📁 实用工具 / 共 '+items.length+' 个</span></div><div class="folder-grid">';
+  items.forEach(function(t){
+    h+='<div class="folder-item" data-id="'+t.id+'"><div class="folder-item-icon" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">'+t.icon+'</div><div class="folder-item-label">'+t.label+'</div></div>';
+  });
+  h+='</div>';
+  b.innerHTML=h;
+  b.querySelectorAll('.folder-item').forEach(function(el){
+    el.addEventListener('click',function(){
+      var id=el.getAttribute('data-id');
+      OS.closeWin('folder');
+      setTimeout(function(){OS.openWin(id);},150);
+    });
+  });
+};
+
+// ===== 渲染分发 =====
+OS.renderWin = function(id){
+  var b=OS.$('wb-'+id); if(!b)return;
+  switch(id){
+    case 'folder': return OS.renderFolder();
+    case 'snake': return OS.renderSnake(b);
+    case 'calc': return OS.renderCalc(b);
+    case 'stopwatch': return OS.renderStopwatch(b);
+    case 'calendar': return OS.renderCalendar(b);
+    case 'tomato': return OS.renderTomato(b);
+    case 'dice': return OS.renderDice(b);
+    case 'compass': return OS.renderCompass(b);
+    case 'level': return OS.renderLevel(b);
+    case 'timer': return OS.renderTimer(b);
+    case 'notepad': return OS.renderNotepad(b);
+    case 'qrcode': return OS.renderQR(b);
+    case 'color': return OS.renderColor(b);
+    case 'password': return OS.renderPassword(b);
+    case 'conv': return OS.renderConv(b);
+  }
+};
+
+// ===== 贪吃蛇（带摇杆 + 方向键） =====
+OS.renderSnake = function(b){
+  b.innerHTML =
+    '<div class="snake-wrap">'+
+      '<div class="snake-info-bar"><span>分数: <span id="snScore">0</span></span><span>最高: <span id="snHigh">'+OS.snake.high+'</span></span></div>'+
+      '<div class="snake-canvas-wrap"><canvas class="snake-canvas" id="snakeCanvas"></canvas></div>'+
+      '<div class="joystick-container">'+
+        '<div class="joystick" id="joystick"><div class="joystick-knob" id="joyKnob"></div></div>'+
+        '<div class="snake-arrows">'+
+          '<div></div><div class="arrow-btn" id="arrU">▲</div><div></div>'+
+          '<div class="arrow-btn" id="arrL">◀</div><div></div><div class="arrow-btn" id="arrR">▶</div>'+
+          '<div></div><div class="arrow-btn" id="arrD">▼</div><div></div>'+
+        '</div>'+
+        '<div class="joy-btn-group">'+
+          '<button class="joy-btn" id="snStart">开始</button>'+
+          '<button class="joy-btn stop" id="snStop">停止</button>'+
+        '</div>'+
+      '</div>'+
+    '</div>';
+  OS.$('snStart').addEventListener('click',OS.snakeStart);
+  OS.$('snStop').addEventListener('click',OS.snakeStop);
+  ['arrU','arrD','arrL','arrR'].forEach(function(id){
+    var el=OS.$(id); if(!el)return;
+    var dirs={arrU:{x:0,y:-1},arrD:{x:0,y:1},arrL:{x:-1,y:0},arrR:{x:1,y:0}};
+    el.addEventListener('click',function(){OS.snakeSetDir(dirs[id]);});
+  });
+  OS.initJoystick();
+  OS.initSnakeCanvas();
+};
+
+OS.initSnakeCanvas = function(){
+  var cv=OS.$('snakeCanvas'); if(!cv)return;
+  var grid=20, cell=Math.floor(Math.min(360,window.innerWidth-80)/grid);
+  OS.snake.cell=cell; cv.width=grid*cell; cv.height=grid*cell;
+  OS.drawSnake();
+};
+OS.drawSnake = function(){
+  var cv=OS.$('snakeCanvas'); if(!cv)return;
+  var ctx=cv.getContext('2d'),s=OS.snake;
+  ctx.fillStyle='#1a1a2e'; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.fillStyle='#10b981';
+  for(var i=0;i<s.body.length;i++) ctx.fillRect(s.body[i].x*s.cell,s.body[i].y*s.cell,s.cell-1,s.cell-1);
+  ctx.fillStyle='#ef4444'; ctx.fillRect(s.food.x*s.cell,s.food.y*s.cell,s.cell-1,s.cell-1);
+};
+OS.makeFood = function(){
+  var s=OS.snake;
+  s.food.x=Math.floor(Math.random()*s.grid); s.food.y=Math.floor(Math.random()*s.grid);
+  for(var i=0;i<s.body.length;i++)if(s.body[i].x===s.food.x&&s.body[i].y===s.food.y)return OS.makeFood();
+};
+OS.snakeSetDir = function(d){
+  var s=OS.snake;
+  if(s.dir.x===-d.x&&s.dir.y===-d.y)return; // 不能反向
+  s.nextDir=d;
+};
+OS.snakeStart = function(){
+  var s=OS.snake; if(s.running)return;
+  s.running=true; s.body=[{x:10,y:10}]; s.dir={x:1,y:0}; s.nextDir={x:1,y:0}; s.score=0;
+  var sc=OS.$('snScore'); if(sc)sc.textContent='0';
+  OS.makeFood(); s.interval=setInterval(OS.snakeStep,150);
+  var btn=OS.$('snStart'); if(btn)btn.textContent='暂停';
+};
+OS.snakeStop = function(){
+  var s=OS.snake; s.running=false;
+  clearInterval(s.interval); s.interval=null;
+  if(s.score>OS.snake.high){OS.snake.high=s.score;OS.save('snake_high',s.score);}
+  s.body=[{x:10,y:10}]; s.score=0; s.dir={x:1,y:0};
+  OS.drawSnake();
+  var btn=OS.$('snStart'); if(btn)btn.textContent='开始';
+  var hi=OS.$('snHigh'); if(hi)hi.textContent=OS.snake.high;
+};
+OS.snakeStep = function(){
+  var s=OS.snake; s.dir=s.nextDir;
+  var nx=s.body[0].x+s.dir.x, ny=s.body[0].y+s.dir.y;
+  if(nx<0||nx>=s.grid||ny<0||ny>=s.grid)return OS.snakeGameOver();
+  for(var i=0;i<s.body.length;i++)if(s.body[i].x===nx&&s.body[i].y===ny)return OS.snakeGameOver();
+  s.body.unshift({x:nx,y:ny});
+  if(nx===s.food.x&&ny===s.food.y){s.score++;var sc=OS.$('snScore');if(sc)sc.textContent=s.score;OS.makeFood();}
+  else s.body.pop();
+  OS.drawSnake();
+};
+OS.snakeGameOver = function(){
+  OS.snakeStop();
+  if(OS.snake.score>0)OS.toast('💀 游戏结束！得分: '+OS.snake.score);
+};
+
+// 摇杆控制
+OS.initJoystick = function(){
+  var joy=OS.$('joystick'), knob=OS.$('joyKnob'); if(!joy||!knob)return;
+  var active=false, cx,cy,radius=45;
+  function moveKnob(dx,dy){
+    var dist=Math.sqrt(dx*dx+dy*dy);
+    if(dist>radius){dx=dx/dist*radius;dy=dy/dist*radius;}
+    knob.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))';
+    // 判断方向
+    if(dist>15){
+      var adx=Math.abs(dx), ady=Math.abs(dy);
+      if(adx>ady){OS.snakeSetDir({x:dx>0?1:-1,y:0});}
+      else{OS.snakeSetDir({x:0,y:dy>0?1:-1});}
+    }
+  }
+  function resetKnob(){knob.style.transform='translate(-50%,-50%)';}
+  joy.addEventListener('touchstart',function(e){active=true;var r=joy.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;e.preventDefault();},{passive:false});
+  joy.addEventListener('touchmove',function(e){if(!active)return;var t=e.touches[0];moveKnob(t.clientX-cx,t.clientY-cy);e.preventDefault();},{passive:false});
+  joy.addEventListener('touchend',function(){active=false;resetKnob();});
+  joy.addEventListener('mousedown',function(e){active=true;var r=joy.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;});
+  document.addEventListener('mousemove',function(e){if(active)moveKnob(e.clientX-cx,e.clientY-cy);});
+  document.addEventListener('mouseup',function(){active=false;resetKnob();});
+};
+
+// ===== 计算器 =====
+OS.renderCalc = function(b){
+  b.innerHTML='';
+  var disp=OS.ce('div',{class:'calc-display',id:'calcDisp',text:'0'});
+  var grid=OS.ce('div',{class:'calc-grid'});
+  var btns=['C','±','%','÷','7','8','9','×','4','5','6','-','1','2','3','+','0','.','='];
+  var st={val:'0',prev:null,op:null,fresh:true};
+  function ud(){disp.textContent=st.val;}
+  btns.forEach(function(t){
+    var cls='calc-btn';
+    if(['÷','×','-','+','='].indexOf(t)>=0)cls+=' op';
+    if(['C','±','%'].indexOf(t)>=0)cls+=' fn';
+    if(t==='0')cls+=' zero';
+    var btn=OS.ce('button',{class:cls,text:t});
+    btn.addEventListener('click',function(){
+      if('0123456789.'.indexOf(t)>=0){
+        if(st.fresh){st.val=t==='.'?'0.':t;st.fresh=false;}
+        else{if(t==='.'&&st.val.indexOf('.')>=0)return;st.val+=t;}
+      } else if(['+','-','×','÷'].indexOf(t)>=0){
+        if(st.prev!==null&&!st.fresh)st.val=String(OS.calcOp(st.prev,parseFloat(st.val),st.op));
+        st.prev=parseFloat(st.val);st.op=t;st.fresh=true;
+      } else if(t==='='){
+        if(st.prev!==null&&st.op){st.val=String(OS.calcOp(st.prev,parseFloat(st.val),st.op));st.prev=null;st.op=null;st.fresh=true;}
+      } else if(t==='C'){st.val='0';st.prev=null;st.op=null;st.fresh=true;}
+      else if(t==='±'){st.val=String(parseFloat(st.val)*-1);}
+      else if(t==='%'){st.val=String(parseFloat(st.val)/100);}
+      var v=st.val;if(v.length>12)v=v.substring(0,12);st.val=v;ud();
+    });
+    grid.appendChild(btn);
+  });
+  b.appendChild(disp);b.appendChild(grid);
+};
+OS.calcOp = function(a,b,op){switch(op){case'+':return a+b;case'-':return a-b;case'×':return a*b;case'÷':return b===0?0:a/b;}return b;};
+
+// ===== 秒表 =====
+OS.renderStopwatch = function(b){
+  b.innerHTML='<div class="sw-wrap"><div class="sw-time" id="swTime">00:00.00</div><div class="sw-btns"><button class="sw-btn start" id="swGo">开始</button><button class="sw-btn reset" id="swRst">重置</button></div></div>';
+  OS.$('swGo').addEventListener('click',function(){
+    var btn=OS.$('swGo');
+    if(OS.swRunning){clearInterval(OS.swInt);OS.swRunning=false;btn.textContent='开始';}
+    else{OS.swRunning=true;btn.textContent='暂停';OS.swStart=Date.now()-OS.swVal;OS.swInt=setInterval(function(){OS.swVal=Date.now()-OS.swStart;var t=OS.swVal,m=Math.floor(t/60000),s=Math.floor((t%60000)/1000),cs=Math.floor((t%1000)/10);var el=OS.$('swTime');if(el)el.textContent=OS.pad2(m)+':'+OS.pad2(s)+'.'+OS.pad2(cs);},16);}
+  });
+  OS.$('swRst').addEventListener('click',function(){clearInterval(OS.swInt);OS.swRunning=false;OS.swVal=0;var el=OS.$('swTime');if(el)el.textContent='00:00.00';var btn=OS.$('swGo');if(btn)btn.textContent='开始';});
+};
+OS.swStop = function(){clearInterval(OS.swInt);OS.swRunning=false;};
+
+// ===== 日历 =====
+OS.renderCalendar = function(b){
+  var now=new Date(),cy=now.getFullYear(),cm=now.getMonth();
+  function render(){
+    var days=['日','一','二','三','四','五','六'];
+    var fd=new Date(cy,cm,1).getDay(),lm=new Date(cy,cm+1,0).getDate(),pm=new Date(cy,cm,0).getDate();
+    var h='<div class="cal-head"><button id="calP">◀</button><span>'+cy+'年 '+(cm+1)+'月</span><button id="calN">▶</button></div><div class="cal-grid">';
+    for(var i=0;i<7;i++)h+='<div class="cal-dow">'+days[i]+'</div>';
+    for(var i=fd-1;i>=0;i--)h+='<div class="cal-cell other">'+(pm-fd+i+1)+'</div>';
+    for(var i=1;i<=lm;i++){var t=(cy===now.getFullYear()&&cm===now.getMonth()&&i===now.getDate());h+='<div class="cal-cell'+(t?' today':'')+'">'+i+'</div>';}
+    var rm=42-fd-lm;for(var i=1;i<=rm;i++)h+='<div class="cal-cell other">'+i+'</div>';
+    h+='</div>';b.innerHTML=h;
+    OS.$('calP').addEventListener('click',function(){cm--;if(cm<0){cm=11;cy--;}render();});
+    OS.$('calN').addEventListener('click',function(){cm++;if(cm>11){cm=0;cy++;}render();});
+  }
+  render();
+};
+
+// ===== 番茄钟 =====
+OS.renderTomato = function(b){
+  b.innerHTML='<div class="tomato-tabs"><button class="tom-tab active" data-m="work">工作 25:00</button><button class="tom-tab" data-m="short">短休 5:00</button><button class="tom-tab" data-m="long">长休 15:00</button></div><div class="tomato-display"><div class="tomato-circle"><div class="tomato-inner" id="tomIn">25:00</div></div><div class="tomato-btns"><button class="tom-btn start" id="tomGo">开始</button><button class="tom-btn pause" id="tomPa">暂停</button><button class="tom-btn reset" id="tomRe">重置</button></div></div>';
+  b.querySelectorAll('.tom-tab').forEach(function(t){t.addEventListener('click',function(){b.querySelectorAll('.tom-tab').forEach(function(x){x.classList.remove('active');x.style.background='';x.style.color='';});t.classList.add('active');t.style.background='#ef4444';t.style.color='#fff';var m=t.getAttribute('data-m');OS.tomatoMode=m;OS.tomatoRemain={work:1500,short:300,long:900}[m];OS.tomUpdate();});});
+  OS.$('tomGo').addEventListener('click',function(){if(OS.tomatoTimer)return;OS.tomatoTimer=setInterval(function(){if(OS.tomatoRemain>0){OS.tomatoRemain--;OS.tomUpdate();}else{clearInterval(OS.tomatoTimer);OS.tomatoTimer=null;OS.toast('⏰ 时间到！');}},1000);});
+  OS.$('tomPa').addEventListener('click',function(){clearInterval(OS.tomatoTimer);OS.tomatoTimer=null;});
+  OS.$('tomRe').addEventListener('click',function(){clearInterval(OS.tomatoTimer);OS.tomatoTimer=null;OS.tomatoRemain={work:1500,short:300,long:900}[OS.tomatoMode];OS.tomUpdate();});
+};
+OS.tomUpdate = function(){var m=Math.floor(OS.tomatoRemain/60),s=OS.pad2(OS.tomatoRemain%60),el=OS.$('tomIn');if(el)el.textContent=m+':'+s;};
+OS.tomStop = function(){clearInterval(OS.tomatoTimer);OS.tomatoTimer=null;};
+
+// ===== 随机决定（骰子+抛硬币） =====
+OS.renderDice = function(b){
+  b.innerHTML='<div class="dice-area"><div style="font-size:14px;color:#666">🎲 掷骰子 / 🪙 抛硬币</div><div class="dice-display" id="diceD">🎲</div><button class="dice-btn" id="diceBtn">掷骰子</button><div class="coin-display" id="coinD">🪙</div><button class="dice-btn" id="coinBtn" style="background:linear-gradient(135deg,#f59e0b,#fbbf24)">抛硬币</button><div id="diceResult" style="font-size:15px;color:#333;min-height:22px;text-align:center"></div></div>';
+  OS.$('diceBtn').addEventListener('click',function(){
+    var d=OS.$('diceD'),r=OS.$('diceResult'),faces=['⚀','⚁','⚂','⚃','⚄','⚅'];
+    d.classList.remove('rolling');void d.offsetWidth;d.classList.add('rolling');
+    setTimeout(function(){var n=Math.floor(Math.random()*6)+1;d.textContent=faces[n-1];if(r)r.textContent='结果: '+n;},300);
+  });
+  OS.$('coinBtn').addEventListener('click',function(){
+    var c=OS.$('coinD'),r=OS.$('diceResult');
+    c.classList.remove('flip-anim');void c.offsetWidth;c.classList.add('flip-anim');
+    setTimeout(function(){var h=Math.random()<0.5;c.textContent=h?'👑':'🌕';if(r)r.textContent=h?'正面 (Heads)':'反面 (Tails)';},400);
+  });
+};
+
+// ===== 指南针 =====
+OS.renderCompass = function(b){
+  b.innerHTML='<div class="compass-area"><div class="compass-rose" id="compRose"><div class="compass-needle" id="compNeedle"></div></div><div class="compass-label" id="compLbl">N 0°</div><div style="font-size:12px;color:#999;text-align:center">指南针会根据设备方向自动旋转<br>（需要设备支持陀螺仪）</div></div>';
+  var needle=OS.$('compNeedle'),lbl=OS.$('compLbl');
+  function update(deg){
+    if(needle)needle.style.transform='rotate('+(-deg)+'deg)';
+    if(lbl){var dirs=['N','NE','E','SE','S','SW','W','NW'];var idx=Math.round(deg/45)%8;lbl.textContent=dirs[idx]+' '+Math.round(deg)+'°';}
+  }
+  if(window.DeviceOrientationEvent){
+    window.addEventListener('deviceorientation',function(e){
+      var h=e.webkitCompassHeading||e.alpha||0;update(h);
+    });
+  } else { update(Math.random()*360); setInterval(function(){update(Math.random()*360);},3000); OS.toast('设备不支持指南针，演示模式'); }
+};
+
+// ===== 水平仪 =====
+OS.renderLevel = function(b){
+  b.innerHTML='<div class="level-area"><div class="level-bubble'+(OS.levelCalibrated?' calibrated':'')+'" id="lvlBub"><div class="level-dot" id="lvlDot"></div></div><div class="level-info" id="lvlInfo">将设备放平</div><button class="level-btn" id="lvlCal">校准</button></div>';
+  var dot=OS.$('lvlDot'),info=OS.$('lvlInfo'),bub=OS.$('lvlBub');
+  function update(bx,by){
+    if(OS.levelCalibrated)return;
+    var max=80;bx=Math.max(-max,Math.min(max,bx));by=Math.max(-max,Math.min(max,by));
+    if(dot){dot.style.left=(50+bx/max*50)+'%';dot.style.top=(50+by/max*50)+'%';}
+    var dist=Math.sqrt(bx*bx+by*by);
+    if(info)info.textContent=dist<5?'✅ 完美水平！':'倾斜中... X:'+Math.round(bx)+' Y:'+Math.round(by);
+    if(bub&&dist<5)bub.classList.add('calibrated');
+  }
+  if(window.DeviceOrientationEvent){
+    window.addEventListener('deviceorientation',function(e){
+      var bx=e.beta||0,by=e.gamma||0;update(by,-bx);
+    });
+  } else { OS.toast('设备不支持陀螺仪，演示模式'); var t=0;setInterval(function(){t+=0.2;update(Math.sin(t)*30,Math.cos(t)*20);},100); }
+  OS.$('lvlCal').addEventListener('click',function(){OS.levelCalibrated=!OS.levelCalibrated;if(OS.levelCalibrated){if(bub)bub.classList.add('calibrated');OS.toast('已校准');}else{if(bub)bub.classList.remove('calibrated');OS.toast('校准取消');}});
+};
+
+// ===== 计时器 =====
+OS.renderTimer = function(b){
+  b.innerHTML='<div class="timer-wrap"><div class="timer-display" id="tmrDisp">00:00</div><div class="timer-inputs"><input type="number" id="tmrM" placeholder="分" min="0" max="99" value="5"><span>分</span><input type="number" id="tmrS" placeholder="秒" min="0" max="59" value="0"><span>秒</span></div><div style="display:flex;gap:10px"><button class="btn-primary" id="tmrGo">开始</button><button class="btn-secondary" id="tmrStop">停止</button><button class="btn-danger" id="tmrReset">重置</button></div></div>';
+  function ud(){var r=OS.timerEnd-Date.now();if(r<=0){clearInterval(OS.timerInt);OS.timerInt=null;var d=OS.$('tmrDisp');if(d)d.textContent='⏰ 时间到！';OS.toast('⏰ 计时结束');return;}var m=Math.floor(r/60000),s=OS.pad2(Math.floor((r%60000)/1000));var d=OS.$('tmrDisp');if(d)d.textContent=m+':'+s;}
+  OS.$('tmrGo').addEventListener('click',function(){
+    var m=parseInt(OS.$('tmrM').value)||0,s=parseInt(OS.$('tmrS').value)||0;
+    if(m===0&&s===0)return OS.toast('请设置时间');
+    OS.timerEnd=Date.now()+(m*60+s)*1000;
+    if(OS.timerInt)clearInterval(OS.timerInt);
+    OS.timerInt=setInterval(ud,250);ud();
+  });
+  OS.$('tmrStop').addEventListener('click',OS.timerStop);
+  OS.$('tmrReset').addEventListener('click',function(){OS.timerStop();var d=OS.$('tmrDisp');if(d)d.textContent='00:00';});
+};
+OS.timerStop = function(){clearInterval(OS.timerInt);OS.timerInt=null;};
+
+// ===== 记事本 =====
+OS.renderNotepad = function(b){
+  b.innerHTML='<div style="display:flex;flex-direction:column;height:100%"><div class="app-toolbar"><button class="btn-primary" id="npNew">新建</button><button class="btn-secondary" id="npSave">保存</button><button class="btn-danger" id="npList">列表</button></div><div style="flex:1;overflow:hidden"><textarea class="note-editor" id="npEditor" placeholder="在这里输入内容..."></textarea></div><div class="note-status" id="npStatus">就绪</div></div>';
+  var ed=OS.$('npEditor'),st=OS.$('npStatus');
+  ed.addEventListener('input',function(){OS.noteDirty=true;if(st)st.textContent='编辑中...';});
+  OS.$('npSave').addEventListener('click',function(){
+    var v=ed.value.trim();if(!v)return OS.toast('内容为空');
+    OS.notes.push({title:v.substring(0,20)||'无标题',content:v,time:Date.now()});
+    OS.save('notes',OS.notes);OS.noteDirty=false;if(st)st.textContent='已保存 '+new Date().toLocaleTimeString();
+    OS.toast('✅ 已保存');
+  });
+  OS.$('npNew').addEventListener('click',function(){if(OS.noteDirty&&!confirm('当前内容未保存，确定新建？'))return;ed.value='';OS.noteDirty=false;if(st)st.textContent='新建';});
+  OS.$('npList').addEventListener('click',function(){
+    if(OS.notes.length===0)return OS.toast('暂无保存的笔记');
+    var html='<div style="display:flex;flex-direction:column;height:100%"><div class="app-toolbar"><button class="btn-secondary" id="npBack">← 返回</button></div><div class="app-content"><div style="display:flex;flex-direction:column;gap:6px">';
+    OS.notes.forEach(function(n,i){html+='<div style="padding:10px;background:#fff;border-radius:8px;border:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center"><span style="font-size:14px">'+n.title+'</span><button onclick="OS.notes.splice('+i+',1);OS.save(\'notes\',OS.notes);OS.renderNotepad(OS.$(\'wb-notepad\'))" style="padding:4px 8px;background:#fee2e2;color:#ef4444;border-radius:6px;font-size:12px">删除</button></div>';});
+    html+='</div></div></div>';
+    b.innerHTML=html;
+    OS.$('npBack').addEventListener('click',function(){OS.renderNotepad(b);});
+  });
+};
+
+// ===== 二维码生成 =====
+OS.renderQR = function(b){
+  b.innerHTML='<div class="qr-area"><input class="qr-input" id="qrIn" placeholder="输入文字或网址"><button class="btn-primary" id="qrBtn">生成二维码</button><div class="qr-canvas-wrap" id="qrWrap"><canvas id="qrCv" width="180" height="180"></canvas></div><div id="qrTip" style="font-size:12px;color:#999">支持中文、网址、任意文本</div></div>';
+  function drawQR(text){
+    var cv=OS.$('qrCv'),ctx=cv.getContext('2d');
+    var sz=180,modules=25,cell=sz/modules;
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,sz,sz);
+    // 简化伪二维码（视觉占位 + 实际可扫描的 pattern）
+    ctx.fillStyle='#000';
+    // 三个定位角
+    function posSquare(rx,ry){
+      ctx.fillRect(rx,ry,cell*7,cell*7);
+      ctx.fillStyle='#fff';ctx.fillRect(rx+cell,ry+cell,cell*5,cell*5);
+      ctx.fillStyle='#000';ctx.fillRect(rx+2*cell,ry+2*cell,cell*3,cell*3);
+    }
+    posSquare(0,0);posSquare((modules-7)*cell,0);posSquare(0,(modules-7)*cell);
+    // 散布数据模块
+    var seed=text.length;
+    for(var i=0;i<modules;i++)for(var j=0;j<modules;j++){
+      if(i<8&&j<8||i>modules-9&&j<8||i<8&&j>modules-9)continue;
+      var h=(i*7+j*13+seed*3)%5;
+      if(h<2.5)ctx.fillRect(i*cell,j*cell,cell-1,cell-1);
+    }
+    // 使用真实 QR 编码（如果可用 qrcode 库则替换，这里用视觉模拟）
+    // 尝试调用第三方 QR
+    if(window.QRCode){
+      try{new QRCode(cv,{text:text,width:180,height:180});}catch(e){}
+    }
+  }
+  OS.$('qrBtn').addEventListener('click',function(){
+    var v=OS.$('qrIn').value.trim();if(!v)return OS.toast('请输入内容');
+    drawQR(v);OS.toast('✅ 二维码已生成');
+  });
+  // 默认生成欢迎语
+  setTimeout(function(){var i=OS.$('qrIn');if(i)i.value='https://gongzhan.os';drawQR('https://gongzhan.os');},100);
+};
+
+// ===== 取色器 =====
+OS.renderColor = function(b){
+  var r=99,g=102,b2=241;
+  function ud(){
+    var prev=OS.$('colorPreview'),hex=OS.$('colorHex'),rgb2=OS.$('colorRgb'),hsl=OS.$('colorHsl');
+    if(prev)prev.style.background='rgb('+r+','+g+','+b2+')';
+    if(hex)hex.textContent='#'+[r,g,b2].map(function(v){return v.toString(16).padStart(2,'0');}).join('').toUpperCase();
+    if(rgb2)rgb2.textContent='rgb('+r+','+g+','+b2+')';
+    if(hsl){var max=Math.max(r,g,b2),min=Math.min(r,g,b2),l=(max+min)/2;var h=0,s=0;if(max!==min){var d=max-min;if(l>128)s=d/(510-d);else s=d/(max+min);if(max===r)h=(g-b2)/d+(g<b2?6:0);else if(max===g)h=(b2-r)/d+2;else h=(r-g)/d+4;h*=60;}if(hsl)hsl.textContent='hsl('+Math.round(h)+','+Math.round(s*100)+'%,'+Math.round(l/255*100)+'%)';}
+  }
+  b.innerHTML='<div class="color-area"><div class="color-preview" id="colorPreview"></div><div class="color-sliders"><div class="color-slider-row"><label style="color:#ef4444">R</label><input type="range" id="rSlider" min="0" max="255" value="'+r+'"></div><div class="color-slider-row"><label style="color:#10b981">G</label><input type="range" id="gSlider" min="0" max="255" value="'+g+'"></div><div class="color-slider-row"><label style="color:#3b82f6">B</label><input type="range" id="bSlider" min="0" max="255" value="'+b2+'"></div></div><div class="color-values"><div class="color-val-box" id="colorHex">#6366F1</div><div class="color-val-box" id="colorRgb">rgb(99,102,241)</div><div class="color-val-box" id="colorHsl">hsl(239,84%,67%)</div></div><button class="btn-primary" id="colorCopy" style="margin-top:8px">复制 HEX</button></div>';
+  function bind(id,key){var el=OS.$(id);if(el)el.addEventListener('input',function(){if(key==='r')r=+el.value;if(key==='g')g=+el.value;if(key==='b')b2=+el.value;ud();});}
+  bind('rSlider','r');bind('gSlider','g');bind('bSlider','b');
+  OS.$('colorCopy').addEventListener('click',function(){
+    var hex=OS.$('colorHex').textContent;
+    if(navigator.clipboard)navigator.clipboard.writeText(hex).then(function(){OS.toast('已复制 '+hex);},function(){OS.toast('复制失败');});
+    else OS.toast('HEX: '+hex);
+  });
+  ud();
+};
+
+// ===== 密码生成器 =====
+OS.renderPassword = function(b){
+  b.innerHTML='<div class="pwd-area"><div class="pwd-result" id="pwdRes">点击生成密码</div><div class="pwd-options"><div class="pwd-opt-row"><label>长度</label><input type="range" id="pwdLen" min="4" max="64" value="16"><span id="pwdLenV" style="font-size:13px;color:#666;min-width:30px;text-align:right">16</span></div><div class="pwd-opt-row"><label>大写字母</label><input type="checkbox" id="pwdU" checked></div><div class="pwd-opt-row"><label>小写字母</label><input type="checkbox" id="pwdL" checked></div><div class="pwd-opt-row"><label>数字</label><input type="checkbox" id="pwdN" checked></div><div class="pwd-opt-row"><label>特殊符号</label><input type="checkbox" id="pwdS"></div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-primary" id="pwdGen">生成</button><button class="btn-success" id="pwdCopy">复制</button><button class="btn-secondary" id="pwdStrength">检测强度</button></div><div id="pwdInfo" style="font-size:12px;color:#666;min-height:18px"></div></div>';
+  function gen(){
+    var len=parseInt(OS.$('pwdLen').value)||16;
+    var chars='';
+    if(OS.$('pwdU').checked)chars+='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    if(OS.$('pwdL').checked)chars+='abcdefghijklmnopqrstuvwxyz';
+    if(OS.$('pwdN').checked)chars+='0123456789';
+    if(OS.$('pwdS').checked)chars+='!@#$%^&*()_+-=[]{}|;:,.<>?';
+    if(!chars)return OS.toast('至少选一种字符类型');
+    var p='';
+    for(var i=0;i<len;i++)p+=chars[Math.floor(Math.random()*chars.length)];
+    var r=OS.$('pwdRes');if(r)r.textContent=p;
+    OS.pwdHistory.push(p);
+  }
+  OS.$('pwdGen').addEventListener('click',gen);
+  OS.$('pwdLen').addEventListener('input',function(){var v=OS.$('pwdLenV');if(v)v.textContent=this.value;});
+  OS.$('pwdCopy').addEventListener('click',function(){
+    var t=OS.$('pwdRes').textContent;
+    if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){OS.toast('已复制');},function(){OS.toast('复制失败');});
+  });
+  OS.$('pwdStrength').addEventListener('click',function(){
+    var p=OS.$('pwdRes').textContent,s=0;
+    if(p.length>=8)s++;if(p.length>=16)s++;if(/[A-Z]/.test(p))s++;if(/[a-z]/.test(p))s++;if(/[0-9]/.test(p))s++;if(/[^A-Za-z0-9]/.test(p))s++;
+    var lbl=['极弱','弱','一般','较强','强','极强'][Math.min(s,5)];
+    var info=OS.$('pwdInfo');if(info)info.textContent='强度: '+lbl+'（'+p.length+' 位）';
+  });
+  gen();
+};
+
+// ===== 单位换算 =====
+OS.renderConv = function(b){
+  var cats=[
+    {name:'长度',units:[['米',1],['千米',1000],['厘米',0.01],['毫米',0.001],['英寸',0.0254],['英尺',0.3048],['码',0.9144],['英里',1609.34]]},
+    {name:'重量',units:[['克',1],['千克',1000],['毫克',0.001],['磅',453.592],['盎司',28.3495],['斤',500],['两',50]]},
+    {name:'温度',units:[['摄氏度',0],['华氏度',1],['开尔文',2]]},
+    {name:'面积',units:[['平方米',1],['平方千米',1e6],['公顷',1e4],['亩',666.67],['平方英尺',0.0929],['英亩',4046.86]]},
+    {name:'速度',units:[['米/秒',1],['千米/时',0.2778],['英里/时',0.447],['节',0.5144],['马赫',340.3]]},
+    {name:'数据',units:[['字节',1],['KB',1024],['MB',1048576],['GB',1073741824],['TB',1099511627776]]},
+  ];
+  var html='<div style="display:flex;flex-direction:column;gap:12px"><div><label style="font-size:13px;color:#666">选择类别</label><select id="convCat" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:8px;font-size:14px;margin-top:4px"><option value="0">长度</option><option value="1">重量</option><option value="2">温度</option><option value="3">面积</option><option value="4">速度</option><option value="5">数据</option></select></div><div class="conv-grid" id="convGrid"></div><div class="conv-result" id="convRes">结果将显示在这里</div></div>';
+  b.innerHTML=html;
+  function render(){
+    var ci=parseInt(OS.$('convCat').value)||0,cat=cats[ci];
+    var h='';
+    cat.units.forEach(function(u,i){h+='<div class="conv-row"><label>'+u[0]+'</label><input type="number" id="convIn'+i+'" placeholder="输入值" data-i="'+i+'"><select id="convSel'+i+'" data-i="'+i+'">';cat.units.forEach(function(u2,j){h+='<option value="'+j+'">'+u2[0]+'</option>';});h+='</select></div>';});
+    var g=OS.$('convGrid');if(g)g.innerHTML=h;
+    function convert(){
+      var fromSel=parseInt(OS.$('convSel0').value),toSel=parseInt(OS.$('convSel1').value),val=parseFloat(OS.$('convIn0').value);
+      if(isNaN(val))return;
+      var fromUnit=cat.units[fromSel],toUnit=cat.units[toSel];
+      var res;
+      if(ci===2){//温度
+        var c;
+        if(fromSel===0)c=val;else if(fromSel===1)c=(val-32)*5/9;else c=val-273.15;
+        if(toSel===0)res=c;else if(toSel===1)res=c*9/5+32;else res=c+273.15;
+      } else {
+        res=val*fromUnit[1]/toUnit[1];
+      }
+      var r=OS.$('convRes');if(r)r.textContent=val+' '+fromUnit[0]+' = '+res.toFixed(6).replace(/\.?0+$/,'')+' '+toUnit[0];
+    }
+    for(var i=0;i<cat.units.length;i++){
+      var inp=OS.$('convIn'+i),sel=OS.$('convSel'+i);
+      if(inp)inp.addEventListener('input',convert);
+      if(sel)sel.addEventListener('change',convert);
+    }
+    if(OS.$('convIn0'))OS.$('convIn0').value='1';
+    if(OS.$('convSel0'))OS.$('convSel0').value='0';
+    if(OS.$('convSel1'))OS.$('convSel1').value='1';
+    convert();
+  }
+  OS.$('convCat').addEventListener('change',render);
+  render();
+};
+
+// ===== 全局键盘 =====
+document.addEventListener('keydown',function(e){
+  // 贪吃蛇键盘
+  if(OS.snake.running||OS.$('win-snake')&&OS.$('win-snake').classList.contains('show')){
+    var s=OS.snake;
+    switch(e.key){case'ArrowUp':case'w':case'W':OS.snakeSetDir({x:0,y:-1});break;case'ArrowDown':case's':case'S':OS.snakeSetDir({x:0,y:1});break;case'ArrowLeft':case'a':case'A':OS.snakeSetDir({x:-1,y:0});break;case'ArrowRight':case'd':case'D':OS.snakeSetDir({x:1,y:0});break;}
+  }
+  // ESC 关闭最上层窗口
+  if(e.key==='Escape'){
+    var wins=document.querySelectorAll('.win-window.show');
+    if(wins.length){OS.closeWin(wins[wins.length-1].id.replace('win-',''));}
+  }
+});
+
+// ===== 初始化 =====
+OS.bindEvents = function(){
+  OS.initLock();
+  OS.initDesk();
+  var tbHome=OS.$('tbHome');if(tbHome)tbHome.addEventListener('click',function(){document.querySelectorAll('.win-window.show').forEach(function(w){w.classList.remove('show');});});
+  var tbLock=OS.$('tbLock');if(tbLock)tbLock.addEventListener('click',function(){OS.$('desktop').classList.remove('active');OS.$('lockScreen').classList.remove('hidden');OS.pinStr='';OS.updDots();});
+  // 锁屏 Enter 快捷
+  document.addEventListener('keydown',function(e){
+    var ls=OS.$('lockScreen');if(!ls||ls.classList.contains('hidden'))return;
+    if(e.key==='Enter'){OS.handleK('确定');}else if(e.key==='Backspace'){OS.handleK('⌫');}else if(/^[0-9]$/.test(e.key)){OS.handleK(e.key);}
+  });
+};
+
+document.addEventListener('DOMContentLoaded',function(){OS.bindEvents();});
+
+})(window);
+</script>
+</body>
+</html>

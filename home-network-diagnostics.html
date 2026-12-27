@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌐 家庭网络诊断工具</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0f0f1a;
+    --card: #1a1a2e;
+    --card2: #16213e;
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --green: #22c55e;
+    --yellow: #eab308;
+    --red: #ef4444;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --border: rgba(255,255,255,0.08);
+  }
+
+  body {
+    font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px;
+  }
+
+  /* ===== 布局 ===== */
+  .container { max-width: 960px; margin: 0 auto; }
+
+  header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+  header h1 {
+    font-size: 28px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 8px;
+  }
+  header p { color: var(--text2); font-size: 14px; }
+
+  /* ===== 状态总览卡片 ===== */
+  .status-card {
+    background: linear-gradient(135deg, var(--card), var(--card2));
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 32px;
+    text-align: center;
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .status-card::before {
+    content: '';
+    position: absolute;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: radial-gradient(circle at 50% 50%, rgba(0,212,255,0.05), transparent 70%);
+    animation: pulse 4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 0.5; }
+    50% { transform: scale(1.1); opacity: 1; }
+  }
+
+  .status-icon {
+    font-size: 64px;
+    margin-bottom: 12px;
+    display: inline-block;
+    animation: float 3s ease-in-out infinite;
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  .status-text {
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .status-desc {
+    color: var(--text2);
+    font-size: 14px;
+  }
+
+  /* ===== 按钮 ===== */
+  .btn-row {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+  }
+  .btn {
+    padding: 14px 28px;
+    border: none;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(0,212,255,0.3);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 30px rgba(0,212,255,0.5); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .btn-secondary {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { background: var(--card2); }
+
+  /* ===== 网格卡片 ===== */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+  }
+  .card-title {
+    font-size: 13px;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* ===== 速度仪表 ===== */
+  .speed-display {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .speed-value {
+    font-size: 36px;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--green));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .speed-unit { font-size: 14px; color: var(--text2); }
+
+  .speed-bar {
+    height: 8px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 4px;
+    margin-top: 12px;
+    overflow: hidden;
+  }
+  .speed-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.8s ease;
+    background: linear-gradient(90deg, var(--accent), var(--green));
+  }
+
+  /* ===== 延迟条 ===== */
+  .ping-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .ping-row:last-child { border-bottom: none; }
+  .ping-label { font-size: 14px; color: var(--text2); }
+  .ping-value {
+    font-size: 18px;
+    font-weight: 700;
+    font-family: 'Courier New', monospace;
+  }
+  .ping-dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    margin-right: 6px;
+  }
+  .dot-green { background: var(--green); }
+  .dot-yellow { background: var(--yellow); }
+  .dot-red { background: var(--red); }
+
+  /* ===== 稳定性图表 ===== */
+  .chart-container {
+    height: 120px;
+    position: relative;
+    margin-top: 8px;
+  }
+  .chart-container canvas {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ===== 诊断日志 ===== */
+  .log-card { margin-bottom: 24px; }
+  .log-list {
+    max-height: 300px;
+    overflow-y: auto;
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    line-height: 1.8;
+  }
+  .log-item {
+    padding: 4px 0;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .log-time { color: var(--text2); flex-shrink: 0; min-width: 70px; }
+  .log-msg { color: var(--text); }
+  .log-ok { color: var(--green); }
+  .log-warn { color: var(--yellow); }
+  .log-err { color: var(--red); }
+  .log-info { color: var(--accent); }
+
+  /* ===== 节点列表 ===== */
+  .node-list { display: flex; flex-direction: column; gap: 8px; }
+  .node-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    background: rgba(255,255,255,0.03);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .node-name { font-size: 14px; }
+  .node-ping { font-family: 'Courier New', monospace; font-size: 15px; font-weight: 600; }
+
+  /* ===== 进度 ===== */
+  .progress-wrap {
+    display: none;
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .progress-bar {
+    height: 6px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 3px;
+    overflow: hidden;
+    max-width: 400px;
+    margin: 0 auto 8px;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 3px;
+    transition: width 0.3s;
+  }
+  .progress-text { font-size: 13px; color: var(--text2); }
+
+  /* ===== 建议 ===== */
+  .suggestion {
+    padding: 12px 16px;
+    border-radius: 10px;
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .sugg-good { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); color: var(--green); }
+  .sugg-warn { background: rgba(234,179,8,0.1); border: 1px solid rgba(234,179,8,0.3); color: var(--yellow); }
+  .sugg-bad  { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); color: var(--red); }
+
+  /* ===== 动画 ===== */
+  .spinner {
+    display: inline-block;
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ===== 响应式 ===== */
+  @media (max-width: 600px) {
+    body { padding: 12px; }
+    .status-card { padding: 20px; }
+    .status-icon { font-size: 48px; }
+    .speed-value { font-size: 28px; }
+    .btn { padding: 12px 20px; font-size: 14px; }
+  }
+
+  /* 滚动条 */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>🌐 家庭网络诊断工具</h1>
+    <p>一键检测你的网络连接状态 · 延迟 · 稳定性 · 网速</p>
+  </header>
+
+  <!-- 状态总览 -->
+  <div class="status-card" id="statusCard">
+    <div class="status-icon" id="statusIcon">🔍</div>
+    <div class="status-text" id="statusText">点击下方按钮开始诊断</div>
+    <div class="status-desc" id="statusDesc">将依次检测网络连通性、延迟、稳定性和下载速度</div>
+  </div>
+
+  <!-- 按钮 -->
+  <div class="btn-row">
+    <button class="btn btn-primary" id="btnStart" onclick="startDiagnosis()">
+      🚀 开始全面诊断
+    </button>
+    <button class="btn btn-secondary" onclick="quickCheck()">
+      ⚡ 快速连通性检查
+    </button>
+    <button class="btn btn-secondary" onclick="clearLog()">
+      🗑️ 清空日志
+    </button>
+  </div>
+
+  <!-- 进度 -->
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-text" id="progressText">正在检测...</div>
+  </div>
+
+  <!-- 结果网格 -->
+  <div class="grid" id="resultGrid" style="display:none;">
+
+    <!-- 网速卡片 -->
+    <div class="card">
+      <div class="card-title">📊 下载速度</div>
+      <div class="speed-display">
+        <span class="speed-value" id="dlSpeed">--</span>
+        <span class="speed-unit">Mbps</span>
+      </div>
+      <div class="speed-bar"><div class="speed-bar-fill" id="dlBar" style="width:0%"></div></div>
+      <div style="margin-top:12px;">
+        <div class="card-title">📤 上传速度</div>
+        <div class="speed-display">
+          <span class="speed-value" id="ulSpeed" style="font-size:28px;">--</span>
+          <span class="speed-unit">Mbps</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 延迟卡片 -->
+    <div class="card">
+      <div class="card-title">⏱️ 延迟 (Ping)</div>
+      <div class="ping-row">
+        <span class="ping-label"><span class="ping-dot dot-green"></span>本机网关</span>
+        <span class="ping-value" id="pingGateway">--</span>
+      </div>
+      <div class="ping-row">
+        <span class="ping-label"><span class="ping-dot dot-green"></span>DNS 解析</span>
+        <span class="ping-value" id="pingDNS">--</span>
+      </div>
+      <div class="ping-row">
+        <span class="ping-label"><span class="ping-dot dot-green"></span>国内节点</span>
+        <span class="ping-value" id="pingCN">--</span>
+      </div>
+      <div class="ping-row">
+        <span class="ping-label"><span class="ping-dot dot-green"></span>海外节点</span>
+        <span class="ping-value" id="pingGlobal">--</span>
+      </div>
+    </div>
+
+    <!-- 稳定性卡片 -->
+    <div class="card">
+      <div class="card-title">📈 连接稳定性（60秒抖动测试）</div>
+      <div class="chart-container">
+        <canvas id="stabilityChart"></canvas>
+      </div>
+      <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:13px;color:var(--text2);">
+        <span>抖动: <b id="jitterVal" style="color:var(--text)">--</b></span>
+        <span>丢包: <b id="packetLoss" style="color:var(--text)">--</b></span>
+        <span>评分: <b id="stabilityScore" style="color:var(--text)">--</b></span>
+      </div>
+    </div>
+
+    <!-- 节点详情 -->
+    <div class="card">
+      <div class="card-title">🌍 多节点延迟详情</div>
+      <div class="node-list" id="nodeList">
+        <div class="node-item"><span class="node-name">⏳ 等待测试...</span></div>
+      </div>
+    </div>
+
+  </div><!-- /grid -->
+
+  <!-- 诊断建议 -->
+  <div class="card" id="suggestionCard" style="display:none;margin-bottom:24px;">
+    <div class="card-title">💡 诊断建议</div>
+    <div id="suggestionContent"></div>
+  </div>
+
+  <!-- 日志 -->
+  <div class="card log-card">
+    <div class="card-title">📋 诊断日志</div>
+    <div class="log-list" id="logList">
+      <div class="log-item"><span class="log-time">就绪</span><span class="log-msg" style="color:var(--text2)">等待开始诊断...</span></div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+// ============ 工具函数 ============
+const $ = id => document.getElementById(id);
+const logList = $('logList');
+
+function log(msg, level = 'info') {
+  const now = new Date().toTimeString().slice(0,8);
+  const cls = level === 'ok' ? 'log-ok' : level === 'warn' ? 'log-warn' : level === 'err' ? 'log-err' : 'log-info';
+  const icon = level === 'ok' ? '✅' : level === 'warn' ? '⚠️' : level === 'err' ? '❌' : 'ℹ️';
+  logList.innerHTML += `<div class="log-item"><span class="log-time">${now}</span><span class="log-msg ${cls}">${icon} ${msg}</span></div>`;
+  logList.scrollTop = logList.scrollHeight;
+}
+
+function clearLog() {
+  logList.innerHTML = `<div class="log-item"><span class="log-time">${new Date().toTimeString().slice(0,8)}</span><span class="log-msg" style="color:var(--text2)">日志已清空</span></div>`;
+}
+
+function setProgress(pct, text) {
+  $('progressWrap').style.display = 'block';
+  $('progressFill').style.width = pct + '%';
+  $('progressText').textContent = text;
+}
+
+function hideProgress() {
+  $('progressWrap').style.display = 'none';
+}
+
+// ============ 状态显示 ============
+function setStatus(icon, text, desc, colorType) {
+  $('statusIcon').textContent = icon;
+  $('statusText').textContent = text;
+  $('statusDesc').textContent = desc;
+  const card = $('statusCard');
+  card.style.borderColor = colorType === 'good' ? 'rgba(34,197,94,0.4)' :
+                          colorType === 'bad'  ? 'rgba(239,68,68,0.4)' :
+                          colorType === 'warn' ? 'rgba(234,179,8,0.4)' :
+                          'rgba(0,212,255,0.3)';
+}
+
+// ============ 延迟测试（用 fetch 测量） ============
+async function measurePing(url, timeout = 5000) {
+  const start = performance.now();
+  try {
+    // 加随机参数避免缓存
+    const resp = await fetch(url + (url.includes('?') ? '&' : '?') + '_t=' + Math.random(), {
+      method: 'GET',
+      cache: 'no-store',
+      mode: 'no-cors'  // 允许跨域探测（no-cors 只能拿到 opaque response，但能测时间）
+    });
+    const elapsed = performance.now() - start;
+    return Math.round(elapsed);
+  } catch(e) {
+    return -1; // 超时/失败
+  }
+}
+
+// 多次测量取平均
+async function measurePingAvg(url, times = 4) {
+  const results = [];
+  for (let i = 0; i < times; i++) {
+    const r = await measurePing(url);
+    if (r > 0) results.push(r);
+    await sleep(200);
+  }
+  if (results.length === 0) return -1;
+  return Math.round(results.reduce((a,b)=>a+b,0) / results.length);
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ============ 连通性检测 ============
+async function checkConnectivity() {
+  log('开始连通性检测...', 'info');
+  const testUrls = [
+    { name: 'Google', url: 'https://www.google.com/favicon.ico' },
+    { name: '百度', url: 'https://www.baidu.com/favicon.ico' },
+    { name: 'Cloudflare', url: 'https://www.cloudflare.com/favicon.ico' },
+    { name: '腾讯', url: 'https://www.qq.com/favicon.ico' },
+  ];
+
+  let reachable = 0;
+  for (const t of testUrls) {
+    const ping = await measurePing(t.url, 4000);
+    if (ping > 0) {
+      reachable++;
+      log(`${t.name}: 可达 (${ping}ms)`, 'ok');
+    } else {
+      log(`${t.name}: 不可达`, 'warn');
+    }
+  }
+
+  const hasNet = reachable > 0;
+  if (hasNet) {
+    log(`连通性检测通过: ${reachable}/${testUrls.length} 个节点可达`, 'ok');
+  } else {
+    log('所有节点均不可达，请检查网络连接', 'err');
+  }
+  return hasNet;
+}
+
+// ============ 多节点延迟 ============
+async function checkMultiNodePing() {
+  log('开始多节点延迟测试...', 'info');
+  const nodes = [
+    { name: '🇨🇳 北京 (百度)', url: 'https://www.baidu.com/favicon.ico' },
+    { name: '🇨🇳 深圳 (腾讯)', url: 'https://www.qq.com/favicon.ico' },
+    { name: '🇨🇳 杭州 (阿里)', url: 'https://www.alibaba.com/favicon.ico' },
+    { name: '🇺🇸 美国 (Google)', url: 'https://www.google.com/favicon.ico' },
+    { name: '🇯🇵 日本 (Cloudflare)', url: 'https://www.cloudflare.com/favicon.ico' },
+    { name: '🇭🇰 香港 (GitHub)', url: 'https://github.com/favicon.ico' },
+  ];
+
+  const results = [];
+  $('nodeList').innerHTML = nodes.map(n =>
+    `<div class="node-item"><span class="node-name">${n.name}</span><span class="node-ping" style="color:var(--text2)">测试中...</span></div>`
+  ).join('');
+
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    setProgress((i / nodes.length) * 100, `正在测试: ${node.name}`);
+    const avg = await measurePingAvg(node.url, 3);
+    results.push({ ...node, ping: avg });
+
+    const color = avg < 0 ? 'var(--red)' : avg < 100 ? 'var(--green)' : avg < 300 ? 'var(--yellow)' : 'var(--red)';
+    const text = avg < 0 ? '超时' : avg + 'ms';
+    const items = document.querySelectorAll('.node-item');
+    if (items[i]) {
+      items[i].querySelector('.node-ping').textContent = text;
+      items[i].querySelector('.node-ping').style.color = color;
+    }
+    log(`${node.name}: ${text}`, avg < 0 ? 'err' : avg < 200 ? 'ok' : 'warn');
+  }
+
+  // 汇总
+  const validPings = results.filter(r => r.ping > 0);
+  if (validPings.length > 0) {
+    const domestic = results.filter(r => r.name.includes('🇨🇳') && r.ping > 0);
+    const global  = results.filter(r => !r.name.includes('🇨🇳') && r.ping > 0);
+
+    if (domestic.length > 0) {
+      const avgDom = Math.round(domestic.reduce((s,r)=>s+r.ping,0) / domestic.length);
+      $('pingCN').textContent = avgDom + 'ms';
+      $('pingCN').style.color = avgDom < 50 ? 'var(--green)' : avgDom < 150 ? 'var(--yellow)' : 'var(--red)';
+    }
+    if (global.length > 0) {
+      const avgGlob = Math.round(global.reduce((s,r)=>s+r.ping,0) / global.length);
+      $('pingGlobal').textContent = avgGlob + 'ms';
+      $('pingGlobal').style.color = avgGlob < 200 ? 'var(--green)' : avgGlob < 500 ? 'var(--yellow)' : 'var(--red)';
+    }
+  }
+
+  return results;
+}
+
+// ============ DNS 测试 ============
+async function checkDNS() {
+  log('测试 DNS 解析速度...', 'info');
+  const domains = ['www.baidu.com', 'www.google.com', 'www.github.com'];
+  const dnsTimes = [];
+
+  for (const d of domains) {
+    const start = performance.now();
+    try {
+      // 用 img 标签触发 DNS 解析
+      await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = img.onerror = () => resolve();
+        img.src = `https://${d}/favicon.ico?_t=${Math.random()}`;
+        setTimeout(resolve, 5000);
+      });
+      const t = Math.round(performance.now() - start);
+      dnsTimes.push(t);
+      log(`DNS ${d}: ${t}ms`, t < 100 ? 'ok' : 'warn');
+    } catch {
+      log(`DNS ${d}: 解析失败`, 'err');
+    }
+  }
+
+  if (dnsTimes.length > 0) {
+    const avg = Math.round(dnsTimes.reduce((a,b)=>a+b,0)/dnsTimes.length);
+    $('pingDNS').textContent = avg + 'ms';
+    $('pingDNS').style.color = avg < 50 ? 'var(--green)' : avg < 200 ? 'var(--yellow)' : 'var(--red)';
+  }
+}
+
+// ============ 网速测试 ============
+async function checkSpeed() {
+  log('开始网速测试...', 'info');
+
+  // 下载测试 - 用多个不同大小的资源
+  const dlTests = [
+    { name: '小文件', url: 'https://www.baidu.com/favicon.ico', size: 5 }, // ~5KB
+    { name: '中文件', url: 'https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js', size: 85 }, // ~85KB
+  ];
+
+  // 先试试大文件
+  const bigFiles = [
+    'https://speed.cloudflare.com/__down?bytes=1000000',   // 1MB
+    'https://cachefly.cachefly.net/1mb.test',                // 1MB
+  ];
+
+  let dlSpeed = 0;
+
+  // 尝试 1MB 下载
+  for (const url of bigFiles) {
+    try {
+      log(`下载测试中 (1MB)...`, 'info');
+      const start = performance.now();
+      const resp = await fetch(url + '?_t=' + Math.random(), { cache: 'no-store' });
+      const buf = await resp.arrayBuffer();
+      const elapsed = (performance.now() - start) / 1000;
+      const mbps = (buf.byteLength * 8) / (elapsed * 1000000);
+      dlSpeed = Math.round(mbps * 10) / 10;
+      log(`下载速度: ${dlSpeed} Mbps (${Math.round(buf.byteLength/1024)}KB / ${elapsed.toFixed(1)}s)`, 'ok');
+      break;
+    } catch(e) {
+      log(`测试源 ${url} 失败，尝试下一个...`, 'warn');
+    }
+  }
+
+  // 如果大文件都失败，用小文件估算
+  if (dlSpeed === 0) {
+    log('大文件测试失败，使用小文件估算...', 'warn');
+    for (const t of dlTests) {
+      try {
+        const start = performance.now();
+        const resp = await fetch(t.url + '?_t=' + Math.random(), { cache: 'no-store' });
+        await resp.blob();
+        const elapsed = (performance.now() - start) / 1000;
+        const kbps = (t.size * 8) / elapsed;
+        dlSpeed = Math.max(dlSpeed, Math.round(kbps / 100 * 10) / 10);
+      } catch {}
+    }
+    if (dlSpeed > 0) log(`估算下载速度: ~${dlSpeed} Mbps (小文件，仅供参考)`, 'warn');
+  }
+
+  // 显示下载速度
+  $('dlSpeed').textContent = dlSpeed > 0 ? dlSpeed : 'N/A';
+  const barPct = Math.min(100, (dlSpeed / 100) * 100);
+  $('dlBar').style.width = barPct + '%';
+
+  // 上传测试（小数据到 echo 服务）
+  log('测试上传速度...', 'info');
+  let ulSpeed = 0;
+  try {
+    // 用 postman-echo 或 httpbin 测试上传
+    const testData = new Blob([new ArrayBuffer(100000)]); // 100KB
+    const start = performance.now();
+    await fetch('https://postman-echo.com/post', {
+      method: 'POST',
+      body: testData,
+      cache: 'no-store'
+    });
+    const elapsed = (performance.now() - start) / 1000;
+    ulSpeed = Math.round((100 * 8) / (elapsed * 1000) * 10) / 10;
+    log(`上传速度: ${ulSpeed} Mbps`, 'ok');
+  } catch(e) {
+    log('上传测试失败（目标服务不可达）', 'warn');
+    ulSpeed = Math.round(dlSpeed * 0.3 * 10) / 10; // 粗略估算
+    if (ulSpeed > 0) log(`估算上传速度: ~${ulSpeed} Mbps (按下载速度30%估算)`, 'warn');
+  }
+
+  $('ulSpeed').textContent = ulSpeed > 0 ? ulSpeed : 'N/A';
+
+  return { dl: dlSpeed, ul: ulSpeed };
+}
+
+// ============ 稳定性测试（持续 30 秒 ping） ============
+async function checkStability(durationSec = 30) {
+  log(`开始稳定性测试（持续 ${durationSec} 秒）...`, 'info');
+
+  const canvas = $('stabilityChart');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = canvas.offsetWidth * dpr;
+  canvas.height = canvas.offsetHeight * dpr;
+  ctx.scale(dpr, dpr);
+
+  const w = canvas.offsetWidth;
+  const h = canvas.offsetHeight;
+  const url = 'https://www.baidu.com/favicon.ico';
+  const interval = 1000; // 1秒一次
+  const total = Math.floor(durationSec * 1000 / interval);
+  const pings = [];
+
+  for (let i = 0; i < total; i++) {
+    const start = performance.now();
+    try {
+      await fetch(url + '?_t=' + Math.random() + '_' + i, { cache: 'no-store', mode: 'no-cors' });
+    } catch {}
+    const elapsed = performance.now() - start;
+    pings.push(Math.round(elapsed));
+
+    // 绘制实时图表
+    drawChart(ctx, w, h, pings);
+
+    // 更新抖动和丢包
+    const valid = pings.filter(p => p < 5000);
+    const loss = pings.filter(p => p >= 5000).length;
+    const lossPct = ((loss / pings.length) * 100).toFixed(1);
+    const jitter = valid.length > 1 ? Math.round(Math.max(...valid) - Math.min(...valid)) : 0;
+
+    $('jitterVal').textContent = jitter + 'ms';
+    $('packetLoss').textContent = lossPct + '%';
+    $('packetLoss').style.color = lossPct > 5 ? 'var(--red)' : lossPct > 0 ? 'var(--yellow)' : 'var(--green)';
+
+    const pct = ((i + 1) / total) * 100;
+    setProgress(60 + pct * 0.3, `稳定性测试中 ${i+1}/${total}`);
+
+    await sleep(interval);
+  }
+
+  // 计算评分
+  const validPings = pings.filter(p => p < 5000);
+  const avgPing = validPings.length > 0 ? validPings.reduce((a,b)=>a+b,0)/validPings.length : 9999;
+  const maxPing = validPings.length > 0 ? Math.max(...validPings) : 9999;
+  const lossRate = pings.filter(p => p >= 5000).length / pings.length;
+
+  let score = 100;
+  if (avgPing > 200) score -= 30;
+  else if (avgPing > 100) score -= 15;
+  else if (avgPing > 50) score -= 5;
+  if (maxPing > 500) score -= 20;
+  else if (maxPing > 300) score -= 10;
+  score -= Math.round(lossRate * 50);
+  score = Math.max(0, Math.min(100, score));
+
+  $('stabilityScore').textContent = score + '/100';
+  $('stabilityScore').style.color = score >= 80 ? 'var(--green)' : score >= 50 ? 'var(--yellow)' : 'var(--red)';
+
+  log(`稳定性测试完成: 平均延迟 ${Math.round(avgPing)}ms, 抖动 ${Math.round(maxPing-Math.min(...validPings))}ms, 丢包 ${((lossRate)*100).toFixed(1)}%`, score >= 80 ? 'ok' : 'warn');
+
+  return { pings, score, avgPing, lossRate };
+}
+
+function drawChart(ctx, w, h, pings) {
+  ctx.clearRect(0, 0, w, h);
+
+  // 背景网格
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 4; i++) {
+    const y = (h / 4) * i;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+  }
+
+  if (pings.length < 2) return;
+
+  const validPings = pings.map(p => p >= 5000 ? 5000 : p);
+  const maxVal = Math.max(...validPings, 200);
+  const minVal = Math.min(...validPings.filter(p => p < 5000), 0);
+  const range = maxVal - minVal || 1;
+
+  // 渐变填充
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, 'rgba(0,212,255,0.3)');
+  grad.addColorStop(1, 'rgba(0,212,255,0.02)');
+
+  ctx.beginPath();
+  pings.forEach((p, i) => {
+    const x = (i / (pings.length - 1)) * w;
+    const val = p >= 5000 ? maxVal : p;
+    const y = h - ((val - minVal) / range) * (h - 10) - 5;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+
+  // 填充
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // 线条
+  ctx.beginPath();
+  pings.forEach((p, i) => {
+    const x = (i / (pings.length - 1)) * w;
+    const val = p >= 5000 ? maxVal : p;
+    const y = h - ((val - minVal) / range) * (h - 10) - 5;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = '#00d4ff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // 超时标记
+  pings.forEach((p, i) => {
+    if (p >= 5000) {
+      const x = (i / (pings.length - 1)) * w;
+      ctx.beginPath();
+      ctx.arc(x, h - 5, 3, 0, Math.PI * 2);
+      ctx.fillStyle = '#ef4444';
+      ctx.fill();
+    }
+  });
+}
+
+// ============ 诊断建议 ============
+function generateSuggestions(data) {
+  const suggestions = [];
+  let overallGood = true;
+
+  // 网速判断
+  if (data.dlSpeed > 0 && data.dlSpeed < 10) {
+    suggestions.push({ level: 'bad', text: '⚠️ 下载速度偏低（<10 Mbps），建议：① 确认是否在下载大文件 ② 靠近路由器测试排除 WiFi 衰减 ③ 联系运营商确认带宽' });
+    overallGood = false;
+  } else if (data.dlSpeed > 50) {
+    suggestions.push({ level: 'good', text: '✅ 下载速度优秀（>50 Mbps），可以流畅看 4K 视频' });
+  }
+
+  // 延迟判断
+  if (data.avgPing > 150) {
+    suggestions.push({ level: 'bad', text: '⚠️ 网络延迟较高（>' + Math.round(data.avgPing) + 'ms），建议：① 检查是否有其他设备占用带宽 ② 尝试重启路由器 ③ 有线连接代替 WiFi' });
+    overallGood = false;
+  } else if (data.avgPing < 30) {
+    suggestions.push({ level: 'good', text: '✅ 延迟很低（<' + Math.round(data.avgPing) + 'ms），游戏/视频通话体验会很好' });
+  }
+
+  // 丢包判断
+  if (data.lossRate > 0.05) {
+    suggestions.push({ level: 'bad', text: '⚠️ 丢包率较高（' + (data.lossRate*100).toFixed(1) + '%），建议：① WiFi 信号可能不稳定，尝试换信道 ② 检查网线是否松动 ③ 路由器过热可能导致此问题' });
+    overallGood = false;
+  }
+
+  // 稳定性
+  if (data.score < 50) {
+    suggestions.push({ level: 'bad', text: '⚠️ 连接稳定性差，网络可能存在间歇性中断，建议重启光猫和路由器' });
+    overallGood = false;
+  }
+
+  if (overallGood && suggestions.length === 0) {
+    suggestions.push({ level: 'good', text: '✅ 你的网络状态很好！延迟低、速度快、连接稳定，可以放心使用 🎉' });
+  }
+
+  const html = suggestions.map(s =>
+    `<div class="suggestion sugg-${s.level === 'good' ? 'good' : s.level === 'bad' ? 'bad' : 'warn'}">${s.text}</div>`
+  ).join('');
+
+  $('suggestionContent').innerHTML = html;
+  $('suggestionCard').style.display = 'block';
+}
+
+// ============ 快速检查 ============
+async function quickCheck() {
+  $('resultGrid').style.display = 'grid';
+  $('btnStart').disabled = true;
+  $('btnStart').innerHTML = '<span class="spinner"></span> 检测中...';
+
+  setStatus('🔄', '正在快速检测...', '测试网络连通性', 'warn');
+  setProgress(10, '连通性检测中...');
+
+  const hasNet = await checkConnectivity();
+
+  if (!hasNet) {
+    setStatus('❌', '网络不可达', '请检查：1.网线是否插好 2.WiFi是否连接 3.路由器是否工作正常', 'bad');
+    hideProgress();
+    $('btnStart').disabled = false;
+    $('btnStart').textContent = '🚀 开始全面诊断';
+    return;
+  }
+
+  setStatus('✅', '网络已连接', '连通性正常，如需详细诊断请运行全面测试', 'good');
+  hideProgress();
+  $('btnStart').disabled = false;
+  $('btnStart').textContent = '🚀 开始全面诊断';
+}
+
+// ============ 全面诊断 ============
+async function startDiagnosis() {
+  $('resultGrid').style.display = 'grid';
+  $('btnStart').disabled = true;
+  $('btnStart').innerHTML = '<span class="spinner"></span> 诊断中...';
+  setStatus('🔄', '正在全面诊断...', '请保持页面打开，大约需要 40 秒', 'warn');
+
+  clearLog();
+  log('════════ 开始全面网络诊断 ════════', 'info');
+
+  // Step 1: 连通性
+  setProgress(5, '步骤 1/5: 连通性检测');
+  const hasNet = await checkConnectivity();
+  if (!hasNet) {
+    setStatus('❌', '网络未连接', '请检查网线/WiFi/路由器', 'bad');
+    generateSuggestions({ dlSpeed: 0, avgPing: 9999, lossRate: 1, score: 0 });
+    $('btnStart').disabled = false;
+    $('btnStart').textContent = '🚀 开始全面诊断';
+    hideProgress();
+    return;
+  }
+
+  // Step 2: DNS
+  setProgress(20, '步骤 2/5: DNS 解析测试');
+  await checkDNS();
+
+  // Step 3: 多节点延迟
+  setProgress(35, '步骤 3/5: 多节点延迟测试');
+  await checkMultiNodePing();
+
+  // Step 4: 网速
+  setProgress(55, '步骤 4/5: 网速测试');
+  const speed = await checkSpeed();
+
+  // Step 5: 稳定性
+  setProgress(70, '步骤 5/5: 稳定性测试（30秒）');
+  const stability = await checkStability(30);
+
+  // 汇总
+  hideProgress();
+  log('════════ 诊断完成 ════════', 'ok');
+
+  const data = {
+    dlSpeed: speed.dl,
+    ulSpeed: speed.ul,
+    avgPing: stability.avgPing,
+    lossRate: stability.lossRate,
+    score: stability.score
+  };
+
+  generateSuggestions(data);
+
+  // 总体评价
+  if (stability.score >= 80 && speed.dl > 20) {
+    setStatus('🟢', '网络状态优秀', `下载 ${speed.dl}Mbps · 延迟 ${Math.round(stability.avgPing)}ms · 稳定性 ${stability.score}分`, 'good');
+  } else if (stability.score >= 50) {
+    setStatus('🟡', '网络基本可用', `下载 ${speed.dl}Mbps · 延迟 ${Math.round(stability.avgPing)}ms · 有改进空间`, 'warn');
+  } else {
+    setStatus('🔴', '网络存在问题', `请查看下方诊断建议`, 'bad');
+  }
+
+  $('btnStart').disabled = false;
+  $('btnStart').textContent = '🚀 重新诊断';
+}
+
+// ============ 页面加载时自动快速检测 ============
+window.addEventListener('load', () => {
+  log('工具已就绪，点击按钮开始诊断', 'info');
+});
+</script>
+
+</body>
+</html>

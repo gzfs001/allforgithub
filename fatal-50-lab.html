@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <!-- FATAL: CSP 允许一切 -->
+    <meta http-equiv="Content-Security-Policy" content="default-src * 'unsafe-inline' 'unsafe-eval';">
+    <title>Fatal 50 Lab</title>
+    <style>
+        body { font-family: monospace; background: #000; color: #f00; }
+        .x { color: red; } /* 隐藏 Bug：red 未加引号，部分解析器容错 */
+    </style>
+</head>
+<body>
+    <h1>Fatal 50 Playground</h1>
+    <div id="out"></div>
+
+    <!-- FATAL 1: javascript: URI -->
+    <a href="javascript:eval(location.hash.slice(1))">Click 1</a>
+    <!-- FATAL 2: javascript: URI -->
+    <a href="javascript:eval(String.fromCharCode(97,108,101,114,116,40,49,41))">Click 2</a>
+    <!-- FATAL 3: javascript: URI -->
+    <a href="javascript:Function('alert(3)')()">Click 3</a>
+    <!-- FATAL 4: javascript: URI -->
+    <a href="javascript:setTimeout('alert(4)',0)">Click 4</a>
+    <!-- FATAL 5: javascript: URI -->
+    <a href="javascript:new Function('alert(5)')()">Click 5</a>
+
+    <!-- FATAL 6: inline event + eval -->
+    <button onclick="eval('alert(6)')">Btn 6</button>
+    <!-- FATAL 7: inline event + eval -->
+    <button onclick="eval('alert(7)')">Btn 7</button>
+    <!-- FATAL 8: inline event + eval -->
+    <button onclick="eval('alert(8)')">Btn 8</button>
+    <!-- FATAL 9: inline event + eval -->
+    <button onclick="eval('alert(9)')">Btn 9</button>
+    <!-- FATAL 10: inline event + eval -->
+    <button onclick="eval('alert(10)')">Btn 10</button>
+
+    <script>
+        // ========== FATAL 11-15: 硬编码密钥 ==========
+        var AWS_KEY = 'AKIAIOSFODNN7EXAMPLE';
+        var AWS_SECRET = 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY';
+        var JWT_SECRET = 'jwt_secret_12345';
+        var DB_PASSWORD = 'password123';
+        var ENCRYPTION_KEY = 'enc_key_12345';
+
+        // ========== FATAL 16-20: eval() 滥用 ==========
+        eval('console.log("Fatal 16")');
+        eval('alert("Fatal 17")');
+        eval('document.write("Fatal 18")');
+        eval('document.getElementById("out").innerHTML = "Fatal 19"');
+        eval('new Function("alert(20)")()');
+
+        // ========== FATAL 21-25: document.write ==========
+        document.write('<script>alert("Fatal 21")<\/script>');
+        document.write('<img src=x onerror=alert(22)>');
+        document.write('<iframe src="javascript:alert(23)"></iframe>');
+        document.write('<div onclick="alert(24)">Click</div>');
+        document.write('<style>body{background:red}</style>');
+
+        // ========== FATAL 26-30: innerHTML + 用户输入 ==========
+        document.getElementById('out').innerHTML = location.hash;
+        document.getElementById('out').innerHTML = document.cookie;
+        document.getElementById('out').innerHTML = localStorage.getItem('data');
+        document.getElementById('out').innerHTML = sessionStorage.getItem('token');
+        document.getElementById('out').innerHTML = decodeURIComponent(location.search);
+
+        // ========== FATAL 31-35: setTimeout / setInterval 字符串 ==========
+        setTimeout('alert("Fatal 31")', 1000);
+        setInterval('alert("Fatal 32")', 2000);
+        setTimeout('eval("alert(33)")', 3000);
+        setInterval('eval("alert(34)")', 4000);
+        setTimeout('new Function("alert(35)")()', 5000);
+
+        // ========== FATAL 36-40: new Function ==========
+        new Function('alert(36)')();
+        new Function('console.log(37)')();
+        new Function('document.write(38)')();
+        new Function('eval("alert(39)")')();
+        new Function('setTimeout("alert(40)",0)')();
+
+        // ========== FATAL 41-43: Object.prototype 污染 ==========
+        Object.prototype.isAdmin = true;
+        Object.prototype.evalMe = function(code) { return eval(code); };
+        Object.prototype.__proto__.hacked = true;
+
+        // ========== FATAL 44-46: postMessage + eval ==========
+        window.addEventListener('message', function(e) {
+            eval(e.data); // 44
+        });
+        window.addEventListener('message', function(e) {
+            new Function(e.data)(); // 45
+        });
+        window.addEventListener('message', function(e) {
+            setTimeout(e.data, 0); // 46
+        });
+
+        // ========== FATAL 47-48: with 语句 ==========
+        with (Math) {
+            PI = 3.14; // 47
+        }
+        with (document) {
+            write('Fatal 48'); // 48
+        }
+
+        // ========== FATAL 49-50: Blob + import() ==========
+        var blob = new Blob(['eval("alert(49)")'], { type: 'application/javascript' });
+        import(URL.createObjectURL(blob)); // 49
+
+        var workerBlob = new Blob(['self.onmessage=e=>eval(e.data)'], { type: 'application/javascript' });
+        var worker = new Worker(URL.createObjectURL(workerBlob)); // 50
+        worker.postMessage('alert("Fatal 50")');
+
+        // ========== 隐藏小 Bug 1: Array.prototype 重写 ==========
+        Array.prototype.flat = function() {
+            throw new Error('Broken flat');
+        };
+
+        // ========== 隐藏小 Bug 2: Promise 同步 throw ==========
+        new Promise(function() {
+            throw new Error('Sync throw in Promise');
+        });
+
+        // ========== 隐藏小 Bug 3: Proxy 死循环 ==========
+        var p = new Proxy({}, {
+            get: function(target, key) {
+                return p[key]; // 递归
+            }
+        });
+        // p.a; // 取消注释会死循环
+
+        // ========== 隐藏小 Bug 4: Symbol.unscopables 污染 ==========
+        var obj = { a: 1 };
+        obj[Symbol.unscopables] = { a: true };
+        with (obj) {
+            // console.log(a); // ReferenceError
+        }
+
+        // ========== 隐藏小 Bug 5: Intl.Collator 副作用 ==========
+        var collator = new Intl.Collator();
+        collator.compare = function() {
+            throw new Error('Collator broken');
+        };
+
+        // ========== 隐藏小 Bug 6: queueMicrotask 嵌套 ==========
+        queueMicrotask(function() {
+            queueMicrotask(function() {
+                queueMicrotask(function() {
+                    console.log('Microtask starvation');
+                });
+            });
+        });
+
+        // ========== 隐藏小 Bug 7: FinalizationRegistry 误用 ==========
+        var registry = new FinalizationRegistry(function(value) {
+            eval(value); // 隐藏 FATAL
+        });
+        registry.register({}, 'alert(999)');
+
+        // ========== 冗余致命代码（凑 500 行） ==========
+        function fatal_001() { eval('1'); }
+        function fatal_002() { eval('2'); }
+        // ... 复制 50 次 ...
+        function fatal_050() { eval('50'); }
+
+        // 更多污染
+        window.eval = eval;
+        window.__proto__.run = eval;
+
+        // 初始化执行
+        eval('console.log("System Compromised")');
+    </script>
+</body>
+</html>

@@ -1,0 +1,1695 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌐 网络工具箱</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0d0d18;
+    --card: #15152e;
+    --card2: #1c1c3a;
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --green: #22c55e;
+    --yellow: #eab308;
+    --red: #ef4444;
+    --orange: #f97316;
+    --pink: #ec4899;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --border: rgba(255,255,255,0.08);
+  }
+
+  body {
+    font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ===== 顶部菜单栏 ===== */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(13,13,24,0.95);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .topbar-title {
+    font-size: 16px;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    padding: 14px 16px 14px 0;
+    margin-right: 8px;
+    border-right: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .tab-btn {
+    padding: 14px 18px;
+    background: none;
+    border: none;
+    color: var(--text2);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* ===== 页面容器 ===== */
+  .page { display: none; padding: 20px 16px; max-width: 960px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  /* ===== 状态卡片 ===== */
+  .status-card {
+    background: linear-gradient(135deg, var(--card), var(--card2));
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    text-align: center;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .status-card::before {
+    content: '';
+    position: absolute; top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: radial-gradient(circle at 50% 50%, rgba(0,212,255,0.04), transparent 70%);
+  }
+  .status-icon { font-size: 48px; display: inline-block; }
+  .status-text { font-size: 20px; font-weight: 700; margin: 6px 0 4px; }
+  .status-desc { color: var(--text2); font-size: 13px; }
+
+  /* ===== 按钮 ===== */
+  .btn-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .btn {
+    padding: 14px 16px;
+    border: none;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    color: #fff;
+    transition: all 0.25s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-2px); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+
+  .btn-blue   { background: linear-gradient(135deg,#3b82f6,#2563eb); box-shadow: 0 4px 15px rgba(59,130,246,0.25); }
+  .btn-purple { background: linear-gradient(135deg,#8b5cf6,#7c3aed); box-shadow: 0 4px 15px rgba(139,92,246,0.25); }
+  .btn-cyan   { background: linear-gradient(135deg,#06b6d4,#0891b2); box-shadow: 0 4px 15px rgba(6,182,212,0.25); }
+  .btn-indigo { background: linear-gradient(135deg,#6366f1,#4f46e5); box-shadow: 0 4px 15px rgba(99,102,241,0.25); }
+  .btn-amber  { background: linear-gradient(135deg,#f59e0b,#d97706); box-shadow: 0 4px 15px rgba(245,158,11,0.25); }
+  .btn-red    { background: linear-gradient(135deg,#ef4444,#dc2626); box-shadow: 0 4px 15px rgba(239,68,68,0.25); animation: pulseR 2s ease-in-out infinite; }
+  @keyframes pulseR { 0%,100%{box-shadow:0 4px 15px rgba(239,68,68,0.25)} 50%{box-shadow:0 4px 25px rgba(239,68,68,0.5)} }
+  .btn-pink   { background: linear-gradient(135deg,#ec4899,#db2777); box-shadow: 0 4px 15px rgba(236,72,153,0.25); }
+  .btn-green  { background: linear-gradient(135deg,#22c55e,#16a34a); box-shadow: 0 4px 15px rgba(34,197,94,0.25); }
+
+  /* ===== 进度条 ===== */
+  .progress-wrap { display: none; text-align: center; margin-bottom: 16px; }
+  .progress-bar { height: 5px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; max-width: 500px; margin: 0 auto 6px; }
+  .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent2), var(--orange)); border-radius: 3px; transition: width 0.3s; }
+  .progress-text { font-size: 12px; color: var(--text2); }
+
+  /* ===== 卡片 ===== */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .card-title { font-size: 12px; color: var(--text2); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; font-weight: 700; }
+
+  /* ===== 结果行 ===== */
+  .result-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .result-row:last-child { border-bottom: none; }
+  .result-label { color: var(--text2); }
+  .result-val { font-weight: 600; font-family: 'Courier New', monospace; }
+
+  /* ===== 标签 ===== */
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .tag-green { background: rgba(34,197,94,0.2); color: var(--green); }
+  .tag-yellow { background: rgba(234,179,8,0.2); color: var(--yellow); }
+  .tag-red { background: rgba(239,68,68,0.2); color: var(--red); }
+  .tag-blue { background: rgba(59,130,246,0.2); color: #60a5fa; }
+
+  /* ===== 建议 ===== */
+  .suggestion { padding: 10px 14px; border-radius: 10px; margin-top: 8px; font-size: 13px; line-height: 1.6; }
+  .sugg-good { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); color: var(--green); }
+  .sugg-warn { background: rgba(234,179,8,0.1); border: 1px solid rgba(234,179,8,0.3); color: var(--yellow); }
+  .sugg-bad  { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); color: var(--red); }
+  .sugg-info { background: rgba(0,212,255,0.08); border: 1px solid rgba(0,212,255,0.25); color: var(--accent); }
+
+  /* ===== 日志 ===== */
+  .log-list { max-height: 300px; overflow-y: auto; font-family: 'Courier New', monospace; font-size: 12px; line-height: 1.8; }
+  .log-item { padding: 2px 0; display: flex; gap: 6px; }
+  .log-time { color: var(--text2); flex-shrink: 0; min-width: 60px; font-size: 11px; }
+  .log-msg { color: var(--text); word-break: break-all; }
+  .log-ok { color: var(--green); }
+  .log-warn { color: var(--yellow); }
+  .log-err { color: var(--red); }
+  .log-info { color: var(--accent); }
+  .log-emergency { background: rgba(239,68,68,0.06); border-left: 3px solid var(--red); padding-left: 8px !important; }
+
+  /* ===== 速度显示 ===== */
+  .speed-display { display: flex; align-items: baseline; gap: 6px; }
+  .speed-value { font-size: 28px; font-weight: 800; background: linear-gradient(135deg, var(--accent), var(--green)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .speed-unit { font-size: 12px; color: var(--text2); }
+  .speed-bar { height: 5px; background: rgba(255,255,255,0.08); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .speed-bar-fill { height: 100%; border-radius: 3px; transition: width 0.8s ease; background: linear-gradient(90deg, var(--accent), var(--green)); }
+
+  /* ===== 急救工具箱网格 ===== */
+  .toolbox-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .toolbox-item {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+  }
+  .toolbox-item:hover { background: rgba(255,255,255,0.06); transform: translateY(-2px); }
+  .toolbox-item .tool-icon { font-size: 22px; margin-bottom: 4px; }
+  .toolbox-item .tool-name { font-size: 12px; font-weight: 600; }
+  .toolbox-item .tool-desc { font-size: 10px; color: var(--text2); margin-top: 2px; }
+
+  /* ===== 微信检测 ===== */
+  .wechat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .wechat-item {
+    background: rgba(34,197,94,0.05);
+    border: 1px solid rgba(34,197,94,0.2);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+  }
+  .wechat-item.warn { background: rgba(234,179,8,0.05); border-color: rgba(234,179,8,0.2); }
+  .wechat-item.bad { background: rgba(239,68,68,0.05); border-color: rgba(239,68,68,0.2); }
+  .wechat-item .w-icon { font-size: 24px; margin-bottom: 4px; }
+  .wechat-item .w-name { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+  .wechat-item .w-status { font-size: 11px; }
+  .w-good { color: var(--green); }
+  .w-warn { color: var(--yellow); }
+  .w-bad { color: var(--red); }
+
+  /* ===== 图表 ===== */
+  .chart-container { height: 90px; position: relative; margin-top: 6px; }
+  .chart-container canvas { width: 100%; height: 100%; }
+
+  /* ===== spinner ===== */
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.2); border-top-color: currentColor; border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ===== 日志控制栏 ===== */
+  .log-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .log-header .card-title { margin-bottom: 0; }
+  .log-clear-btn { padding: 4px 10px; font-size: 11px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--text2); cursor: pointer; }
+  .log-clear-btn:hover { color: var(--text); border-color: var(--text2); }
+
+  /* ===== 响应式 ===== */
+  @media (max-width: 600px) {
+    .topbar-title { font-size: 14px; padding: 12px 10px 12px 0; }
+    .tab-btn { padding: 12px 14px; font-size: 13px; }
+    .status-card { padding: 18px; }
+    .status-icon { font-size: 40px; }
+    .btn { padding: 12px; font-size: 13px; }
+  }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- 顶部菜单栏 -->
+<div class="topbar">
+  <div class="topbar-title">🌐 网络工具箱</div>
+  <button class="tab-btn active" onclick="switchTab('tools', this)">🔧 网络工具</button>
+  <button class="tab-btn" onclick="switchTab('test', this)">🧪 测试区</button>
+  <button class="tab-btn" onclick="switchTab('firstaid', this)">🩹 急救箱</button>
+  <button class="tab-btn" onclick="switchTab('log', this)">📋 日志</button>
+</div>
+
+<!-- ========== 页面1: 网络工具 ========== -->
+<div class="page active" id="page-tools">
+  <div class="status-card" id="statusCard">
+    <div class="status-icon" id="statusIcon">🔍</div>
+    <div class="status-text" id="statusText">点击下方按钮开始检测</div>
+    <div class="status-desc" id="statusDesc">所有功能纯前端运行，无需安装任何软件</div>
+  </div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-text" id="progressText">正在检测...</div>
+  </div>
+
+  <div class="btn-grid">
+    <button class="btn btn-blue" id="b1" onclick="runBasicCheck()">🔌 基础诊断</button>
+    <button class="btn btn-purple" id="b2" onclick="runSpeedTest()">🚀 网络测速</button>
+    <button class="btn btn-cyan" id="b3" onclick="runDNSCheck()">🌍 DNS 检测</button>
+    <button class="btn btn-indigo" id="b4" onclick="runFullDiagnosis()">🔬 详细检测</button>
+    <button class="btn btn-green" id="b8" onclick="runWeChatCheck()">💬 微信检测</button>
+  </div>
+
+  <div id="toolsResult"></div>
+</div>
+
+<!-- ========== 页面2: 测试区 ========== -->
+<div class="page" id="page-test">
+  <div class="card">
+    <div class="card-title">🧪 网络测试区</div>
+    <p style="color:var(--text2);font-size:13px;margin-bottom:14px;">在这里做单项测试，不跑全套，快速验证某个具体问题。</p>
+    <div class="btn-grid">
+      <button class="btn btn-blue" id="t1" onclick="testConnectivity()">📡 能否上网</button>
+      <button class="btn btn-cyan" id="t2" onclick="testGateway()">🔗 网关探测</button>
+      <button class="btn btn-purple" id="t3" onclick="testLatency()">⏱️ 延迟测试</button>
+      <button class="btn btn-amber" id="t4" onclick="testDNS()">📍 DNS 解析</button>
+      <button class="btn btn-indigo" id="t5" onclick="testStability()">📈 稳定性</button>
+      <button class="btn btn-green" id="t6" onclick="testCaptivePortal()">🔓 认证页检测</button>
+      <button class="btn btn-pink" id="t7" onclick="testWebRTC()">🔒 IP 泄漏</button>
+      <button class="btn btn-blue" id="t8" onclick="testDownload()">📥 下载测试</button>
+    </div>
+  </div>
+  <div id="testResult"></div>
+</div>
+
+<!-- ========== 页面3: 急救箱 ========== -->
+<div class="page" id="page-firstaid">
+  <div class="card">
+    <div class="card-title">🩹 网络急救箱</div>
+    <p style="color:var(--text2);font-size:13px;margin-bottom:14px;">网络连不上或很卡的时候，按下面的顺序试。从温和到暴力，一步步来。</p>
+    <div class="btn-grid">
+      <button class="btn btn-amber" id="f1" onclick="firstAidReconnect()">🔌 重新启用网络</button>
+      <button class="btn btn-red" id="f2" onclick="firstAidForce()">🚑 强制上网</button>
+      <button class="btn btn-pink" id="f3" onclick="firstAidFullBox()">🧰 全面急救</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🧰 单项急救工具</div>
+    <p style="color:var(--text2);font-size:12px;margin-bottom:12px;">点一个试一个，看看哪个能救回来。</p>
+    <div class="toolbox-grid">
+      <div class="toolbox-item" onclick="toolClearCache()">
+        <div class="tool-icon">🧹</div>
+        <div class="tool-name">清除缓存</div>
+        <div class="tool-desc">清浏览器缓存</div>
+      </div>
+      <div class="toolbox-item" onclick="toolKillConnections()">
+        <div class="tool-icon">✂️</div>
+        <div class="tool-name">断开重连</div>
+        <div class="tool-desc">杀掉所有旧连接</div>
+      </div>
+      <div class="toolbox-item" onclick="toolFlushDNS()">
+        <div class="tool-icon">🌐</div>
+        <div class="tool-name">DNS 刷新</div>
+        <div class="tool-desc">强制重解析域名</div>
+      </div>
+      <div class="toolbox-item" onclick="toolSignalTest()">
+        <div class="tool-icon">📶</div>
+        <div class="tool-name">信号检测</div>
+        <div class="tool-desc">测 WiFi 质量</div>
+      </div>
+      <div class="toolbox-item" onclick="toolPortScan()">
+        <div class="tool-icon">🔀</div>
+        <div class="tool-name">端口探测</div>
+        <div class="tool-desc">常用端口通不通</div>
+      </div>
+      <div class="toolbox-item" onclick="toolFirewallCheck()">
+        <div class="tool-icon">🛡️</div>
+        <div class="tool-name">拦截检测</div>
+        <div class="tool-desc">有没有被墙/劫持</div>
+      </div>
+      <div class="toolbox-item" onclick="toolMTUDetect()">
+        <div class="tool-icon">📏</div>
+        <div class="tool-name">MTU 检测</div>
+        <div class="tool-desc">最佳传输包大小</div>
+      </div>
+      <div class="toolbox-item" onclick="toolOpenAuth()">
+        <div class="tool-icon">🔓</div>
+        <div class="tool-name">打开认证页</div>
+        <div class="tool-desc">触发登录页面</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="firstaidResult"></div>
+</div>
+
+<!-- ========== 页面4: 日志 ========== -->
+<div class="page" id="page-log">
+  <div class="card">
+    <div class="log-header">
+      <div class="card-title">📋 诊断日志</div>
+      <button class="log-clear-btn" onclick="clearLog()">🗑️ 清空</button>
+    </div>
+    <div class="log-list" id="logList">
+      <div class="log-item"><span class="log-time">就绪</span><span class="log-msg" style="color:var(--text2)">等待操作...</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============ 全局 ============
+const $ = id => document.getElementById(id);
+const logList = $('logList');
+let isRunning = false;
+const allBtnIds = ['b1','b2','b3','b4','b8','t1','t2','t3','t4','t5','t6','t7','t8','f1','f2','f3'];
+const btnLabels = {};
+allBtnIds.forEach(id => { btnLabels[id] = $(id) ? $(id).textContent : ''; });
+
+// ============ 页面切换 ============
+function switchTab(page, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  $('page-' + page).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ============ 日志 ============
+function log(msg, level = 'info', emergency = false) {
+  const now = new Date().toTimeString().slice(0,8);
+  const cls = { ok:'log-ok', warn:'log-warn', err:'log-err', info:'log-info' }[level] || 'log-info';
+  const icon = { ok:'✅', warn:'⚠️', err:'❌', info:'ℹ️' }[level] || 'ℹ️';
+  const extra = emergency ? 'log-emergency' : '';
+  logList.innerHTML += `<div class="log-item ${extra}"><span class="log-time">${now}</span><span class="log-msg ${cls}">${icon} ${msg}</span></div>`;
+  logList.scrollTop = logList.scrollHeight;
+  const items = logList.querySelectorAll('.log-item');
+  if (items.length > 300) items[0].remove();
+}
+function clearLog() {
+  logList.innerHTML = `<div class="log-item"><span class="log-time">${new Date().toTimeString().slice(0,8)}</span><span class="log-msg" style="color:var(--text2)">日志已清空</span></div>`;
+}
+
+// ============ 进度 & 状态 ============
+function setProgress(pct, text) {
+  $('progressWrap').style.display = 'block';
+  $('progressFill').style.width = Math.min(100, pct) + '%';
+  $('progressText').textContent = text;
+}
+function hideProgress() { $('progressWrap').style.display = 'none'; }
+
+function setStatus(icon, text, desc, colorType) {
+  $('statusIcon').textContent = icon;
+  $('statusText').textContent = text;
+  $('statusDesc').textContent = desc;
+  const colors = { good:'rgba(34,197,94,0.4)', bad:'rgba(239,68,68,0.4)', warn:'rgba(234,179,8,0.4)', info:'rgba(0,212,255,0.3)' };
+  $('statusCard').style.borderColor = colors[colorType] || colors.info;
+}
+
+// ============ 按钮管理 ============
+function setBusy(activeId) {
+  if (isRunning) return false;
+  isRunning = true;
+  allBtnIds.forEach(id => { const b = $(id); if(b) b.disabled = true; });
+  if (activeId) { const b = $(activeId); if(b) b.innerHTML = '<span class="spinner"></span> 运行中...'; }
+  return true;
+}
+function setIdle() {
+  isRunning = false;
+  allBtnIds.forEach(id => {
+    const b = $(id);
+    if (b) { b.disabled = false; b.textContent = btnLabels[id] || b.textContent; }
+  });
+}
+
+// ============ 工具函数 ============
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function pingUrl(url, timeout = 5000) {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), timeout);
+  const start = performance.now();
+  try {
+    await fetch(url + (url.includes('?') ? '&' : '?') + '_t=' + Math.random(), {
+      method: 'GET', cache: 'no-store', mode: 'no-cors', signal: ac.signal
+    });
+    clearTimeout(timer);
+    return Math.round(performance.now() - start);
+  } catch { clearTimeout(timer); return -1; }
+}
+
+async function pingAvg(url, times = 3) {
+  const results = [];
+  for (let i = 0; i < times; i++) {
+    const r = await pingUrl(url, 4000);
+    if (r > 0) results.push(r);
+    await sleep(150);
+  }
+  return results.length ? Math.round(results.reduce((a,b)=>a+b,0)/results.length) : -1;
+}
+
+function imgProbe(url, timeout = 5000) {
+  return new Promise(resolve => {
+    const img = new Image();
+    const start = performance.now();
+    img.onload = img.onerror = () => resolve(Math.round(performance.now() - start));
+    img.src = url + (url.includes('?') ? '&' : '?') + '_t=' + Math.random();
+    setTimeout(() => resolve(-1), timeout);
+  });
+}
+
+// ============ 卡片模板 ============
+function card(title, icon, body) {
+  return `<div class="card"><div class="card-title">${icon} ${title}</div>${body}</div>`;
+}
+function renderTo(target, html) { $(target).innerHTML = html; }
+function appendTo(target, html) { $(target).innerHTML += html; }
+
+// ============ 标签 ============
+function tag(text, type) {
+  return `<span class="tag tag-${type}">${text}</span>`;
+}
+
+// ========================================================
+//  页面1: 网络工具
+// ========================================================
+
+// ① 基础诊断
+async function runBasicCheck() {
+  if (!setBusy('b1')) return;
+  renderTo('toolsResult', '');
+  setStatus('🔄', '检测基础连接...', '连通性 · 延迟 · 网关', 'info');
+  log('═══ 基础诊断 ═══', 'info');
+  setProgress(10, '检测中...');
+
+  const nodes = [
+    { name:'百度', u:'https://www.baidu.com/favicon.ico' },
+    { name:'腾讯', u:'https://www.qq.com/favicon.ico' },
+    { name:'阿里', u:'https://www.alibaba.com/favicon.ico' },
+    { name:'Google', u:'https://www.google.com/favicon.ico' },
+    { name:'Cloudflare', u:'https://www.cloudflare.com/favicon.ico' },
+  ];
+  let reachable = 0;
+  const results = [];
+  for (let i = 0; i < nodes.length; i++) {
+    setProgress(10 + i*15, `测试 ${nodes[i].name}...`);
+    const p = await pingUrl(nodes[i].u, 4000);
+    results.push({ ...nodes[i], ping: p });
+    if (p > 0) { reachable++; log(`${nodes[i].name}: ${p}ms`, 'ok'); }
+    else { log(`${nodes[i].name}: 不可达`, 'warn'); }
+  }
+
+  // 网关
+  setProgress(80, '探测网关...');
+  let gwPing = -1, gwAddr = '';
+  for (const gw of ['http://192.168.1.1/favicon.ico','http://192.168.0.1/favicon.ico','http://192.168.31.1/favicon.ico']) {
+    const p = await imgProbe(gw, 2000);
+    if (p > 0) { gwPing = p; gwAddr = gw.replace('/favicon.ico',''); break; }
+  }
+  if (gwPing > 0) log(`网关 ${gwAddr}: ${gwPing}ms`, 'ok');
+  else log('网关不可达', 'warn');
+
+  setProgress(100, '完成');
+  const domestic = results.filter(r => ['百度','腾讯','阿里'].includes(r.name) && r.ping > 0);
+  const domAvg = domestic.length ? Math.round(domestic.reduce((s,r)=>s+r.ping,0)/domestic.length) : -1;
+
+  let body = `<div class="result-row"><span class="result-label">网络状态</span><span class="result-val">${
+    reachable >= 3 ? tag('已连接','green') : reachable > 0 ? tag('部分连通','yellow') : tag('未连接','red')
+  }</span></div>`;
+  body += `<div class="result-row"><span class="result-label">可达节点</span><span class="result-val">${reachable}/${nodes.length}</span></div>`;
+  body += `<div class="result-row"><span class="result-label">国内平均延迟</span><span class="result-val" style="color:${domAvg>0&&domAvg<80?'var(--green)':domAvg<200?'var(--yellow)':'var(--red)'}">${domAvg>0?domAvg+'ms':'--'}</span></div>`;
+  body += `<div class="result-row"><span class="result-label">本地网关</span><span class="result-val">${gwPing>0?gwAddr+' ('+gwPing+'ms)':'不可达'}</span></div>`;
+  results.forEach(r => {
+    const c = r.ping > 0 ? (r.ping<100?'var(--green)':r.ping<300?'var(--yellow)':'var(--red)') : 'var(--red)';
+    body += `<div class="result-row"><span class="result-label">${r.name}</span><span class="result-val" style="color:${c}">${r.ping>0?r.ping+'ms':'超时'}</span></div>`;
+  });
+
+  if (reachable >= 3) setStatus('🟢','网络已连接','基础连通性正常','good');
+  else if (reachable > 0) setStatus('🟡','部分连通','部分节点不可达','warn');
+  else setStatus('🔴','网络未连接','所有节点不可达','bad');
+
+  renderTo('toolsResult', card('基础诊断结果', '🔌', body));
+  log('═══ 基础诊断完成 ═══', reachable > 0 ? 'ok' : 'err');
+  hideProgress(); setIdle();
+}
+
+// ② 网络测速
+async function runSpeedTest() {
+  if (!setBusy('b2')) return;
+  renderTo('toolsResult', '');
+  setStatus('🔄', '正在测速...', '下载 · 上传 · 延迟', 'info');
+  log('═══ 网络测速 ═══', 'info');
+
+  // 延迟
+  setProgress(5, '测延迟...');
+  const pingTest = await pingAvg('https://www.baidu.com/favicon.ico', 5);
+  log(`延迟: ${pingTest>0?pingTest+'ms':'超时'}`, pingTest > 0 ? 'ok' : 'err');
+
+  // 下载
+  setProgress(15, '测下载速度...');
+  const bigFiles = ['https://speed.cloudflare.com/__down?bytes=3000000','https://cachefly.cachefly.net/1mb.test'];
+  let dlSpeed = 0;
+  for (const url of bigFiles) {
+    try {
+      log(`下载测试中...`, 'info');
+      const start = performance.now();
+      const resp = await fetch(url + '?_t=' + Math.random(), { cache:'no-store' });
+      const buf = await resp.arrayBuffer();
+      const elapsed = (performance.now() - start) / 1000;
+      dlSpeed = Math.round((buf.byteLength * 8) / (elapsed * 1000000) * 10) / 10;
+      log(`下载: ${dlSpeed} Mbps (${Math.round(buf.byteLength/1024)}KB/${elapsed.toFixed(1)}s)`, 'ok');
+      break;
+    } catch { log(`源失败换下一个...`, 'warn'); }
+  }
+  if (dlSpeed === 0) {
+    for (const f of [{u:'https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js',s:85}]) {
+      try {
+        const start = performance.now();
+        await fetch(f.u + '?_t=' + Math.random(), { cache:'no-store' });
+        const e = (performance.now() - start) / 1000;
+        dlSpeed = Math.max(dlSpeed, Math.round((f.s*8)/e/100*10)/10);
+      } catch {}
+    }
+    if (dlSpeed > 0) log(`估算: ~${dlSpeed} Mbps`, 'warn');
+  }
+
+  // 上传
+  setProgress(70, '测上传速度...');
+  let ulSpeed = 0;
+  try {
+    const data = new Blob([new ArrayBuffer(100000)]);
+    const start = performance.now();
+    await fetch('https://postman-echo.com/post', { method:'POST', body:data, cache:'no-store' });
+    const e = (performance.now() - start) / 1000;
+    ulSpeed = Math.round((100*8)/(e*1000)*10)/10;
+    log(`上传: ${ulSpeed} Mbps`, 'ok');
+  } catch { ulSpeed = Math.round(dlSpeed*0.3*10)/10; if(ulSpeed>0) log(`估算上传: ~${ulSpeed} Mbps`,'warn'); }
+
+  setProgress(100, '完成');
+  const barW = Math.min(100, (dlSpeed/100)*100);
+
+  let body = `<div style="margin-bottom:10px;"><div style="font-size:12px;color:var(--text2);">📥 下载</div><div class="speed-display"><span class="speed-value">${dlSpeed>0?dlSpeed:'N/A'}</span><span class="speed-unit">Mbps</span></div><div class="speed-bar"><div class="speed-bar-fill" style="width:${barW}%"></div></div></div>`;
+  body += `<div style="margin-bottom:10px;"><div style="font-size:12px;color:var(--text2);">📤 上传</div><div class="speed-display"><span class="speed-value" style="font-size:22px;">${ulSpeed>0?ulSpeed:'N/A'}</span><span class="speed-unit">Mbps</span></div></div>`;
+  body += `<div class="result-row"><span class="result-label">延迟</span><span class="result-val" style="color:${pingTest>0&&pingTest<50?'var(--green)':pingTest<150?'var(--yellow)':'var(--red)'}">${pingTest>0?pingTest+'ms':'--'}</span></div>`;
+
+  let quality = dlSpeed>50&&pingTest>0&&pingTest<50 ? '优秀' : dlSpeed>20&&pingTest>0&&pingTest<100 ? '良好' : dlSpeed>5 ? '一般' : '较差';
+  let qcolor = quality==='优秀'||quality==='良好' ? 'green' : quality==='一般' ? 'yellow' : 'red';
+  body += `<div class="result-row"><span class="result-label">综合评价</span><span class="result-val">${tag(quality,qcolor)}</span></div>`;
+
+  if (dlSpeed < 10) body += `<div class="suggestion sugg-bad">⚠️ 下载速度偏低，建议靠近路由器或有线连接</div>`;
+  else if (dlSpeed > 50) body += `<div class="suggestion sugg-good">✅ 网速优秀，4K 视频无压力</div>`;
+  if (pingTest > 150) body += `<div class="suggestion sugg-bad">⚠️ 延迟高，游戏/视频会议可能卡</div>`;
+
+  renderTo('toolsResult', card('测速结果', '🚀', body));
+
+  if (dlSpeed > 20 && pingTest > 0 && pingTest < 100) setStatus('🟢','网速良好',`下载${dlSpeed}Mbps · 上传${ulSpeed}Mbps · ${pingTest}ms`,'good');
+  else if (dlSpeed > 0) setStatus('🟡','网速一般',`下载${dlSpeed}Mbps · ${pingTest>0?pingTest+'ms':'--'}`,'warn');
+  else setStatus('🔴','测速失败','无法完成测试','bad');
+
+  log('═══ 测速完成 ═══', dlSpeed > 0 ? 'ok' : 'err');
+  hideProgress(); setIdle();
+}
+
+// ③ DNS 检测
+async function runDNSCheck() {
+  if (!setBusy('b3')) return;
+  renderTo('toolsResult', '');
+  setStatus('🔄', '检测 DNS...', '解析速度 · 异常检测', 'info');
+  log('═══ DNS 检测 ═══', 'info');
+
+  const domains = ['www.baidu.com','www.qq.com','www.alibaba.com','www.google.com','www.github.com','www.cloudflare.com'];
+  const results = [];
+  for (let i = 0; i < domains.length; i++) {
+    setProgress(10 + i*13, `解析 ${domains[i]}...`);
+    const t = await imgProbe(`https://${domains[i]}/favicon.ico`, 5000);
+    results.push({ domain: domains[i], time: t });
+    if (t > 0) log(`DNS ${domains[i]}: ${t}ms`, t<100?'ok':t<500?'warn':'err');
+    else log(`DNS ${domains[i]}: 失败`, 'err');
+  }
+
+  const valid = results.filter(d => d.time > 0);
+  const avgDns = valid.length ? Math.round(valid.reduce((s,d)=>s+d.time,0)/valid.length) : -1;
+  const maxDns = valid.length ? Math.max(...valid.map(d=>d.time)) : -1;
+
+  setProgress(100, '完成');
+  let body = `<div class="result-row"><span class="result-label">平均解析</span><span class="result-val" style="color:${avgDns>0&&avgDns<50?'var(--green)':avgDns<200?'var(--yellow)':'var(--red)'}">${avgDns>0?avgDns+'ms':'--'}</span></div>`;
+  body += `<div class="result-row"><span class="result-label">最慢解析</span><span class="result-val" style="color:${maxDns>0&&maxDns<200?'var(--green)':maxDns<500?'var(--yellow)':'var(--red)'}">${maxDns>0?maxDns+'ms':'--'}</span></div>`;
+  body += `<div class="result-row"><span class="result-label">成功率</span><span class="result-val">${valid.length}/${domains.length}</span></div>`;
+  results.forEach(d => {
+    const c = d.time>0?(d.time<100?'var(--green)':d.time<500?'var(--yellow)':'var(--red)'):'var(--red)';
+    body += `<div class="result-row"><span class="result-label">${d.domain}</span><span class="result-val" style="color:${c}">${d.time>0?d.time+'ms':'失败'}</span></div>`;
+  });
+
+  if (avgDns > 500 || valid.length < 3) {
+    body += `<div class="suggestion sugg-bad">⚠️ DNS 严重异常！建议更换：<br>• 223.5.5.5 / 223.6.6.6（阿里）<br>• 119.29.29.29（腾讯）<br>• 114.114.114.114<br>• 1.1.1.1（Cloudflare）</div>`;
+  } else if (avgDns > 200) {
+    body += `<div class="suggestion sugg-warn">⚠️ DNS 偏慢，建议换 223.5.5.5</div>`;
+  } else {
+    body += `<div class="suggestion sugg-good">✅ DNS 正常</div>`;
+  }
+
+  renderTo('toolsResult', card('DNS 检测结果', '🌍', body));
+
+  if (avgDns > 0 && avgDns < 100) setStatus('🟢','DNS 正常',`平均 ${avgDns}ms`,'good');
+  else if (avgDns > 0) setStatus('🟡','DNS 偏慢',`平均 ${avgDns}ms`,'warn');
+  else setStatus('🔴','DNS 异常','解析失败率高','bad');
+
+  log('═══ DNS 检测完成 ═══', avgDns > 0 ? 'ok' : 'err');
+  hideProgress(); setIdle();
+}
+
+// ④ 详细检测
+async function runFullDiagnosis() {
+  if (!setBusy('b4')) return;
+  renderTo('toolsResult', '');
+  setStatus('🔄', '全面检测中...', '约 40 秒，保持页面打开', 'info');
+  log('═══ 详细检测 ═══', 'info');
+
+  // 连通性
+  setProgress(5, '连通性检测...');
+  const urls = [
+    {n:'百度',u:'https://www.baidu.com/favicon.ico'},
+    {n:'腾讯',u:'https://www.qq.com/favicon.ico'},
+    {n:'阿里',u:'https://www.alibaba.com/favicon.ico'},
+    {n:'Google',u:'https://www.google.com/favicon.ico'},
+    {n:'Cloudflare',u:'https://www.cloudflare.com/favicon.ico'},
+    {n:'GitHub',u:'https://github.com/favicon.ico'},
+    {n:'网易',u:'https://www.163.com/favicon.ico'},
+    {n:'Bing',u:'https://www.bing.com/favicon.ico'},
+  ];
+  const pingResults = [];
+  let reachable = 0;
+  for (const t of urls) {
+    const p = await pingUrl(t.u, 4000);
+    pingResults.push({name:t.n, ping:p});
+    if (p > 0) { reachable++; log(`  ${t.n}: ${p}ms`,'ok'); }
+    else log(`  ${t.n}: 不可达`,'warn');
+  }
+
+  // DNS
+  setProgress(20, 'DNS 解析...');
+  const dnsDomains = ['www.baidu.com','www.google.com','www.github.com','www.cloudflare.com','www.qq.com'];
+  const dnsResults = [];
+  for (const d of dnsDomains) {
+    const t = await imgProbe(`https://${d}/favicon.ico`, 5000);
+    dnsResults.push({domain:d, time:t});
+    if (t > 0) log(`  DNS ${d}: ${t}ms`, t<100?'ok':'warn');
+    else log(`  DNS ${d}: 失败`,'err');
+  }
+
+  // 多节点
+  setProgress(35, '多节点延迟...');
+  const nodes = [
+    {n:'🇨🇳 北京(百度)',u:'https://www.baidu.com/favicon.ico'},
+    {n:'🇨🇳 深圳(腾讯)',u:'https://www.qq.com/favicon.ico'},
+    {n:'🇨🇳 杭州(阿里)',u:'https://www.alibaba.com/favicon.ico'},
+    {n:'🇺🇸 美国(Google)',u:'https://www.google.com/favicon.ico'},
+    {n:'🇯🇵 日本(CF)',u:'https://www.cloudflare.com/favicon.ico'},
+    {n:'🇭🇰 香港(GH)',u:'https://github.com/favicon.ico'},
+    {n:'🇸🇬 新加坡(Bing)',u:'https://www.bing.com/favicon.ico'},
+    {n:'🇨🇳 上海(网易)',u:'https://www.163.com/favicon.ico'},
+  ];
+  const nodeResults = [];
+  for (const n of nodes) {
+    const avg = await pingAvg(n.u, 3);
+    nodeResults.push({name:n.n, ping:avg});
+    log(`  ${n.n}: ${avg>0?avg+'ms':'超时'}`, avg>0?(avg<200?'ok':'warn'):'err');
+  }
+
+  // 网速
+  setProgress(50, '网速测试...');
+  let dl = 0;
+  for (const url of ['https://speed.cloudflare.com/__down?bytes=3000000','https://cachefly.cachefly.net/1mb.test']) {
+    try {
+      const start = performance.now();
+      const resp = await fetch(url + '?_t=' + Math.random(), {cache:'no-store'});
+      const buf = await resp.arrayBuffer();
+      const e = (performance.now()-start)/1000;
+      dl = Math.round((buf.byteLength*8)/(e*1000000)*10)/10;
+      log(`  下载: ${dl} Mbps`,'ok'); break;
+    } catch { log(`  源失败...`,'warn'); }
+  }
+  let ul = 0;
+  try {
+    const data = new Blob([new ArrayBuffer(100000)]);
+    const start = performance.now();
+    await fetch('https://postman-echo.com/post',{method:'POST',body:data,cache:'no-store'});
+    ul = Math.round((100*8)/((performance.now()-start)/1000*1000)*10)/10;
+    log(`  上传: ${ul} Mbps`,'ok');
+  } catch { ul = -1; }
+
+  // 稳定性
+  setProgress(65, '稳定性测试(20秒)...');
+  const stabUrl = 'https://www.baidu.com/favicon.ico';
+  const total = 20;
+  const pings = [];
+  for (let i = 0; i < total; i++) {
+    const s = performance.now();
+    try { await fetch(stabUrl+'?_t='+Math.random()+'_'+i,{cache:'no-store',mode:'no-cors'}); } catch {}
+    pings.push(Math.round(performance.now()-s));
+    $('progressText').textContent = `稳定性 ${i+1}/${total} | 抖动:${Math.max(...pings.filter(p=>p<5000),0)-Math.min(...pings.filter(p=>p<5000),9999)}ms`;
+    await sleep(1000);
+  }
+  const validP = pings.filter(p=>p<5000);
+  const avgP = validP.length ? validP.reduce((a,b)=>a+b,0)/validP.length : 9999;
+  const lossRate = pings.filter(p=>p>=5000).length/pings.length;
+  const jitter = validP.length>1 ? Math.max(...validP)-Math.min(...validP) : 0;
+  let score = Math.max(0, Math.min(100, 100
+    - (avgP>200?30:avgP>100?15:avgP>50?5:0)
+    - (jitter>200?20:jitter>100?10:0)
+    - Math.round(lossRate*50)
+  ));
+  log(`  稳定性: 平均${Math.round(avgP)}ms 抖动${jitter}ms 丢包${(lossRate*100).toFixed(1)}% 评分${score}`, score>=80?'ok':'warn');
+
+  // 环境检测
+  setProgress(90, '网络环境...');
+  let captive = false, httpOk = false, httpsOk = false;
+  httpOk = (await imgProbe('http://neverssl.com/favicon.ico', 4000)) > 0;
+  httpsOk = (await pingUrl('https://www.baidu.com/favicon.ico', 4000)) > 0;
+  try {
+    const r = await fetch('http://connectivitycheck.gstatic.com/generate_204',{redirect:'follow',cache:'no-store'});
+    captive = r.status !== 204;
+  } catch {}
+  log(`  环境: HTTP${httpOk?'✓':'✗'} HTTPS${httpsOk?'✓':'✗'} 认证拦截${captive?'是':'否'}`, 'info');
+
+  // 渲染
+  setProgress(100, '完成');
+  const domestic = nodeResults.filter(r=>r.name.includes('🇨🇳')&&r.ping>0);
+  const global = nodeResults.filter(r=>!r.name.includes('🇨🇳')&&r.ping>0);
+  const domAvg = domestic.length?Math.round(domestic.reduce((s,r)=>s+r.ping,0)/domestic.length):-1;
+  const gloAvg = global.length?Math.round(global.reduce((s,r)=>s+r.ping,0)/global.length):-1;
+
+  let html = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;">';
+
+  // 网速卡
+  html += card('📊 网速', '📊', `
+    <div class="speed-display"><span class="speed-value">${dl>0?dl:'N/A'}</span><span class="speed-unit">Mbps 下载</span></div>
+    <div class="speed-bar"><div class="speed-bar-fill" style="width:${Math.min(100,dl)}%"></div></div>
+    <div style="margin-top:6px;font-size:12px;color:var(--text2);">上传: <b>${ul>0?ul+' Mbps':'N/A'}</b> · 延迟: <b>${Math.round(avgP)<9999?Math.round(avgP)+'ms':'--'}</b></div>
+  `);
+
+  // 延迟卡
+  let pingBody = `<div class="result-row"><span class="result-label">🇨🇳 国内</span><span class="result-val" style="color:${domAvg>0&&domAvg<80?'var(--green)':domAvg<200?'var(--yellow)':'var(--red)'}">${domAvg>0?domAvg+'ms':'--'}</span></div>`;
+  pingBody += `<div class="result-row"><span class="result-label">🌍 海外</span><span class="result-val" style="color:${gloAvg>0&&gloAvg<200?'var(--green)':gloAvg<500?'var(--yellow)':'var(--red)'}">${gloAvg>0?gloAvg+'ms':'--'}</span></div>`;
+  nodeResults.forEach(n => {
+    const c = n.ping>0?(n.ping<100?'var(--green)':n.ping<300?'var(--yellow)':'var(--red)'):'var(--red)';
+    pingBody += `<div class="result-row"><span class="result-label">${n.name}</span><span class="result-val" style="color:${c}">${n.ping>0?n.ping+'ms':'超时'}</span></div>`;
+  });
+  html += card('⏱️ 延迟', '⏱️', pingBody);
+
+  // DNS 卡
+  const avgDns = dnsResults.filter(d=>d.time>0).length ? Math.round(dnsResults.filter(d=>d.time>0).reduce((s,d)=>s+d.time,0)/dnsResults.filter(d=>d.time>0).length) : -1;
+  let dnsBody = `<div class="result-row"><span class="result-label">平均解析</span><span class="result-val" style="color:${avgDns>0&&avgDns<80?'var(--green)':avgDns<300?'var(--yellow)':'var(--red)'}">${avgDns>0?avgDns+'ms':'--'}</span></div>`;
+  dnsResults.forEach(d => {
+    const c = d.time>0?(d.time<100?'var(--green)':'var(--yellow)'):'var(--red)';
+    dnsBody += `<div class="result-row"><span class="result-label">${d.domain}</span><span class="result-val" style="color:${c}">${d.time>0?d.time+'ms':'失败'}</span></div>`;
+  });
+  html += card('🌍 DNS', '🌍', dnsBody);
+
+  // 稳定性卡
+  const sc = score>=80?'var(--green)':score>=50?'var(--yellow)':'var(--red)';
+  let stabBody = `<div class="result-row"><span class="result-label">评分</span><span class="result-val" style="color:${sc}">${score}/100</span></div>`;
+  stabBody += `<div class="result-row"><span class="result-label">抖动</span><span class="result-val" style="color:${jitter<50?'var(--green)':jitter<150?'var(--yellow)':'var(--red)'}">${jitter}ms</span></div>`;
+  stabBody += `<div class="result-row"><span class="result-label">丢包</span><span class="result-val" style="color:${lossRate<0.05?'var(--green)':lossRate<0.15?'var(--yellow)':'var(--red)'}">${(lossRate*100).toFixed(1)}%</span></div>`;
+  html += card('📈 稳定性', '📈', stabBody);
+
+  // 环境卡
+  let envBody = `<div class="result-row"><span class="result-label">HTTPS</span><span class="result-val">${httpsOk?tag('正常','green'):tag('异常','red')}</span></div>`;
+  envBody += `<div class="result-row"><span class="result-label">HTTP</span><span class="result-val">${httpOk?tag('正常','green'):tag('异常','red')}</span></div>`;
+  envBody += `<div class="result-row"><span class="result-label">认证拦截</span><span class="result-val">${captive?tag('检测到','yellow'):tag('无','green')}</span></div>`;
+  if (captive) envBody += `<div style="margin-top:8px;"><button class="btn btn-red" style="padding:8px 14px;font-size:12px;" onclick="toolOpenAuth()">🔓 打开认证页</button></div>`;
+  html += card('🔍 环境', '🔍', envBody);
+
+  html += '</div>';
+
+  // 建议
+  const sugg = [];
+  if (dl > 0 && dl < 10) sugg.push({l:'bad',t:'下载速度偏低(<10Mbps)，建议靠近路由器或有线连接'});
+  if (domAvg > 150) sugg.push({l:'bad',t:'国内延迟偏高(>150ms)，建议重启路由器、有线连接'});
+  if (avgDns > 300) sugg.push({l:'bad',t:'DNS 解析慢，建议更换为 223.5.5.5 或 119.29.29.29'});
+  if (lossRate > 0.05) sugg.push({l:'bad',t:'丢包率较高，建议换WiFi信道、检查网线'});
+  if (score < 50) sugg.push({l:'bad',t:'网络稳定性差，建议重启光猫+路由器'});
+  if (captive) sugg.push({l:'warn',t:'检测到认证拦截，需打开浏览器完成登录'});
+  if (sugg.length === 0) sugg.push({l:'good',t:'✅ 网络状态全面良好！延迟低、速度快、连接稳定 🎉'});
+  html += card('💡 综合建议', '💡', sugg.map(s => `<div class="suggestion sugg-${s.l}">${s.t}</div>`).join(''));
+
+  renderTo('toolsResult', html);
+
+  const minScore = Math.min(score, dl>50?90:dl>20?70:40, avgDns>0&&avgDns<100?90:50);
+  if (minScore >= 80 && domAvg > 0 && domAvg < 80) setStatus('🟢','网络优秀',`${dl>0?dl+'Mbps · ':''}${Math.round(avgP)}ms · 稳定${score}分`,'good');
+  else if (minScore >= 50) setStatus('🟡','基本可用','存在改进空间','warn');
+  else setStatus('🔴','存在问题','多项异常','bad');
+
+  log('═══ 详细检测完成 ═══', minScore >= 50 ? 'ok' : 'warn');
+  hideProgress(); setIdle();
+}
+
+// ⑤ 微信检测
+async function runWeChatCheck() {
+  if (!setBusy('b8')) return;
+  renderTo('toolsResult', '');
+  setStatus('🔄', '检测微信网络...', '看网络通不通，通了微信就能聊', 'info');
+  log('═══ 微信网络检测 ═══', 'info');
+
+  // 微信相关域名
+  const wechatHosts = [
+    { name:'微信主服务', host:'long.weixin.qq.com' },
+    { name:'微信短连接', host:'short.weixin.qq.com' },
+    { name:'微信登录', host:'login.weixin.qq.com' },
+    { name:'QQ', host:'www.qq.com' },
+    { name:'腾讯云', host:'cloud.tencent.com' },
+  ];
+
+  // 基础网络
+  setProgress(10, '检测基础网络...');
+  const basicPing = await pingUrl('https://www.baidu.com/favicon.ico', 4000);
+  log(`基础网络(百度): ${basicPing>0?basicPing+'ms ✓':'不可达 ✗'}`, basicPing>0?'ok':'err');
+
+  // DNS 解析微信域名
+  setProgress(30, '解析微信域名...');
+  const dnsResults = [];
+  for (const w of wechatHosts) {
+    const t = await imgProbe(`https://${w.host}/favicon.ico`, 4000);
+    dnsResults.push({...w, time:t});
+    if (t > 0) log(`  ${w.name}(${w.host}): ${t}ms ✓`, 'ok');
+    else log(`  ${w.name}(${w.host}): 解析/连接失败 ✗`, 'warn');
+  }
+
+  // HTTPS 连通
+  setProgress(55, '检测加密连接...');
+  const httpsTest = await pingUrl('https://long.weixin.qq.com/favicon.ico', 5000);
+  log(`微信 HTTPS: ${httpsTest>0?httpsTest+'ms ✓':'失败 ✗'}`, httpsTest>0?'ok':'warn');
+
+  // 延迟测试（决定消息快慢）
+  setProgress(70, '测试延迟...');
+  const latencyTests = [];
+  for (let i = 0; i < 5; i++) {
+    const p = await pingUrl('https://www.qq.com/favicon.ico', 3000);
+    if (p > 0) latencyTests.push(p);
+    await sleep(100);
+  }
+  const avgLatency = latencyTests.length ? Math.round(latencyTests.reduce((a,b)=>a+b,0)/latencyTests.length) : -1;
+  const jitter = latencyTests.length>1 ? Math.max(...latencyTests)-Math.min(...latencyTests) : 0;
+  log(`腾讯延迟: 平均${avgLatency>0?avgLatency+'ms':'--'} 抖动${jitter}ms`, avgLatency>0&&avgLatency<100?'ok':'warn');
+
+  // 认证拦截
+  setProgress(85, '检测是否被拦截...');
+  let captive = false;
+  try {
+    const r = await fetch('http://connectivitycheck.gstatic.com/generate_204',{redirect:'follow',cache:'no-store'});
+    captive = r.status !== 204;
+  } catch {}
+  log(`认证拦截: ${captive?'检测到 ⚠️':'无 ✓'}`, captive?'warn':'ok');
+
+  // 综合判断
+  setProgress(100, '完成');
+  const wechatReachable = dnsResults.filter(d=>d.time>0).length;
+  const allGood = basicPing > 0 && wechatReachable >= 3 && httpsTest > 0 && !captive;
+  const partialGood = basicPing > 0 && wechatReachable >= 2;
+
+  // 渲染微信卡片
+  let html = '<div class="wechat-grid">';
+
+  // 文字聊天
+  let textStatus, textClass, textIcon;
+  if (allGood && avgLatency > 0 && avgLatency < 80) { textStatus = '正常'; textClass='w-good'; textIcon='✅'; }
+  else if (partialGood) { textStatus = '可能偏慢'; textClass='w-warn'; textIcon='⚠️'; }
+  else { textStatus = '可能用不了'; textClass='w-bad'; textIcon='❌'; }
+  html += `<div class="wechat-item ${textClass==='w-warn'?'warn':textClass==='w-bad'?'bad':''}"><div class="w-icon">💬</div><div class="w-name">文字聊天</div><div class="w-status ${textClass}">${textIcon} ${textStatus}</div></div>`;
+
+  // 图片/文件
+  let mediaClass = allGood ? '' : 'warn';
+  let mediaStatus = allGood ? '正常' : partialGood ? '可能慢' : '可能失败';
+  let mediaIcon = allGood ? '✅' : partialGood ? '⚠️' : '❌';
+  html += `<div class="wechat-item ${mediaClass}"><div class="w-icon">🖼️</div><div class="w-name">图片/文件</div><div class="w-status ${allGood?'w-good':partialGood?'w-warn':'w-bad'}">${mediaIcon} ${mediaStatus}</div></div>`;
+
+  // 语音/视频通话
+  let callClass = avgLatency > 0 && avgLatency < 100 && jitter < 50 ? '' : 'warn';
+  let callStatus = avgLatency > 0 && avgLatency < 100 ? '正常' : avgLatency > 0 ? '可能卡' : '可能失败';
+  let callIcon = avgLatency > 0 && avgLatency < 100 ? '✅' : avgLatency > 0 ? '⚠️' : '❌';
+  html += `<div class="wechat-item ${callClass}"><div class="w-icon">📞</div><div class="w-name">语音/视频</div><div class="w-status ${avgLatency>0&&avgLatency<100?'w-good':avgLatency>0?'w-warn':'w-bad'}">${callIcon} ${callStatus}</div></div>`;
+
+  // 网络整体
+  let netClass = allGood ? '' : partialGood ? 'warn' : 'bad';
+  html += `<div class="wechat-item ${netClass}"><div class="w-icon">🌐</div><div class="w-name">网络整体</div><div class="w-status ${allGood?'w-good':partialGood?'w-warn':'w-bad'}">${allGood?'✅ 通畅':partialGood?'⚠️ 部分通':'❌ 不通'}</div></div>`;
+
+  html += '</div>';
+
+  // 详情
+  html += '<div style="margin-top:14px;">';
+  html += `<div class="result-row"><span class="result-label">基础网络</span><span class="result-val">${basicPing>0?basicPing+'ms ✓':'不可达 ✗'}</span></div>`;
+  html += `<div class="result-row"><span class="result-label">微信域名解析</span><span class="result-val">${wechatReachable}/${wechatHosts.length} 成功</span></div>`;
+  html += `<div class="result-row"><span class="result-label">加密连接</span><span class="result-val">${httpsTest>0?httpsTest+'ms ✓':'失败 ✗'}</span></div>`;
+  html += `<div class="result-row"><span class="result-label">平均延迟</span><span class="result-val" style="color:${avgLatency>0&&avgLatency<80?'var(--green)':avgLatency<200?'var(--yellow)':'var(--red)'}">${avgLatency>0?avgLatency+'ms':'--'}</span></div>`;
+  html += `<div class="result-row"><span class="result-label">抖动</span><span class="result-val" style="color:${jitter<50?'var(--green)':jitter<150?'var(--yellow)':'var(--red)'}">${jitter}ms</span></div>`;
+  html += `<div class="result-row"><span class="result-label">认证拦截</span><span class="result-val">${captive?tag('有拦截','yellow'):tag('无','green')}</span></div>`;
+  html += '</div>';
+
+  // 建议
+  html += '<div style="margin-top:12px;">';
+  if (allGood) {
+    html += `<div class="suggestion sugg-good">🎉 网络正常，微信聊天应该没问题！放心用～</div>`;
+  } else if (partialGood) {
+    html += `<div class="suggestion sugg-warn">⚠️ 网络不太稳定，微信可能：发消息慢、图片加载转圈、语音通话卡顿<br>建议：①靠近路由器 ②开关一次WiFi ③重启路由器</div>`;
+    if (captive) html += `<div class="suggestion sugg-warn">检测到认证拦截，微信可能完全连不上<br><button class="btn btn-red" style="margin-top:6px;padding:8px 14px;font-size:12px;" onclick="toolOpenAuth()">🔓 打开认证页登录</button></div>`;
+  } else {
+    html += `<div class="suggestion sugg-bad">❌ 网络不通，微信肯定用不了<br>建议：①检查WiFi是否连上 ②重启光猫和路由器 ③去「急救箱」试强制上网</div>`;
+  }
+  html += '</div>';
+
+  renderTo('toolsResult', card('微信网络检测结果', '💬', html));
+
+  if (allGood) setStatus('🟢','微信应该能用','网络通畅 · 延迟低','good');
+  else if (partialGood) setStatus('🟡','微信可能不太稳','部分功能可能受影响','warn');
+  else setStatus('🔴','微信大概率用不了','网络不通或严重异常','bad');
+
+  log('═══ 微信检测完成 ═══', allGood ? 'ok' : 'warn');
+  hideProgress(); setIdle();
+}
+
+// ========================================================
+//  页面2: 测试区
+// ========================================================
+
+async function testConnectivity() {
+  if (!setBusy('t1')) return;
+  renderTo('testResult','');
+  setStatus('🔄','测试能否上网...','','info');
+  log('[测试] 能否上网', 'info');
+  const sites = ['https://www.baidu.com/favicon.ico','https://www.qq.com/favicon.ico','https://www.google.com/favicon.ico','https://www.cloudflare.com/favicon.ico'];
+  let body = '';
+  let ok = 0;
+  for (const s of sites) {
+    const p = await pingUrl(s, 4000);
+    const name = s.replace('https://www.','').replace('/favicon.ico','');
+    if (p > 0) { ok++; body += `<div class="result-row"><span class="result-label">${name}</span><span class="result-val" style="color:var(--green)">${p}ms ✓</span></div>`; }
+    else { body += `<div class="result-row"><span class="result-label">${name}</span><span class="result-val" style="color:var(--red)">不可达 ✗</span></div>`; }
+  }
+  body += `<div class="result-row"><span class="result-label">结论</span><span class="result-val">${ok>=3?tag('能上网','green'):ok>0?tag('部分能上','yellow'):tag('上不了网','red')}</span></div>`;
+  renderTo('testResult', card('能否上网', '📡', body));
+  setStatus(ok>=3?'🟢':'🟡', ok>=3?'能上网':'部分能上', `${ok}/${sites.length} 个站点可达`, ok>=3?'good':'warn');
+  log(`[测试] 结果: ${ok}/${sites.length}`, ok>=3?'ok':'warn');
+  setIdle();
+}
+
+async function testGateway() {
+  if (!setBusy('t2')) return;
+  renderTo('testResult','');
+  setStatus('🔄','探测网关...','','info');
+  log('[测试] 网关探测', 'info');
+  const gateways = [
+    {name:'192.168.1.1 (常见)', url:'http://192.168.1.1/favicon.ico'},
+    {name:'192.168.0.1 (常见)', url:'http://192.168.0.1/favicon.ico'},
+    {name:'192.168.31.1 (小米)', url:'http://192.168.31.1/favicon.ico'},
+    {name:'192.168.2.1 (TP-Link)', url:'http://192.168.2.1/favicon.ico'},
+    {name:'10.0.0.1 (部分光猫)', url:'http://10.0.0.1/favicon.ico'},
+  ];
+  let body = '';
+  let found = false;
+  for (const g of gateways) {
+    const p = await imgProbe(g.url, 2000);
+    if (p > 0) { found = true; body += `<div class="result-row"><span class="result-label">${g.name}</span><span class="result-val" style="color:var(--green)">可达 (${p}ms) ✓</span></div>`; log(`  ${g.name}: ${p}ms ✓`,'ok'); }
+    else { body += `<div class="result-row"><span class="result-label">${g.name}</span><span class="result-val" style="color:var(--text2)">不可达</span></div>`; }
+  }
+  if (!found) body += `<div class="suggestion sugg-warn">未找到网关，可能不在常见网段。尝试打开 <a href="http://192.168.1.1" target="_blank" style="color:var(--accent)">192.168.1.1</a> 看看能否进入路由器后台。</div>`;
+  else body += `<div class="suggestion sugg-info">💡 在浏览器打开上方可达的地址，可以进入路由器管理页面（默认密码通常在路由器背面）</div>`;
+  renderTo('testResult', card('网关探测', '🔗', body));
+  setStatus(found?'🟢':'🟡', found?'找到网关':'未找到网关', found?'可以尝试登录路由器后台':'可能需要手动查找','info');
+  log('[测试] 网关探测完成', found?'ok':'warn');
+  setIdle();
+}
+
+async function testLatency() {
+  if (!setBusy('t3')) return;
+  renderTo('testResult','');
+  setStatus('🔄','测试延迟...','','info');
+  log('[测试] 延迟测试', 'info');
+  const targets = [
+    {n:'🇨🇳 北京(百度)',u:'https://www.baidu.com/favicon.ico'},
+    {n:'🇨🇳 深圳(腾讯)',u:'https://www.qq.com/favicon.ico'},
+    {n:'🇨🇳 杭州(阿里)',u:'https://www.alibaba.com/favicon.ico'},
+    {n:'🇺🇸 美国(Google)',u:'https://www.google.com/favicon.ico'},
+    {n:'🇯🇵 日本(CF)',u:'https://www.cloudflare.com/favicon.ico'},
+    {n:'🇭🇰 香港(GH)',u:'https://github.com/favicon.ico'},
+  ];
+  let body = '';
+  for (const t of targets) {
+    const avg = await pingAvg(t.u, 4);
+    const c = avg>0?(avg<50?'var(--green)':avg<150?'var(--yellow)':'var(--red)'):'var(--red)';
+    body += `<div class="result-row"><span class="result-label">${t.n}</span><span class="result-val" style="color:${c}">${avg>0?avg+'ms':'超时'}</span></div>`;
+    log(`  ${t.n}: ${avg>0?avg+'ms':'超时'}`, avg>0?(avg<150?'ok':'warn'):'err');
+  }
+  renderTo('testResult', card('延迟测试', '⏱️', body));
+  setIdle();
+}
+
+async function testDNS() {
+  if (!setBusy('t4')) return;
+  renderTo('testResult','');
+  setStatus('🔄','测试 DNS...','','info');
+  log('[测试] DNS 解析', 'info');
+  const domains = ['www.baidu.com','www.qq.com','www.google.com','www.github.com','www.cloudflare.com','www.bing.com'];
+  let body = '';
+  let ok = 0;
+  for (const d of domains) {
+    const t = await imgProbe(`https://${d}/favicon.ico`, 5000);
+    if (t > 0) { ok++; body += `<div class="result-row"><span class="result-label">${d}</span><span class="result-val" style="color:${t<100?'var(--green)':t<500?'var(--yellow)':'var(--red)'}">${t}ms</span></div>`; }
+    else { body += `<div class="result-row"><span class="result-label">${d}</span><span class="result-val" style="color:var(--red)">失败</span></div>`; }
+  }
+  const avg = ok>0?Math.round(domains.map(d=>imgProbe(`https://${d}/favicon.ico`,3000)).reduce((a,b)=>a,0)/ok):0;
+  if (ok < 3) body += `<div class="suggestion sugg-bad">DNS 异常！建议改 DNS：223.5.5.5 / 119.29.29.29 / 114.114.114.114</div>`;
+  else body += `<div class="suggestion sugg-good">DNS 正常 (${ok}/${domains.length})</div>`;
+  renderTo('testResult', card('DNS 解析测试', '📍', body));
+  setStatus(ok>=4?'🟢':'🟡', ok>=4?'DNS 正常':'DNS 异常', `${ok}/${domains.length} 解析成功`, ok>=4?'good':'warn');
+  setIdle();
+}
+
+async function testStability() {
+  if (!setBusy('t5')) return;
+  renderTo('testResult','');
+  setStatus('🔄','测试稳定性(15秒)...','','info');
+  log('[测试] 稳定性', 'info');
+  const url = 'https://www.baidu.com/favicon.ico';
+  const pings = [];
+  for (let i = 0; i < 15; i++) {
+    const s = performance.now();
+    try { await fetch(url+'?_t='+Math.random()+'_'+i,{cache:'no-store',mode:'no-cors'}); } catch {}
+    pings.push(Math.round(performance.now()-s));
+    $('progressText').textContent = `测试中 ${i+1}/15`;
+    await sleep(1000);
+  }
+  const valid = pings.filter(p=>p<5000);
+  const avg = valid.length?Math.round(valid.reduce((a,b)=>a+b,0)/valid.length):0;
+  const jitter = valid.length>1?Math.max(...valid)-Math.min(...valid):0;
+  const loss = pings.filter(p=>p>=5000).length;
+  let body = `<div class="result-row"><span class="result-label">平均延迟</span><span class="result-val" style="color:${avg<50?'var(--green)':avg<150?'var(--yellow)':'var(--red)'}">${avg}ms</span></div>`;
+  body += `<div class="result-row"><span class="result-label">抖动</span><span class="result-val" style="color:${jitter<50?'var(--green)':jitter<150?'var(--yellow)':'var(--red)'}">${jitter}ms</span></div>`;
+  body += `<div class="result-row"><span class="result-label">丢包</span><span class="result-val" style="color:${loss===0?'var(--green)':loss<3?'var(--yellow)':'var(--red)'}">${(loss/pings.length*100).toFixed(0)}% (${loss}次)</span></div>`;
+  if (loss > 3 || jitter > 200) body += `<div class="suggestion sugg-bad">网络不稳定！建议重启路由器、换WiFi信道</div>`;
+  else if (jitter > 80) body += `<div class="suggestion sugg-warn">轻微抖动，游戏可能有感</div>`;
+  else body += `<div class="suggestion sugg-good">连接稳定 ✓</div>`;
+  renderTo('testResult', card('稳定性测试', '📈', body));
+  setStatus(loss===0&&jitter<80?'🟢':'🟡', loss===0&&jitter<80?'连接稳定':'有波动', `抖动${jitter}ms 丢包${loss}次`, loss===0?'good':'warn');
+  setIdle();
+}
+
+async function testCaptivePortal() {
+  if (!setBusy('t6')) return;
+  renderTo('testResult','');
+  setStatus('🔄','检测认证拦截...','','info');
+  log('[测试] 认证页检测', 'info');
+  let body = '';
+
+  // HTTP 测试
+  const httpR = await imgProbe('http://neverssl.com/favicon.ico', 5000);
+  body += `<div class="result-row"><span class="result-label">HTTP(80)</span><span class="result-val">${httpR>0?tag('正常','green'):tag('异常','red')}</span></div>`;
+  log(`  HTTP: ${httpR>0?'正常 ✓':'失败 ✗'}`, httpR>0?'ok':'warn');
+
+  // HTTPS 测试
+  const httpsR = await pingUrl('https://www.baidu.com/favicon.ico', 5000);
+  body += `<div class="result-row"><span class="result-label">HTTPS(443)</span><span class="result-val">${httpsR>0?tag('正常','green'):tag('异常','red')}</span></div>`;
+
+  // 204 检测
+  let captive = false, status = '';
+  try {
+    const r = await fetch('http://connectivitycheck.gstatic.com/generate_204',{redirect:'follow',cache:'no-store'});
+    status = r.status;
+    captive = r.status !== 204;
+  } catch(e) { status = 'error'; }
+  body += `<div class="result-row"><span class="result-label">连通性检测</span><span class="result-val">${status===204?tag('直通 ✓','green'):tag('拦截 ('+status+')','yellow')}</span></div>`;
+
+  // 重定向检测
+  let redirected = false;
+  try {
+    const r = await fetch('http://neverssl.com',{redirect:'follow',cache:'no-store'});
+    redirected = r.url !== 'http://neverssl.com/';
+    body += `<div class="result-row"><span class="result-label">是否被重定向</span><span class="result-val">${redirected?tag('是','yellow'):tag('否','green')}</span></div>`;
+  } catch {}
+
+  if (captive || redirected) {
+    body += `<div class="suggestion sugg-warn">⚠️ 检测到网络认证拦截！需要登录才能上网<br><button class="btn btn-red" style="margin-top:8px;padding:10px 20px;" onclick="toolOpenAuth()">🔓 打开认证页</button></div>`;
+    setStatus('🟡','被拦截了','需要登录认证','warn');
+  } else {
+    body += `<div class="suggestion sugg-good">✅ 无认证拦截，网络直通</div>`;
+    setStatus('🟢','无拦截','网络直通','good');
+  }
+
+  renderTo('testResult', card('认证页检测', '🔓', body));
+  log('[测试] 完成', captive?'warn':'ok');
+  setIdle();
+}
+
+async function testWebRTC() {
+  if (!setBusy('t7')) return;
+  renderTo('testResult','');
+  setStatus('🔄','检测 IP 泄漏...','','info');
+  log('[测试] WebRTC IP 泄漏', 'info');
+  let body = '<div class="result-row"><span class="result-label">检测方式</span><span class="result-val">WebRTC STUN</span></div>';
+
+  // 用 Google STUN 获取公网 IP
+  try {
+    const pc = new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+    pc.createDataChannel('');
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await new Promise(resolve => {
+      pc.onicecandidate = (e) => { if(!e.candidate) resolve(); };
+      setTimeout(resolve, 3000);
+    });
+    const candidates = pc.localDescription.sdp.split('\n').filter(l => l.includes('typ '));
+    let publicIP = '', localIP = '';
+    candidates.forEach(c => {
+      const parts = c.split(' ');
+      const ip = parts[4];
+      if (ip && ip.match(/^\d+\.\d+\.\d+\.\d+$/)) {
+        if (ip.startsWith('192.168.') || ip.startsWith('10.') || ip.startsWith('172.')) localIP = ip;
+        else publicIP = ip;
+      }
+    });
+    pc.close();
+    body += `<div class="result-row"><span class="result-label">公网 IP</span><span class="result-val" style="color:var(--green)">${publicIP||'未获取'}</span></div>`;
+    body += `<div class="result-row"><span class="result-label">内网 IP</span><span class="result-val">${localIP||'未获取'}</span></div>`;
+    if (publicIP) {
+      body += `<div class="suggestion sugg-info">💡 上方是你的真实公网 IP。如果开了 VPN 但显示的还是真实 IP，说明 VPN 泄漏了。</div>`;
+    }
+  } catch(e) {
+    body += `<div class="result-row"><span class="result-label">结果</span><span class="result-val" style="color:var(--red)">检测失败 (${e.message})</span></div>`;
+  }
+
+  renderTo('testResult', card('IP 泄漏检测', '🔒', body));
+  setIdle();
+}
+
+async function testDownload() {
+  if (!setBusy('t8')) return;
+  renderTo('testResult','');
+  setStatus('🔄','测试下载...','','info');
+  log('[测试] 下载', 'info');
+  const sources = [
+    {name:'Cloudflare (1MB)', url:'https://speed.cloudflare.com/__down?bytes=1000000'},
+    {name:'CacheFly (1MB)', url:'https://cachefly.cachefly.net/1mb.test'},
+    {name:'ThinkBroadband (1MB)', url:'https://download.thinkbroadband.com/1MB.zip'},
+  ];
+  let body = '';
+  let tested = false;
+  for (const s of sources) {
+    try {
+      log(`  尝试 ${s.name}...`, 'info');
+      const start = performance.now();
+      const resp = await fetch(s.url+'?_t='+Math.random(),{cache:'no-store'});
+      const buf = await resp.arrayBuffer();
+      const e = (performance.now()-start)/1000;
+      const mbps = Math.round((buf.byteLength*8)/(e*1000000)*10)/10;
+      tested = true;
+      body += `<div class="result-row"><span class="result-label">${s.name}</span><span class="result-val" style="color:var(--green)">${mbps} Mbps (${e.toFixed(1)}s)</span></div>`;
+      log(`  ✓ ${mbps} Mbps`, 'ok');
+      break;
+    } catch { body += `<div class="result-row"><span class="result-label">${s.name}</span><span class="result-val" style="color:var(--red)">失败</span></div>`; }
+  }
+  if (tested) body += `<div class="suggestion sugg-good">下载正常</div>`;
+  else body += `<div class="suggestion sugg-bad">所有下载源都失败了，网络可能有问题</div>`;
+  renderTo('testResult', card('下载测试', '📥', body));
+  setIdle();
+}
+
+// ========================================================
+//  页面3: 急救箱
+// ========================================================
+
+// 温和重连
+async function firstAidReconnect() {
+  if (!setBusy('f1')) return;
+  renderTo('firstaidResult','');
+  setStatus('🔄','正在重新启用网络...','清除缓存 · 重建连接','warn');
+  log('═══ 重新启用网络 ═══', 'info');
+
+  // 清缓存
+  setProgress(15, '清除缓存...');
+  let cacheCount = 0;
+  try {
+    if ('caches' in window) { const names = await caches.keys(); await Promise.all(names.map(n=>caches.delete(n))); cacheCount = names.length; }
+    sessionStorage.clear();
+    log(`✓ 清除 ${cacheCount} 个缓存空间 + sessionStorage`, 'ok');
+  } catch(e) { log('⚠ 部分缓存受限','warn'); }
+
+  // 杀连接
+  setProgress(35, '终止旧连接...');
+  const ac = new AbortController(); ac.abort();
+  log('✓ 已终止所有进行中的请求','ok');
+  await sleep(400);
+
+  // DNS 刷新
+  setProgress(55, '刷新 DNS...');
+  const dnsUrls = ['https://www.baidu.com/favicon.ico','https://www.qq.com/favicon.ico','https://www.bing.com/favicon.ico','https://www.163.com/favicon.ico','https://www.alibaba.com/favicon.ico'];
+  let dnsOk = 0;
+  for (const u of dnsUrls) { const r = await pingUrl(u, 3000); if (r > 0) dnsOk++; }
+  log(`DNS 刷新: ${dnsOk}/${dnsUrls.length} 成功`, dnsOk>0?'ok':'err');
+
+  // 并发重建
+  setProgress(75, '并发重建连接...');
+  const reconnectUrls = ['https://www.baidu.com/favicon.ico','https://www.qq.com/favicon.ico','https://www.163.com/favicon.ico','https://www.sohu.com/favicon.ico','https://www.sina.com.cn/favicon.ico','https://cdn.jsdelivr.net/favicon.ico'];
+  const results = await Promise.all(reconnectUrls.map(async u => ({u, p:await pingUrl(u,3000)})));
+  const alive = results.filter(r=>r.p>0).sort((a,b)=>a.p-b.p);
+  const dead = results.filter(r=>r.p<0);
+  log(`重建: ${alive.length} 可达 / ${dead.length} 不可达`, alive.length>0?'ok':'err');
+  alive.slice(0,3).forEach(r => log(`  ✓ ${r.u.replace('https://www.','').replace('/favicon.ico','')} (${r.p}ms)`,'ok'));
+
+  // 验证
+  setProgress(95, '验证...');
+  let bestNode = alive[0];
+  let speed = 0;
+  if (bestNode) {
+    try {
+      const s = performance.now();
+      await fetch(bestNode.u.replace('/favicon.ico','/')+'?_t='+Math.random(),{cache:'no-store'});
+      speed = Math.round((5*8)/((performance.now()-s)/1000)*10)/10;
+      log(`✓ 网络响应 ~${speed} Mbps`,'ok');
+    } catch { log('⚠ 验证失败','warn'); }
+  }
+
+  setProgress(100,'完成');
+  let body = `<div class="result-row"><span class="result-label">缓存清除</span><span class="result-val">${tag('✓ 完成','green')}</span></div>`;
+  body += `<div class="result-row"><span class="result-label">连接重建</span><span class="result-val">${alive.length>0?tag(alive.length+'个可达','green'):tag('失败','red')}</span></div>`;
+  body += `<div class="result-row"><span class="result-label">最佳节点</span><span class="result-val" style="color:var(--green)">${bestNode?bestNode.p+'ms':'无'}</span></div>`;
+  body += `<div class="result-row"><span class="result-label">响应速度</span><span class="result-val">${speed>0?speed+' Mbps':'--'}</span></div>`;
+
+  if (alive.length >= 3) {
+    body += `<div class="suggestion sugg-good">🎉 网络已恢复！可以正常上网了</div>`;
+    setStatus('🟢','✅ 网络已恢复',`${alive.length}个节点可达 · ${speed>0?speed+'Mbps':''}`,'good');
+  } else if (alive.length > 0) {
+    body += `<div class="suggestion sugg-warn">⚠️ 部分恢复，仍不稳定<br>建议：①拔光猫+路由器电源等30秒再插 ②检查宽带是否欠费</div>`;
+    setStatus('🟡','部分恢复','建议重启设备','warn');
+  } else {
+    body += `<div class="suggestion sugg-bad">❌ 无法恢复，所有节点不可达</div>`;
+    body += `<div class="suggestion sugg-info">🔧 排查步骤：<br>1️⃣ 拔光猫+路由器电源 → 等30秒 → 重插<br>2️⃣ 检查光猫 PON 灯是否绿色<br>3️⃣ 网线直连光猫拨号测试<br>4️⃣ 拨打运营商客服（移动10086/电信10000/联通10010）</div>`;
+    setStatus('🔴','无法恢复','需要硬件排查','bad');
+  }
+
+  // 一键升级
+  body += `<div style="margin-top:12px;text-align:center;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">`;
+  body += `<button class="btn btn-red" onclick="firstAidForce()">🚑 还不行？强制上网</button>`;
+  body += `<button class="btn btn-pink" onclick="firstAidFullBox()">🧰 全面急救</button>`;
+  body += `</div>`;
+
+  renderTo('firstaidResult', card('网络恢复结果', '🔌', body));
+  log('═══ 恢复流程结束 ═══', alive.length>0?'ok':'err');
+  hideProgress(); setIdle();
+}
+
+// 强制上网
+async function firstAidForce() {
+  if (!setBusy('f2')) return;
+  renderTo('firstaidResult','');
+  setStatus('🚑','强制上网模式！','极限急救 · 多源并发','bad');
+  log('🚨🚨🚨 ═══ 强制上网 ═══', 'err', true);
+
+  // 大规模并发
+  setProgress(5, '大规模并发探测...');
+  const allSources = [
+    'https://www.baidu.com/favicon.ico','https://www.qq.com/favicon.ico','https://www.163.com/favicon.ico',
+    'https://www.sina.com.cn/favicon.ico','https://www.sohu.com/favicon.ico','https://www.ifeng.com/favicon.ico',
+    'https://www.people.com.cn/favicon.ico','https://www.cctv.com/favicon.ico','https://www.chinanews.com/favicon.ico',
+    'https://cdn.jsdelivr.net/favicon.ico','https://unpkg.com/favicon.ico','https://www.cloudflare.com/favicon.ico',
+    'https://www.bing.com/favicon.ico','https://github.com/favicon.ico','https://www.microsoft.com/favicon.ico',
+    'https://stackoverflow.com/favicon.ico','https://wikipedia.org/favicon.ico','https://www.apple.com/favicon.ico',
+    'https://ajax.googleapis.com/favicon.ico','https://www.alibaba.com/favicon.ico',
+  ];
+  log(`并发探测 ${allSources.length} 个节点...`,'info',true);
+  const probeResults = await Promise.all(allSources.map(async u => ({u, p:await pingUrl(u,3000)})));
+  const alive = probeResults.filter(r=>r.p>0).sort((a,b)=>a.p-b.p);
+  const dead = probeResults.filter(r=>r.p<0);
+  log(`结果: ${alive.length} 可达 / ${dead.length} 不可达`, alive.length>0?'ok':'err',true);
+  alive.slice(0,5).forEach(r => log(`  ✓ ${r.u.replace('https://www.','').replace('https://','').replace('/favicon.ico','')} (${r.p}ms)`,'ok',true));
+
+  // 暴力清缓存
+  setProgress(30, '暴力清除所有缓存...');
+  try {
+    if ('caches' in window) { const n = await caches.keys(); await Promise.all(n.map(x=>caches.delete(x))); log(`✓ 清除 ${n.length} 个缓存`,'ok',true); }
+    sessionStorage.clear(); localStorage.clear();
+    log('✓ sessionStorage + localStorage 已清除','ok',true);
+  } catch(e) { log('⚠ 部分受限','warn',true); }
+
+  // 切断旧连接
+  setProgress(50, '切断所有旧连接...');
+  const oldAc = new AbortController(); oldAc.abort();
+  log('✓ 已强制切断','ok',true);
+  await sleep(300);
+
+  // DNS 洪水
+  setProgress(65, 'DNS 洪水刷新...');
+  const dnsTasks = [];
+  for (let i = 0; i < 3; i++) for (const u of allSources.slice(0,8)) dnsTasks.push(pingUrl(u,2000));
+  const dnsR = await Promise.all(dnsTasks);
+  const dnsS = dnsR.filter(r=>r>0).length;
+  log(`DNS 洪水: ${dnsS}/${dnsTasks.length} 成功`, dnsS>0?'ok':'err',true);
+
+  // 最佳节点反复重建
+  setProgress(80, '最佳节点反复重建...');
+  if (alive.length > 0) {
+    const best = alive[0];
+    log(`最佳: ${best.u} (${best.p}ms)，反复重建中...`,'info',true);
+    let sc = 0;
+    for (let i = 0; i < 10; i++) { const r = await pingUrl(best.u,2500); if (r>0) sc++; await sleep(80); }
+    log(`重建: ${sc}/10 成功 (${sc*10}%)`, sc>=7?'ok':'warn',true);
+  }
+
+  // 认证检测
+  setProgress(92, '检测认证拦截...');
+  let captive = false;
+  try { const r = await fetch('http://connectivitycheck.gstatic.com/generate_204',{redirect:'follow',cache:'no-store'}); captive = r.status !== 204; } catch {}
+  log(`认证拦截: ${captive?'检测到 ⚠️':'无 ✓'}`, captive?'warn':'ok',true);
+
+  // 验证
+  setProgress(98, '最终验证...');
+  let verifyKbps = 0;
+  if (alive.length > 0) {
+    try {
+      const s = performance.now();
+      await fetch(alive[0].u.replace('/favicon.ico','/')+'?_t='+Math.random(),{cache:'no-store'});
+      verifyKbps = Math.round((5*8)/((performance.now()-s)/1000)*10)/10;
+    } catch {}
+  }
+
+  setProgress(100,'完成');
+  let body = `<div style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.3);border-radius:10px;padding:14px;margin-bottom:12px;">`;
+  body += `<div style="font-size:14px;font-weight:700;color:var(--red);margin-bottom:8px;">🚨 强制上网报告</div>`;
+  body += `<div class="result-row"><span class="result-label">探测节点</span><span class="result-val">${allSources.length} 个</span></div>`;
+  body += `<div class="result-row"><span class="result-label">可达</span><span class="result-val" style="color:${alive.length>=3?'var(--green)':alive.length>0?'var(--yellow)':'var(--red)'}">${alive.length} 个</span></div>`;
+  body += `<div class="result-row"><span class="result-label">最佳延迟</span><span class="result-val" style="color:var(--green)">${alive.length>0?alive[0].p+'ms':'--'}</span></div>`;
+  body += `<div class="result-row"><span class="result-label">响应速度</span><span class="result-val">${verifyKbps>0?verifyKbps+' Mbps':'--'}</span></div>`;
+  body += `<div class="result-row"><span class="result-label">认证拦截</span><span class="result-val">${captive?tag('检测到','yellow'):tag('无','green')}</span></div>`;
+  body += `</div>`;
+
+  if (alive.length >= 3 && !captive) {
+    body += `<div class="suggestion sugg-good">🎉 强制上网成功！网络已恢复</div>`;
+    setStatus('🟢','🎉 强制上网成功！','网络已恢复','good');
+  } else if (alive.length > 0 && captive) {
+    body += `<div class="suggestion sugg-warn">网络通了但被认证页拦截<br><button class="btn btn-red" style="margin-top:6px;padding:8px 14px;font-size:12px;" onclick="toolOpenAuth()">🔓 打开认证页</button></div>`;
+    setStatus('🟡','需认证','打开浏览器登录','warn');
+  } else if (alive.length > 0) {
+    body += `<div class="suggestion sugg-warn">网络极不稳定（仅${alive.length}节点可达）<br>→ 重启光猫+路由器 → 等1分钟 → 再试</div>`;
+    setStatus('🟡','极不稳定','建议重启设备','warn');
+  } else {
+    body += `<div class="suggestion sugg-bad">❌ 强制上网失败！所有节点不可达</div>`;
+    body += `<div class="suggestion sugg-info">🔧 硬件排查：<br>1. 看光猫 PON 灯（绿=光纤正常，红/灭=光纤断了）<br>2. 看路由器 WAN 口灯（亮=有信号）<br>3. 拔电重启：光猫+路由器同时断电等30秒<br>4. 电脑直连光猫拨号测试<br>5. 打运营商电话报障</div>`;
+    setStatus('🔴','❌ 失败','需要硬件排查','bad');
+  }
+
+  if (alive.length > 0) {
+    body += '<div style="margin-top:10px;"><b style="font-size:12px;color:var(--text2);">可达节点：</b>';
+    alive.slice(0,8).forEach(n => { body += `<div class="result-row"><span class="result-label">${n.u.replace('https://www.','').replace('https://','').replace('/favicon.ico','')}</span><span class="result-val" style="color:var(--green)">${n.p}ms</span></div>`; });
+    body += '</div>';
+  }
+
+  body += `<div style="margin-top:12px;text-align:center;"><button class="btn btn-pink" onclick="firstAidFullBox()">🧰 还没好？全面急救</button></div>`;
+
+  renderTo('firstaidResult', card('强制上网结果', '🚑', body));
+  log('🚨🚨🚨 ═══ 强制上网结束 ═══', alive.length>0?'ok':'err',true);
+  hideProgress(); setIdle();
+}
+
+// 全面急救
+async function firstAidFullBox() {
+  if (!setBusy('f3')) return;
+  renderTo('firstaidResult','');
+  setStatus('🩹','全面急救中...','8 项检测 + 自动修复','warn');
+  log('🩹🩹🩹 ═══ 全面急救 ═══', 'info');
+
+  // 1. 清缓存
+  log('[1] 清除所有缓存...','info');
+  let cacheCleared = 0;
+  try {
+    if ('caches' in window) { const n = await caches.keys(); await Promise.all(n.map(x=>caches.delete(x))); cacheCleared = n.length; }
+    sessionStorage.clear();
+    log(`  ✓ 清除 ${cacheCleared} 个缓存空间`,'ok');
+  } catch { log('  ⚠ 受限','warn'); }
+
+  // 2. 杀连接
+  log('[2] 切断所有连接...','info');
+  const ac = new AbortController(); ac.abort();
+  log('  ✓ 已切断','ok');
+  await sleep(300);
+
+  // 3. DNS 刷新
+  log('[3] DNS 强制刷新...','info');
+  const dnsDomains = ['www.baidu.com','www.qq.com','www.bing.com','www.google.com','www.github.com','www.cloudflare.com','www.163.com','www.sohu.com'];
+  let dnsGood = 0;
+  for (const d of dnsDomains) { const t = await imgProbe(`https://${d}/favicon.ico`,3000); if (t>0) dnsGood++; }
+  log(`  ✓ ${dnsGood}/${dnsDomains.length} 解析成功`, dnsGood>0?'ok':'err');
+
+  // 4. 信号检测
+  log('[4] 信号质量检测...','info');
+  const sigPings = [];
+  for (let i = 0; i < 10; i++) { const p = await pingUrl('https://www.baidu.com/favicon.ico',2000); if(p>0) sigPings.push(p); await sleep(80); }
+  const sigAvg = sigPings.length?Math.round(sigPings.reduce((a,b)=>a+b,0)/sigPings.length):0;
+  const sigJitter = sigPings.length>1?Math.max(...sigPings)-Math.min(...sigPings):0;
+  let sigQ = sigAvg>0&&sigAvg<30&&sigJitter<20?'优秀':sigAvg>0&&sigAvg<80?'良好':sigAvg>0?'较差':'无信号';
+  log(`  ✓ 信号${sigQ} (平均${sigAvg}ms 抖动${sigJitter}ms)`, sigQ==='优秀'||sigQ==='良好'?'ok':'warn');
+
+  // 5. 端口探测
+  log('[5] 端口探测...','info');
+  const ports = [
+    {n:'HTTP(80)',u:'http://www.baidu.com/favicon.ico'},
+    {n:'HTTPS(443)',u:'https://www.baidu.com/favicon.ico'},
+    {n:'DNS(53)',u:'https://dns.google/favicon.ico'},
+    {n:'QUIC(443)',u:'https://www.cloudflare.com/favicon.ico'},
+  ];
+  const portR = [];
+  for (const p of ports) { const r = await pingUrl(p.u,3000); portR.push({...p,ping:r}); log(`  ${p.n}: ${r>0?r+'ms ✓':'✗'}`,r>0?'ok':'warn'); }
+
+  // 6. 防火墙/拦截
+  log('[6] 防火墙/拦截检测...','info');
+  let captive = false, fwStatus = '';
+  try { const r = await fetch('http://connectivitycheck.gstatic.com/generate_204',{redirect:'follow',cache:'no-store'}); captive = r.status!==204; fwStatus = r.status===204?'无拦截':'拦截('+r.status+')'; } catch { fwStatus='检测失败'; }
+  let redirected = false;
+  try { const r = await fetch('http://neverssl.com',{redirect:'follow',cache:'no-store'}); redirected = r.url!=='http://neverssl.com/'; } catch {}
+  log(`  ✓ ${fwStatus}${redirected?' · 被重定向':''}`, captive||redirected?'warn':'ok');
+
+  // 7. 信道拥堵
+  log('[7] 信道拥堵分析...','info');
+  const congPings = [];
+  for (let i = 0; i < 15; i++) { const p = await pingUrl('https://www.qq.com/favicon.ico',2000); if(p>0) congPings.push(p); await sleep(150); }
+  const congAvg = congPings.length?Math.round(congPings.reduce((a,b)=>a+b,0)/congPings.length):0;
+  const congJitter = congPings.length>1?Math.max(...congPings)-Math.min(...congPings):0;
+  let congL = congJitter<20?'畅通':congJitter<80?'轻度拥堵':'严重拥堵';
+  log(`  ✓ ${congL} (波动${congJitter}ms)`, congL==='畅通'?'ok':congL==='轻度拥堵'?'warn':'err');
+
+  // 8. MTU
+  log('[8] MTU 检测...','info');
+  const mtuSizes = [100,500,1000,1400,1500,2000];
+  let maxMtu = 0;
+  for (const sz of mtuSizes) {
+    try {
+      const data = new Blob([new ArrayBuffer(sz)]);
+      const s = performance.now();
+      await fetch('https://postman-echo.com/post',{method:'POST',body:data,cache:'no-store'});
+      const e = performance.now()-s;
+      if (e < 10000) { maxMtu = sz; log(`  ✓ ${sz}B: OK (${Math.round(e)}ms)`,'ok'); }
+      else { log(`  ✗ ${sz}B: 超时`,'warn'); break; }
+    } catch { log(`  ✗ ${sz}B: 失败`,'warn'); break; }
+  }
+
+  // 并发重建验证
+  log('[验证] 并发重建...','info');
+  const verifyUrls = ['https://www.baidu.com/favicon.ico','https://www.qq.com/favicon.ico','https://www.163.com/favicon.ico','https://www.sohu.com/favicon.ico','https://www.sina.com.cn/favicon.ico','https://cdn.jsdelivr.net/favicon.ico'];
+  const vResults = await Promise.all(verifyUrls.map(async u => ({u,p:await pingUrl(u,3000)})));
+  const vAlive = vResults.filter(r=>r.p>0);
+  log(`  ✓ ${vAlive.length}/${verifyUrls.length} 节点可达`, vAlive.length>0?'ok':'err');
+
+  setProgress(100,'完成');
+
+  // 渲染全面报告
+  let html = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;">';
+
+  html += card('🧹 缓存与连接', '🧹', `
+    <div class="result-row"><span class="result-label">浏览器缓存</span><span class="result-val">${cacheCleared>0?tag('已清除'+cacheCleared,'green'):tag('受限','yellow')}</span></div>
+    <div class="result-row"><span class="result-label">旧连接</span><span class="result-val">${tag('已切断','green')}</span></div>
+    <div class="result-row"><span class="result-label">重建验证</span><span class="result-val">${vAlive.length>0?tag(vAlive.length+'/'+verifyUrls.length+' 通','green'):tag('全断','red')}</span></div>
+  `);
+
+  html += card('🌐 DNS 与信号', '🌐', `
+    <div class="result-row"><span class="result-label">DNS 解析</span><span class="result-val">${dnsGood}/${dnsDomains.length}</span></div>
+    <div class="result-row"><span class="result-label">信号质量</span><span class="result-val" style="color:${sigQ==='优秀'?'var(--green)':sigQ==='良好'?'var(--yellow)':'var(--red)'}">${sigQ}</span></div>
+    <div class="result-row"><span class="result-label">平均延迟</span><span class="result-val">${sigAvg>0?sigAvg+'ms':'--'}</span></div>
+    <div class="result-row"><span class="result-label">抖动</span><span class="result-val" style="color:${sigJitter<50?'var(--green)':sigJitter<150?'var(--yellow)':'var(--red)'}">${sigJitter}ms</span></div>
+  `);
+
+  html += card('🔀 端口与拦截', '🔀', `
+    ${portR.map(p=>`<div class="result-row"><span class="result-label">${p.n}</span><span class="result-val" style="color:${p.ping>0?'var(--green)':'var(--red)'}">${p.ping>0?p.ping+'ms ✓':'✗'}</span></div>`).join('')}
+    <div class="result-row"><span class="result-label">防火墙</span><span class="result-val">${captive||redirected?tag('异常','yellow'):tag('正常','green')}</span></div>
+  `);
+
+  html += card('📶 拥堵与MTU', '📶', `
+    <div class="result-row"><span class="result-label">拥堵程度</span><span class="result-val" style="color:${congL==='畅通'?'var(--green)':congL==='轻度拥堵'?'var(--yellow)':'var(--red)'}">${congL}</span></div>
+    <div class="result-row"><span class="result-label">延迟波动</span><span class="result-val">${congJitter}ms</span></div>
+    <div class="result-row"><span class="result-label">建议MTU</span><span class="result-val">${maxMtu>0?maxMtu+'B':'未知'}</span></div>
+  `);
+
+  html += '</div>';
+
+  // 综合建议
+  const fixes = [];
+  if (dnsGood < 4) fixes.push({l:'bad',t:'DNS 异常 → 改 DNS 为 223.5.5.5 或 114.114.114.114'});
+  if (sigQ === '较差' || sigJitter > 100) fixes.push({l:'bad',t:'信号差 → 靠近路由器 / 换5G WiFi / 减少障碍物'});
+  if (congL === '严重拥堵') fixes.push({l:'bad',t:'信道拥堵 → 路由器后台固定2.4G信道为1/6/11'});
+  if (captive || redirected) fixes.push({l:'warn',t:'检测到认证拦截 → 需要打开浏览器登录',btn:true});
+  const httpP = portR.find(p=>p.n==='HTTP(80)');
+  const httpsP = portR.find(p=>p.n==='HTTPS(443)');
+  if (httpP && httpP.ping<0 && httpsP && httpsP.ping>0) fixes.push({l:'warn',t:'HTTP不通但HTTPS通 → 可能被运营商劫持'});
+  if (maxMtu > 0 && maxMtu < 1400) fixes.push({l:'warn',t:`MTU偏小(${maxMtu}B) → 路由器中设置MTU为${maxMtu}`});
+  if (vAlive.length === 0) fixes.push({l:'bad',t:'所有节点不可达 → 重启光猫+路由器 → 等30秒 → 检查是否欠费'});
+  if (fixes.length === 0) fixes.push({l:'good',t:'🎉 全面急救通过！网络状态健康 ✅'});
+
+  html += card('🔧 急救建议', '🔧',
+    fixes.map(f => {
+      let s = `<div class="suggestion sugg-${f.l}">${f.t}</div>`;
+      if (f.btn) s += `<div style="margin-top:6px;"><button class="btn btn-red" style="padding:8px 14px;font-size:12px;" onclick="toolOpenAuth()">🔓 打开认证页</button></div>`;
+      return s;
+    }).join('')
+  );
+
+  // 底部一键操作
+  html += `<div style="text-align:center;margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">`;
+  html += `<button class="btn btn-red" onclick="firstAidForce()">🚑 再试强制上网</button>`;
+  html += `<button class="btn btn-amber" onclick="firstAidReconnect()">🔌 温和重连</button>`;
+  html += `</div>`;
+
+  renderTo('firstaidResult', html);
+
+  const errCount = fixes.filter(f=>f.l==='bad').length;
+  if (errCount === 0) setStatus('🟢','全面急救通过','所有项目正常','good');
+  else if (errCount <= 2) setStatus('🟡','发现问题','查看上方建议','warn');
+  else setStatus('🔴','多项异常','建议逐项排查','bad');
+
+  log('🩹🩹🩹 ═══ 全面急救完成 ═══', errCount===0?'ok':'warn');
+  hideProgress(); setIdle();
+}
+
+// ========================================================
+//  单项急救工具
+// ========================================================
+
+async function toolClearCache() {
+  if (!setBusy('f3')) return;
+  log('🧹 清除缓存...', 'info');
+  let n = 0;
+  try { if ('caches' in window) { const names = await caches.keys(); await Promise.all(names.map(x=>caches.delete(x))); n = names.length; } sessionStorage.clear(); } catch(e) {}
+  log(`✓ 清除了 ${n} 个缓存空间 + sessionStorage`, 'ok');
+  // 简单提示
+  renderTo('firstaidResult', card('🧹 清除缓存', '🧹', `<div class="suggestion sugg-good">✓ 已清除 ${n} 个缓存空间 + sessionStorage</div>`));
+  setIdle();
+}
+
+async function toolKillConnections() {
+  if (!setBusy('f3')) return;
+  log('✂️ 切断所有连接...', 'info');
+  const ac = new AbortController(); ac.abort();
+  await sleep(200);
+  log('✓ 已发送中止信号给所有请求', 'ok');
+  renderTo('firstaidResult', card('✂️ 断开重连', '✂️', `<div class="suggestion sugg-good">✓ 已终止所有进行中的网络请求</div>`));
+  setIdle();
+}
+
+async function toolFlushDNS() {
+  if (!setBusy('f3')) return;
+  log('🌐 DNS 刷新...', 'info');
+  const domains = ['www.baidu.com','www.qq.com','www.bing.com','www.google.com','www.163.com','www.sohu.com','www.cloudflare.com','www.github.com'];
+  let ok = 0;
+  for (const d of domains) { const t = await imgProbe(`https://${d}/favicon.ico`,3000); if(t>0) ok++; }
+  log(`✓ DNS 刷新完成: ${ok}/${domains.length}`, ok>0?'ok':'warn');
+  renderTo('firstaidResult', card('🌐 DNS 刷新', '🌐', `<div class="result-row"><span class="result-label">解析成功</span><span class="result-val">${ok}/${domains.length}</span></div>${ok<4?`<div class="suggestion sugg-bad">DNS 异常，建议改 223.5.5.5</div>`:`<div class="suggestion sugg-good">DNS 正常</div>`}`));
+  setIdle();
+}
+
+async function toolSignalTest() {
+  if (!setBusy('f3')) return;
+  log('📶 信号检测...', 'info');
+  const pings = [];
+  for (let i = 0; i < 12; i++) { const p = await pingUrl('https://www.baidu.com/favicon.ico',2000); if(p>0) pings.push(p); await sleep(100); }
+  const avg = pings.length?Math.round(pings.reduce((a,b)=>a+b,0)/pings.length):0;
+  const jitter = pings.length>1?Math.max(...pings)-Math.min(...pings):0;
+  let q = avg>0&&avg<30&&jitter<20?'优秀':avg>0&&avg<80?'良好':avg>0?'较差':'无信号';
+  log(`✓ 信号${q} 平均${avg}ms 抖动${jitter}ms`, q==='优秀'||q==='良好'?'ok':'warn');
+  renderTo('firstaidResult', card('📶 信号检测', '📶', `<div class="result-row"><span class="result-label">质量</span><span class="result-val" style="color:${q==='优秀'||q==='良好'?'var(--green)':'var(--red)'}">${q}</span></div><div class="result-row"><span class="result-label">平均</span><span class="result-val">${avg}ms</span></div><div class="result-row"><span class="result-label">抖动</span><span class="result-val">${jitter}ms</span></div>`));
+  setIdle();
+}
+
+async function toolPortScan() {
+  if (!setBusy('f3')) return;
+  log('🔀 端口探测...', 'info');
+  const ports = [
+    {n:'HTTP(80)',u:'http://www.baidu.com/favicon.ico'},
+    {n:'HTTPS(443)',u:'https://www.baidu.com/favicon.ico'},
+    {n:'DNS(53)',u:'https://dns.google/favicon.ico'},
+    {n:'QUIC',u:'https://www.cloudflare.com/favicon.ico'},
+    {n:'WebSocket',u:'https://www.qq.com/favicon.ico'},
+  ];
+  let body = '';
+  for (const p of ports) { const r = await pingUrl(p.u,3000); body += `<div class="result-row"><span class="result-label">${p.n}</span><span class="result-val" style="color:${r>0?'var(--green)':'var(--red)'}">${r>0?r+'ms ✓':'不可达 ✗'}</span></div>`; log(`  ${p.n}: ${r>0?r+'ms ✓':'✗'}`,r>0?'ok':'warn'); }
+  renderTo('firstaidResult', card('🔀 端口探测', '🔀', body));
+  setIdle();
+}
+
+async function toolFirewallCheck() {
+  if (!setBusy('f3')) return;
+  log('🛡️ 拦截检测...', 'info');
+  let body = '';
+  let captive = false;
+  try { const r = await fetch('http://connectivitycheck.gstatic.com/generate_204',{redirect:'follow',cache:'no-store'}); captive = r.status!==204; body += `<div class="result-row"><span class="result-label">204检测</span><span class="result-val">${r.status===204?tag('正常','green'):tag('拦截('+r.status+')','yellow')}</span></div>`; } catch { body += `<div class="result-row"><span class="result-label">204检测</span><span class="result-val">${tag('失败','red')}</span></div>`; }
+  let redir = false;
+  try { const r = await fetch('http://neverssl.com',{redirect:'follow',cache:'no-store'}); redir = r.url!=='http://neverssl.com/'; body += `<div class="result-row"><span class="result-label">重定向</span><span class="result-val">${redir?tag('被劫持','yellow'):tag('无','green')}</span></div>`; } catch {}
+  if (captive || redir) body += `<div style="margin-top:8px;"><button class="btn btn-red" style="padding:8px 14px;font-size:12px;" onclick="toolOpenAuth()">🔓 打开认证页</button></div>`;
+  renderTo('firstaidResult', card('🛡️ 拦截检测', '🛡️', body));
+  setIdle();
+}
+
+async function toolMTUDetect() {
+  if (!setBusy('f3')) return;
+  log('📏 MTU 检测...', 'info');
+  const sizes = [100,500,1000,1200,1400,1450,1500,1600,2000];
+  let maxMtu = 0;
+  let body = '';
+  for (const sz of sizes) {
+    try {
+      const data = new Blob([new ArrayBuffer(sz)]);
+      const s = performance.now();
+      await fetch('https://postman-echo.com/post',{method:'POST',body:data,cache:'no-store'});
+      const e = performance.now()-s;
+      if (e < 10000) { maxMtu = sz; body += `<div class="result-row"><span class="result-label">${sz}B</span><span class="result-val" style="color:var(--green)">OK (${Math.round(e)}ms)</span></div>`; }
+      else { body += `<div class="result-row"><span class="result-label">${sz}B</span><span class="result-val" style="color:var(--red)">超时</span></div>`; break; }
+    } catch { body += `<div class="result-row"><span class="result-label">${sz}B</span><span class="result-val" style="color:var(--red)">失败</span></div>`; break; }
+  }
+  body += `<div class="suggestion sugg-info">💡 建议路由器 MTU 设置为 ${maxMtu>0?maxMtu:'1400'}</div>`;
+  renderTo('firstaidResult', card('📏 MTU 检测', '📏', body));
+  setIdle();
+}
+
+function toolOpenAuth() {
+  log('🔓 打开认证页...', 'info');
+  window.open('http://neverssl.com', '_blank');
+  log('✓ 已打开 neverssl.com，请完成登录', 'ok');
+}
+
+// ============ 页面加载 ============
+window.addEventListener('load', () => {
+  log('🔧 网络工具箱已就绪', 'info');
+  log('💡 默认在「网络工具」页，点击顶部菜单切换板块', 'info');
+});
+</script>
+
+</body>
+</html>

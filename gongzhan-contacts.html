@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>共展通讯录</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{position:fixed;width:100%;height:100%;overflow:hidden}
+body{
+  position:fixed;top:0;left:0;width:100%;height:100%;overflow:hidden;
+  font-family:'PingFang SC','STKaiti','KaiTi','Microsoft YaHei',sans-serif;
+  background:#0f0e17;color:#e8e6f0;
+  touch-action:pan-x pan-y;
+  display:flex;flex-direction:column;
+}
+button{font-family:inherit;border:none;cursor:pointer;outline:none}
+input{font-family:inherit;border:none;outline:none;background:transparent;color:inherit}
+
+/* ── 顶部标题栏 ── */
+.header{
+  flex-shrink:0;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 18px;
+  background:linear-gradient(135deg,#1a1530 0%,#2a1f4a 100%);
+  border-bottom:1px solid rgba(180,140,255,.15);
+  z-index:100;
+}
+.header h1{
+  font-size:20px;font-weight:700;letter-spacing:3px;
+  background:linear-gradient(90deg,#c9a96e,#e8d5a3,#c9a96e);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.header .subtitle{font-size:10px;color:#7a6a90;letter-spacing:2px;margin-top:2px}
+.header-actions{display:flex;gap:8px}
+.icon-btn{
+  width:38px;height:38px;border-radius:50%;
+  background:rgba(180,140,255,.1);
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;
+  transition:background .2s;
+}
+.icon-btn:active{background:rgba(180,140,255,.25)}
+
+/* ── 搜索栏 ── */
+.search-bar{
+  flex-shrink:0;
+  padding:10px 18px;
+  background:#15121f;
+  border-bottom:1px solid rgba(255,255,255,.05);
+}
+.search-bar input{
+  width:100%;height:40px;border-radius:20px;
+  background:rgba(255,255,255,.06);
+  padding:0 18px 0 42px;
+  font-size:15px;color:#e8e6f0;
+  border:1px solid rgba(255,255,255,.08);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%237a6a90' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:14px center;
+}
+.search-bar input::placeholder{color:#5a4a70}
+.search-bar input:focus{border-color:rgba(180,140,255,.4);background-color:rgba(255,255,255,.08)}
+
+/* ── 统计信息 ── */
+.stats-bar{
+  flex-shrink:0;
+  display:flex;align-items:center;gap:16px;
+  padding:8px 18px;
+  background:#15121f;
+  font-size:12px;color:#7a6a90;
+}
+.stats-bar .stat-item{display:flex;align-items:center;gap:4px}
+.stats-bar .stat-num{color:#c9a96e;font-weight:700;font-size:14px}
+
+/* ── 联系人列表 ── */
+.contact-list{
+  flex:1;overflow-y:auto;
+  padding:8px 0 100px;
+  -webkit-overflow-scrolling:touch;
+}
+.contact-list::-webkit-scrollbar{display:none}
+
+/* 字母分组标题 */
+.alpha-group{padding:0 18px}
+.alpha-header{
+  position:sticky;top:0;z-index:10;
+  padding:6px 0;
+  font-size:13px;font-weight:700;color:#c9a96e;
+  background:#0f0e17;
+  letter-spacing:2px;
+}
+
+/* 联系人卡片 */
+.contact-card{
+  display:flex;align-items:center;gap:14px;
+  padding:12px 18px;
+  border-bottom:1px solid rgba(255,255,255,.04);
+  transition:background .15s;
+  animation:slideIn .3s ease forwards;
+}
+.contact-card:active{background:rgba(180,140,255,.08)}
+
+.avatar{
+  width:46px;height:46px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:20px;font-weight:700;color:#fff;
+  flex-shrink:0;
+  position:relative;
+}
+.avatar::after{
+  content:'';position:absolute;inset:-2px;border-radius:50%;
+  border:2px solid transparent;
+}
+.avatar.online::after{border-color:rgba(80,200,120,.5)}
+
+.contact-info{flex:1;min-width:0}
+.contact-name{
+  font-size:16px;font-weight:600;color:#e8e6f0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.contact-remark{
+  font-size:12px;color:#7a6a90;margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.contact-phone{
+  font-size:13px;color:#a090b0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  margin-top:1px;
+}
+
+.contact-actions{display:flex;gap:6px;flex-shrink:0}
+.action-btn{
+  width:40px;height:40px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;
+  transition:transform .15s;
+}
+.action-btn:active{transform:scale(.88)}
+.btn-call{background:rgba(60,180,100,.15);color:#4cd07a}
+.btn-call:active{background:rgba(60,180,100,.3)}
+.btn-msg{background:rgba(80,140,220,.15);color:#5a9fe0}
+.btn-msg:active{background:rgba(80,140,220,.3)}
+.btn-more{background:rgba(180,140,255,.1);color:#b48cff;font-size:20px}
+
+/* ── 空状态 ── */
+.empty-state{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:80px 20px;
+  text-align:center;
+}
+.empty-state .empty-icon{font-size:64px;margin-bottom:16px;opacity:.5}
+.empty-state .empty-text{font-size:16px;color:#5a4a70;margin-bottom:8px}
+.empty-state .empty-hint{font-size:13px;color:#4a3a60;line-height:1.6}
+
+/* ── 底部操作栏 ── */
+.bottom-bar{
+  position:absolute;bottom:0;left:0;width:100%;
+  display:flex;align-items:center;justify-content:center;gap:16px;
+  padding:14px 18px;
+  background:linear-gradient(0deg,rgba(15,14,23,.95) 0%,rgba(15,14,23,.8) 60%,transparent 100%);
+  z-index:50;
+}
+.fab{
+  display:flex;align-items:center;gap:8px;
+  padding:12px 24px;
+  border-radius:28px;
+  font-size:15px;font-weight:600;
+  transition:transform .15s,box-shadow .2s;
+}
+.fab:active{transform:scale(.95)}
+.fab-add{
+  background:linear-gradient(135deg,#b48cff,#8a5cf0);
+  color:#fff;
+  box-shadow:0 4px 20px rgba(138,92,240,.4);
+}
+.fab-import{
+  background:rgba(180,140,255,.1);
+  color:#b48cff;
+  border:1px solid rgba(180,140,255,.25);
+  padding:11px 18px;
+}
+
+/* ── 弹窗遮罩 ── */
+.modal-overlay{
+  position:fixed;inset:0;z-index:200;
+  background:rgba(0,0,0,.6);
+  backdrop-filter:blur(4px);
+  display:none;
+  align-items:flex-end;justify-content:center;
+}
+.modal-overlay.active{display:flex;animation:fadeIn .2s ease}
+.modal-content{
+  width:100%;max-height:85vh;overflow-y:auto;
+  background:#1a1530;
+  border-radius:20px 20px 0 0;
+  padding:24px 20px 40px;
+  animation:slideUp .35s cubic-bezier(.16,1,.3,1);
+}
+.modal-content::-webkit-scrollbar{display:none}
+
+.modal-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:20px;
+}
+.modal-title{font-size:18px;font-weight:700;color:#e8d5a3;letter-spacing:1px}
+.modal-close{
+  width:32px;height:32px;border-radius:50%;
+  background:rgba(255,255,255,.08);
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;color:#a090b0;
+}
+
+/* ── 表单 ── */
+.form-group{margin-bottom:16px}
+.form-label{
+  display:block;font-size:12px;color:#7a6a90;
+  margin-bottom:6px;letter-spacing:1px;
+}
+.form-input{
+  width:100%;height:48px;
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:12px;
+  padding:0 16px;
+  font-size:16px;color:#e8e6f0;
+  transition:border-color .2s;
+}
+.form-input:focus{border-color:rgba(180,140,255,.4)}
+.form-textarea{
+  width:100%;min-height:72px;
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:12px;
+  padding:12px 16px;
+  font-size:15px;color:#e8e6f0;
+  resize:none;
+}
+.form-textarea:focus{border-color:rgba(180,140,255,.4)}
+
+/* 头像颜色选择 */
+.avatar-picker{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.avatar-color{
+  width:36px;height:36px;border-radius:50%;
+  cursor:pointer;border:3px solid transparent;
+  transition:transform .15s;
+}
+.avatar-color.active{border-color:#e8d5a3;transform:scale(1.1)}
+.avatar-color:active{transform:scale(.9)}
+
+/* 表单按钮 */
+.form-actions{display:flex;gap:12px;margin-top:24px}
+.btn-primary{
+  flex:1;height:50px;border-radius:14px;
+  background:linear-gradient(135deg,#b48cff,#8a5cf0);
+  color:#fff;font-size:16px;font-weight:700;
+  letter-spacing:2px;
+  box-shadow:0 4px 16px rgba(138,92,240,.3);
+}
+.btn-primary:active{transform:scale(.97)}
+.btn-danger{
+  flex:1;height:50px;border-radius:14px;
+  background:rgba(220,80,80,.15);
+  color:#e06060;font-size:15px;font-weight:600;
+  border:1px solid rgba(220,80,80,.25);
+}
+.btn-danger:active{transform:scale(.97)}
+
+/* ── 详情弹窗 ── */
+.detail-avatar{
+  width:80px;height:80px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:36px;font-weight:700;color:#fff;
+  margin:0 auto 12px;
+}
+.detail-name{text-align:center;font-size:22px;font-weight:700;color:#e8e6f0;margin-bottom:4px}
+.detail-remark{text-align:center;font-size:13px;color:#7a6a90;margin-bottom:24px}
+.detail-row{
+  display:flex;align-items:center;gap:12px;
+  padding:14px 0;
+  border-bottom:1px solid rgba(255,255,255,.05);
+}
+.detail-row .row-icon{font-size:20px;width:28px;text-align:center}
+.detail-row .row-label{font-size:12px;color:#7a6a90;width:60px}
+.detail-row .row-value{font-size:15px;color:#e8e6f0;flex:1}
+
+.detail-actions{display:flex;gap:12px;margin-top:24px}
+.detail-actions .action-btn-large{
+  flex:1;height:50px;border-radius:14px;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  font-size:15px;font-weight:600;
+}
+.action-btn-large:active{transform:scale(.97)}
+.btn-call-lg{background:rgba(60,180,100,.15);color:#4cd07a;border:1px solid rgba(60,180,100,.25)}
+.btn-edit-lg{background:rgba(80,140,220,.15);color:#5a9fe0;border:1px solid rgba(80,140,220,.25)}
+.btn-del-lg{background:rgba(220,80,80,.12);color:#c06060;border:1px solid rgba(220,80,80,.2)}
+
+/* ── Toast ── */
+.toast{
+  position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.8);
+  background:rgba(0,0,0,.75);
+  backdrop-filter:blur(8px);
+  color:#fff;font-size:14px;
+  padding:12px 28px;border-radius:12px;
+  z-index:999;opacity:0;pointer-events:none;
+  transition:opacity .25s,transform .25s;
+}
+.toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+
+/* ── 拨号盘（点击呼叫时弹出确认） ── */
+.dialer-number{
+  text-align:center;font-size:28px;font-weight:700;
+  color:#e8d5a3;letter-spacing:2px;
+  margin:8px 0 4px;
+}
+.dialer-name{text-align:center;font-size:14px;color:#7a6a90;margin-bottom:20px}
+.dialer-actions{display:flex;gap:12px}
+.dialer-confirm{
+  flex:1;height:52px;border-radius:14px;
+  background:linear-gradient(135deg,#3cb064,#2a9050);
+  color:#fff;font-size:17px;font-weight:700;
+  letter-spacing:3px;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  box-shadow:0 4px 16px rgba(60,176,100,.3);
+}
+.dialer-cancel{
+  flex:1;height:52px;border-radius:14px;
+  background:rgba(255,255,255,.06);
+  color:#a090b0;font-size:15px;
+  border:1px solid rgba(255,255,255,.08);
+}
+
+/* ── 动画 ── */
+@keyframes slideIn{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:translateX(0)}}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+
+/* ── 响应式 ── */
+@media(max-width:360px){
+  .header h1{font-size:17px}
+  .contact-card{padding:10px 14px;gap:10px}
+  .avatar{width:40px;height:40px;font-size:17px}
+  .contact-name{font-size:14px}
+  .fab{padding:10px 20px;font-size:14px}
+}
+@media(max-height:600px){
+  .empty-state{padding:40px 20px}
+  .empty-state .empty-icon{font-size:48px}
+}
+</style>
+</head>
+<body>
+
+<!-- 顶部标题栏 -->
+<div class="header">
+  <div>
+    <h1>📖 共展通讯录</h1>
+    <div class="subtitle">GONGZHAN CONTACTS</div>
+  </div>
+  <div class="header-actions">
+    <button class="icon-btn" id="btnExport" title="导出">📤</button>
+    <button class="icon-btn" id="btnImport" title="导入">📥</button>
+  </div>
+</div>
+
+<!-- 搜索栏 -->
+<div class="search-bar">
+  <input type="text" id="searchInput" placeholder="搜索姓名、备注或号码...">
+</div>
+
+<!-- 统计信息 -->
+<div class="stats-bar">
+  <div class="stat-item">📇 共 <span class="stat-num" id="totalCount">0</span> 位联系人</div>
+  <div class="stat-item" id="filterStat" style="display:none">🔍 找到 <span class="stat-num" id="filterCount">0</span> 条</div>
+</div>
+
+<!-- 联系人列表 -->
+<div class="contact-list" id="contactList">
+  <div class="empty-state" id="emptyState">
+    <div class="empty-icon">📭</div>
+    <div class="empty-text">通讯录空空如也</div>
+    <div class="empty-hint">点击底部「添加联系人」开始<br>或导入已有的通讯录文件</div>
+  </div>
+</div>
+
+<!-- 底部操作栏 -->
+<div class="bottom-bar">
+  <button class="fab fab-import" id="btnImportBottom">📂 导入</button>
+  <button class="fab fab-add" id="btnAdd">＋ 添加联系人</button>
+</div>
+
+<!-- 添加/编辑弹窗 -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <div class="modal-title" id="editTitle">新增联系人</div>
+      <button class="modal-close" id="editClose">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">姓名 *</label>
+      <input class="form-input" id="inpName" placeholder="请输入姓名" maxlength="20">
+    </div>
+    <div class="form-group">
+      <label class="form-label">电话号码 *</label>
+      <input class="form-input" id="inpPhone" placeholder="请输入电话号码" maxlength="20" type="tel" inputmode="tel">
+    </div>
+    <div class="form-group">
+      <label class="form-label">备注</label>
+      <textarea class="form-textarea" id="inpRemark" placeholder="备注信息（选填）" maxlength="100"></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">头像颜色</label>
+      <div class="avatar-picker" id="avatarPicker"></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn-danger" id="btnDelete" style="display:none">删除</button>
+      <button class="btn-primary" id="btnSave">💾 保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 详情弹窗 -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <div class="modal-title">联系人详情</div>
+      <button class="modal-close" id="detailClose">✕</button>
+    </div>
+    <div class="detail-avatar" id="detailAvatar"></div>
+    <div class="detail-name" id="detailName"></div>
+    <div class="detail-remark" id="detailRemark"></div>
+    <div class="detail-row">
+      <span class="row-icon">📱</span>
+      <span class="row-label">手机</span>
+      <span class="row-value" id="detailPhone"></span>
+    </div>
+    <div class="detail-row">
+      <span class="row-icon">📝</span>
+      <span class="row-label">备注</span>
+      <span class="row-value" id="detailRemarkText"></span>
+    </div>
+    <div class="detail-row">
+      <span class="row-icon">🎨</span>
+      <span class="row-label">头像色</span>
+      <span class="row-value" id="detailColor"></span>
+    </div>
+    <div class="detail-actions">
+      <button class="action-btn-large btn-call-lg" id="detailCall">📞 呼叫</button>
+      <button class="action-btn-large btn-edit-lg" id="detailEdit">✏️ 编辑</button>
+      <button class="action-btn-large btn-del-lg" id="detailDelete">🗑️ 删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- 拨号确认弹窗 -->
+<div class="modal-overlay" id="dialerModal">
+  <div class="modal-content" style="max-width:360px;margin:0 auto;border-radius:20px;padding:28px 24px">
+    <div style="font-size:14px;color:#7a6a90;text-align:center;margin-bottom:4px">即将拨打电话</div>
+    <div class="dialer-number" id="dialerNumber"></div>
+    <div class="dialer-name" id="dialerName"></div>
+    <div class="dialer-actions">
+      <button class="dialer-cancel" id="dialerCancel">取消</button>
+      <button class="dialer-confirm" id="dialerConfirm">📞 拨打</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- 隐藏的文件输入 -->
+<input type="file" id="fileInput" accept=".json,.txt" style="position:absolute;left:-9999px;opacity:0" multiple>
+
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════
+//  共展通讯录 — 核心逻辑
+// ═══════════════════════════════════════════
+
+const STORAGE_KEY = 'gongzhan_contacts_v1';
+const AVATAR_COLORS = [
+  '#e74c3c','#e67e22','#f1c40f','#2ecc71','#1abc9c',
+  '#3498db','#2980b9','#9b59b6','#8e44ad','#e91e63',
+  '#ff5722','#607d8b','#795548','#b48cff','#5a9fe0',
+  '#4cd07a','#c9a96e','#d35400','#7f8c8d','#2c3e50'
+];
+
+// 状态
+let contacts = loadContacts();
+let editingId = null;
+let selectedColor = AVATAR_COLORS[0];
+let currentDialerContact = null;
+
+// DOM
+const $ = id => document.getElementById(id);
+const contactList = $('contactList');
+const emptyState = $('emptyState');
+const searchInput = $('searchInput');
+const totalCount = $('totalCount');
+const filterStat = $('filterStat');
+const filterCount = $('filterCount');
+
+// ── 初始化 ──
+initAvatarPicker();
+render();
+bindEvents();
+
+// ═══════════════════════════════════════════
+//  数据层
+// ═══════════════════════════════════════════
+
+function loadContacts() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+
+function saveContacts() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(contacts));
+  } catch(e) {
+    showToast('⚠️ 存储失败，可能已满');
+  }
+}
+
+function generateId() {
+  return Date.now().toString(36) + Math.random().toString(36).substr(2, 6);
+}
+
+function getInitial(name) {
+  if (!name) return '?';
+  // 取最后一个字符（中文姓氏常用左边，但单字名取全字）
+  const ch = name.trim().charAt(name.trim().length - 1);
+  return ch.toUpperCase();
+}
+
+function getColorForContact(c) {
+  // 根据 id 或 name 哈希到固定颜色
+  const str = c.id || c.name || '';
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+}
+
+function getPinyinInitial(name) {
+  // 简单的中文姓氏分组映射（覆盖常见姓氏）
+  const map = {
+    '赵':'Z','钱':'Q','孙':'S','李':'L','周':'Z','吴':'W','郑':'Z','王':'W',
+    '冯':'F','陈':'C','褚':'C','卫':'W','蒋':'J','沈':'S','韩':'H','杨':'Y',
+    '朱':'Z','秦':'Q','尤':'Y','许':'X','何':'H','吕':'L','施':'S','张':'Z',
+    '孔':'K','曹':'C','严':'Y','华':'H','金':'J','魏':'W','陶':'T','姜':'J',
+    '戚':'Q','谢':'X','邹':'Z','喻':'Y','柏':'B','水':'S','窦':'D','章':'Z',
+    '云':'Y','苏':'S','潘':'P','葛':'G','奚':'X','范':'F','彭':'P','郎':'L',
+    '鲁':'L','韦':'W','昌':'C','马':'M','苗':'M','凤':'F','花':'H','方':'F',
+    '俞':'Y','任':'R','袁':'Y','柳':'L','酆':'F','鲍':'B','史':'S','唐':'T',
+    '费':'F','廉':'L','岑':'C','薛':'X','雷':'L','贺':'H','倪':'N','汤':'T',
+    '滕':'T','殷':'Y','罗':'L','毕':'B','郝':'H','邬':'W','安':'A','常':'C',
+    '乐':'Y','于':'Y','时':'S','傅':'F','皮':'P','卞':'B','齐':'Q','康':'K',
+    '伍':'W','余':'Y','元':'Y','卜':'B','顾':'G','孟':'M','平':'P','黄':'H',
+    '穆':'M','萧':'X','尹':'Y','姚':'Y','邵':'S','湛':'Z','汪':'W','祁':'Q',
+    '毛':'M','禹':'Y','狄':'D','米':'M','贝':'B','明':'M','臧':'Z','计':'J',
+    '伏':'F','成':'C','戴':'D','谈':'T','宋':'S','茅':'M','庞':'P','熊':'X',
+    '纪':'J','舒':'S','屈':'Q','项':'X','祝':'Z','董':'D','梁':'L','杜':'D',
+    '阮':'R','蓝':'L','闵':'M','席':'X','季':'J','麻':'M','强':'Q','贾':'J',
+    '路':'L','娄':'L','危':'W','江':'J','童':'T','颜':'Y','郭':'G','梅':'M',
+    '盛':'S','林':'L','刁':'D','钟':'Z','徐':'X','邱':'Q','骆':'L','高':'G',
+    '夏':'X','蔡':'C','田':'T','樊':'F','胡':'H','凌':'L','霍':'H','虞':'Y',
+    '万':'W','支':'Z','柯':'K','昝':'Z','管':'G','卢':'L','莫':'M','经':'J',
+    '房':'F','裘':'Q','缪':'M','干':'G','解':'X','应':'Y','宗':'Z','丁':'D',
+    '宣':'X','贲':'B','邓':'D','郁':'Y','单':'S','杭':'H','洪':'H','包':'B',
+    '诸':'Z','左':'Z','石':'S','崔':'C','吉':'J','钮':'N','龚':'G','程':'C',
+    '嵇':'J','邢':'X','滑':'H','裴':'P','陆':'L','荣':'R','翁':'W','荀':'X',
+    '羊':'Y','甄':'Z','家':'J','封':'F','芮':'R','储':'C','靳':'J','汲':'J',
+    '邴':'B','糜':'M','松':'S','井':'J','段':'D','富':'F','巫':'W','乌':'W',
+    '焦':'J','巴':'B','弓':'G','牧':'M','隗':'K','山':'S','谷':'G','车':'C',
+    '侯':'H','宓':'M','蓬':'P','全':'Q','郗':'X','班':'B','仰':'Y','秋':'Q',
+    '仲':'Z','伊':'Y','宫':'G','宁':'N','仇':'Q','栾':'L','暴':'B','甘':'G',
+    '钭':'T','厉':'L','戎':'R','祖':'Z','武':'W','符':'F','刘':'L','詹':'Z',
+    '束':'S','龙':'L','叶':'Y','幸':'X','司':'S','韶':'S','郜':'G','黎':'L',
+    '蓟':'J','薄':'B','印':'Y','宿':'S','白':'B','怀':'H','蒲':'P','邰':'T',
+    '从':'C','鄂':'E','索':'S','咸':'X','籍':'J','赖':'L','卓':'Z','蔺':'L',
+    '屠':'T','蒙':'M','池':'C','乔':'Q','阴':'Y','鬱':'Y','胥':'X','能':'N',
+    '苍':'C','双':'S','闻':'W','莘':'S','党':'D','翟':'Z','谭':'T','贡':'G',
+    '劳':'L','逄':'P','姬':'J','申':'S','扶':'F','堵':'D','冉':'R','宰':'Z',
+    '郦':'L','雍':'Y','舄':'X','璩':'Q','桑':'S','桂':'G','濮':'P','牛':'N',
+    '寿':'S','通':'T','边':'B','扈':'H','燕':'Y','冀':'J','郏':'J','浦':'P',
+    '尚':'S','农':'N','温':'W','别':'B','庄':'Z','晏':'Y','柴':'C','瞿':'Q',
+    '阎':'Y','充':'C','慕':'M','连':'L','茹':'R','习':'X','宦':'H','艾':'A',
+    '鱼':'Y','容':'R','向':'X','古':'G','易':'Y','慎':'S','戈':'G','廖':'L',
+    '庾':'Y','终':'Z','暨':'J','居':'J','衡':'H','步':'B','都':'D','耿':'G',
+    '满':'M','弘':'H','匡':'K','国':'G','文':'W','寇':'K','广':'G','禄':'L',
+    '阙':'Q','东':'D','欧':'O','殳':'S','沃':'W','利':'L','蔚':'W','越':'Y',
+    '夔':'K','隆':'L','师':'S','巩':'G','厍':'S','聂':'N','晁':'C','勾':'G',
+    '敖':'A','融':'R','冷':'L','訾':'Z','辛':'X','阚':'K','那':'N','简':'J',
+    '饶':'R','空':'K','曾':'Z','毋':'W','沙':'S','乜':'N','养':'Y','鞠':'J',
+    '须':'X','丰':'F','巢':'C','关':'G','蒯':'K','相':'X','查':'Z','后':'H',
+    '荆':'J','红':'H','游':'Y','竺':'Z','权':'Q','逯':'L','盖':'G','益':'Y',
+    '桓':'H','公':'G','万俟':'W','司马':'S','上官':'S','欧阳':'O','夏侯':'X',
+    '诸葛':'Z','闻人':'W','东方':'D','赫连':'H','皇甫':'H','尉迟':'Y','公羊':'G',
+    '澹台':'T','公冶':'G','宗政':'Z','濮阳':'P','淳于':'C','单于':'C','太叔':'T',
+    '申屠':'S','公孙':'G','仲孙':'Z','轩辕':'X','令狐':'L','钟离':'Z','宇文':'Y',
+    '长孙':'Z','慕容':'M','鲜于':'X','闾丘':'L','司徒':'S','司空':'S','亓官':'Q',
+    '司寇':'S','仉':'Z','督':'D','子车':'Z','颛孙':'Z','端木':'D','巫马':'W',
+    '公西':'G','漆雕':'Q','乐正':'Y','壤驷':'R','公良':'G','拓跋':'T','夹谷':'J',
+    '宰父':'Z','谷梁':'G','段干':'D','百里':'B','东郭':'D','南门':'N','呼延':'H',
+    '归':'G','海':'H','羊舌':'Y','微生':'W','岳':'Y','帅':'S','缑':'G','亢':'K',
+    '况':'K','后':'H','有':'Y','琴':'Q','梁丘':'L','左丘':'Z','东门':'D','西门':'X',
+    '商':'S','牟':'M','佘':'S','佴':'N','伯':'B','赏':'S','南宫':'N','墨':'M',
+    '哈':'H','谯':'Q','笪':'D','年':'N','爱':'A','阳':'Y','佟':'T','第五':'D',
+    '言':'Y','福':'F'
+  };
+  if (!name) return '#';
+  const first = name.trim().charAt(0);
+  // 尝试双字姓氏
+  const first2 = name.trim().substr(0, 2);
+  if (map[first2]) return map[first2];
+  if (map[first]) return map[first];
+  // 非中文，取首字母
+  if (/[a-zA-Z]/.test(first)) return first.toUpperCase();
+  return first.toUpperCase();
+}
+
+// ═══════════════════════════════════════════
+//  渲染层
+// ═══════════════════════════════════════════
+
+function render(filter = '') {
+  const keyword = filter.trim().toLowerCase();
+  let list = contacts;
+
+  if (keyword) {
+    list = contacts.filter(c =>
+      (c.name || '').toLowerCase().includes(keyword) ||
+      (c.phone || '').toLowerCase().includes(keyword) ||
+      (c.remark || '').toLowerCase().includes(keyword)
+    );
+  }
+
+  // 更新统计
+  totalCount.textContent = contacts.length;
+  if (keyword) {
+    filterStat.style.display = '';
+    filterCount.textContent = list.length;
+  } else {
+    filterStat.style.display = 'none';
+  }
+
+  if (contacts.length === 0) {
+    contactList.innerHTML = '';
+    contactList.appendChild(emptyState);
+    emptyState.style.display = '';
+    return;
+  }
+
+  if (list.length === 0) {
+    contactList.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🔍</div>
+        <div class="empty-text">没有找到匹配的联系人</div>
+        <div class="empty-hint">试试其他关键词</div>
+      </div>`;
+    return;
+  }
+
+  // 按字母分组
+  const groups = {};
+  list.forEach(c => {
+    const initial = getPinyinInitial(c.name);
+    if (!groups[initial]) groups[initial] = [];
+    groups[initial].push(c);
+  });
+
+  // 排序
+  const sortedKeys = Object.keys(groups).sort((a, b) => {
+    const aIsLetter = /[A-Z]/.test(a);
+    const bIsLetter = /[A-Z]/.test(b);
+    if (aIsLetter && !bIsLetter) return -1;
+    if (!aIsLetter && bIsLetter) return 1;
+    return a.localeCompare(b, 'zh-CN');
+  });
+
+  let html = '';
+  sortedKeys.forEach(alpha => {
+    groups[alpha].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'zh-CN'));
+    html += `<div class="alpha-group"><div class="alpha-header">${alpha}</div>`;
+    groups[alpha].forEach(c => {
+      const color = c.color || getColorForContact(c);
+      const initial = getInitial(c.name);
+      const remark = c.remark ? `📝 ${escapeHtml(c.remark)}` : '暂无备注';
+      html += `
+        <div class="contact-card" data-id="${c.id}">
+          <div class="avatar" style="background:${color}">${escapeHtml(initial)}</div>
+          <div class="contact-info">
+            <div class="contact-name">${escapeHtml(c.name || '未命名')}</div>
+            <div class="contact-remark">${escapeHtml(remark)}</div>
+            <div class="contact-phone">📱 ${escapeHtml(formatPhone(c.phone))}</div>
+          </div>
+          <div class="contact-actions">
+            <button class="action-btn btn-call" data-action="call" data-id="${c.id}" title="拨打">📞</button>
+            <button class="action-btn btn-more" data-action="detail" data-id="${c.id}" title="详情">⋯</button>
+          </div>
+        </div>`;
+    });
+    html += `</div>`;
+  });
+
+  contactList.innerHTML = html;
+
+  // 绑定卡片事件
+  contactList.querySelectorAll('.contact-card').forEach(card => {
+    card.addEventListener('click', e => {
+      const id = card.dataset.id;
+      const action = e.target.closest('.action-btn')?.dataset.action;
+      if (action === 'call') {
+        e.stopPropagation();
+        doCall(id);
+      } else if (action === 'detail') {
+        e.stopPropagation();
+        openDetail(id);
+      } else {
+        openDetail(id);
+      }
+    });
+  });
+}
+
+function formatPhone(phone) {
+  if (!phone) return '';
+  const p = phone.replace(/\s+/g, '');
+  // 中国手机号格式化: 138 0000 0000
+  if (/^1\d{10}$/.test(p)) return p.replace(/(\d{3})(\d{4})(\d{4})/, '$1 $2 $3');
+  // 带区号座机: 010-1234 5678
+  if (/^0\d{2,3}\d{7,8}$/.test(p)) {
+    const match = p.match(/^(0\d{2,3})(\d{7,8})$/);
+    if (match) return `${match[1]}-${match[2].replace(/(\d{4})(\d{3,4})/, '$1 $2')}`;
+  }
+  return p;
+}
+
+function escapeHtml(str) {
+  if (str == null) return '';
+  const div = document.createElement('div');
+  div.textContent = String(str);
+  return div.innerHTML;
+}
+
+// ═══════════════════════════════════════════
+//  头像颜色选择器
+// ═══════════════════════════════════════════
+
+function initAvatarPicker() {
+  const picker = $('avatarPicker');
+  picker.innerHTML = AVATAR_COLORS.map((c, i) => `
+    <div class="avatar-color${i === 0 ? ' active' : ''}" data-color="${c}" style="background:${c}"></div>
+  `).join('');
+  picker.querySelectorAll('.avatar-color').forEach(el => {
+    el.addEventListener('click', () => {
+      picker.querySelectorAll('.avatar-color').forEach(e => e.classList.remove('active'));
+      el.classList.add('active');
+      selectedColor = el.dataset.color;
+    });
+  });
+}
+
+// ═══════════════════════════════════════════
+//  弹窗控制
+// ═══════════════════════════════════════════
+
+function openEdit(id = null) {
+  editingId = id;
+  const modal = $('editModal');
+  const title = $('editTitle');
+  const inpName = $('inpName');
+  const inpPhone = $('inpPhone');
+  const inpRemark = $('inpRemark');
+  const btnDelete = $('btnDelete');
+
+  if (id) {
+    const c = contacts.find(x => x.id === id);
+    if (!c) return;
+    title.textContent = '编辑联系人';
+    inpName.value = c.name || '';
+    inpPhone.value = c.phone || '';
+    inpRemark.value = c.remark || '';
+    selectedColor = c.color || getColorForContact(c);
+    btnDelete.style.display = '';
+    // 更新颜色选中态
+    document.querySelectorAll('.avatar-color').forEach(el => {
+      el.classList.toggle('active', el.dataset.color === selectedColor);
+    });
+  } else {
+    title.textContent = '新增联系人';
+    inpName.value = '';
+    inpPhone.value = '';
+    inpRemark.value = '';
+    selectedColor = AVATAR_COLORS[0];
+    btnDelete.style.display = 'none';
+    document.querySelectorAll('.avatar-color').forEach((el, i) => {
+      el.classList.toggle('active', i === 0);
+    });
+  }
+
+  modal.classList.add('active');
+  setTimeout(() => inpName.focus(), 300);
+}
+
+function closeEdit() {
+  $('editModal').classList.remove('active');
+  editingId = null;
+}
+
+function openDetail(id) {
+  const c = contacts.find(x => x.id === id);
+  if (!c) return;
+  const color = c.color || getColorForContact(c);
+  const initial = getInitial(c.name);
+
+  $('detailAvatar').textContent = initial;
+  $('detailAvatar').style.background = color;
+  $('detailName').textContent = c.name || '未命名';
+  $('detailRemark').textContent = c.remark ? `📝 ${c.remark}` : '暂无备注';
+  $('detailPhone').textContent = formatPhone(c.phone);
+  $('detailRemarkText').textContent = c.remark || '—';
+  $('detailColor').innerHTML = `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${color};vertical-align:middle;margin-right:6px"></span>${color}`;
+
+  $('detailModal').classList.add('active');
+
+  $('detailCall').onclick = () => { closeDetail(); doCall(id); };
+  $('detailEdit').onclick = () => { closeDetail(); openEdit(id); };
+  $('detailDelete').onclick = () => {
+    if (confirm(`确定删除「${c.name}」吗？`)) {
+      contacts = contacts.filter(x => x.id !== id);
+      saveContacts();
+      render(searchInput.value);
+      closeDetail();
+      showToast('🗑️ 已删除');
+    }
+  };
+}
+
+function closeDetail() {
+  $('detailModal').classList.remove('active');
+}
+
+function openDialer(c) {
+  currentDialerContact = c;
+  $('dialerNumber').textContent = formatPhone(c.phone);
+  $('dialerName').textContent = c.name || '未知联系人';
+  $('dialerModal').classList.add('active');
+}
+
+function closeDialer() {
+  $('dialerModal').classList.remove('active');
+  currentDialerContact = null;
+}
+
+// ═══════════════════════════════════════════
+//  呼叫
+// ═══════════════════════════════════════════
+
+function doCall(id) {
+  const c = contacts.find(x => x.id === id);
+  if (!c || !c.phone) {
+    showToast('⚠️ 号码为空');
+    return;
+  }
+  openDialer(c);
+}
+
+// ═══════════════════════════════════════════
+//  保存
+// ═══════════════════════════════════════════
+
+function saveContact() {
+  const name = $('inpName').value.trim();
+  const phone = $('inpPhone').value.trim().replace(/\s+/g, '');
+  const remark = $('inpRemark').value.trim();
+
+  if (!name) { showToast('⚠️ 请输入姓名'); $('inpName').focus(); return; }
+  if (!phone) { showToast('⚠️ 请输入电话号码'); $('inpPhone').focus(); return; }
+  // 简单号码校验
+  if (!/^[\d\-\+\(\)\s]{3,20}$/.test(phone)) { showToast('⚠️ 号码格式不正确'); $('inpPhone').focus(); return; }
+
+  if (editingId) {
+    const idx = contacts.findIndex(x => x.id === editingId);
+    if (idx >= 0) {
+      contacts[idx] = { ...contacts[idx], name, phone, remark, color: selectedColor };
+      showToast('✅ 已更新');
+    }
+  } else {
+    contacts.push({ id: generateId(), name, phone, remark, color: selectedColor, createdAt: Date.now() });
+    showToast('✅ 已添加');
+  }
+
+  saveContacts();
+  render(searchInput.value);
+  closeEdit();
+}
+
+// ═══════════════════════════════════════════
+//  导入 / 导出
+// ═══════════════════════════════════════════
+
+function exportContacts() {
+  if (contacts.length === 0) { showToast('📭 通讯录为空'); return; }
+  const data = JSON.stringify(contacts, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `共展通讯录_${contacts.length}人_${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast(`📤 已导出 ${contacts.length} 位联系人`);
+}
+
+function importContacts(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!Array.isArray(data)) throw new Error('格式错误');
+      let added = 0, updated = 0;
+      data.forEach(item => {
+        if (!item.name || !item.phone) return;
+        const existing = contacts.find(c => c.phone === item.phone);
+        if (existing) {
+          Object.assign(existing, { name: item.name, remark: item.remark || existing.remark, color: item.color || existing.color });
+          updated++;
+        } else {
+          contacts.push({
+            id: item.id || generateId(),
+            name: item.name,
+            phone: item.phone,
+            remark: item.remark || '',
+            color: item.color || getColorForContact({ id: item.id || generateId(), name: item.name }),
+            createdAt: item.createdAt || Date.now()
+          });
+          added++;
+        }
+      });
+      saveContacts();
+      render(searchInput.value);
+      showToast(`📥 导入完成：新增 ${added}，更新 ${updated}`);
+    } catch(err) {
+      showToast('⚠️ 文件格式错误');
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ═══════════════════════════════════════════
+//  Toast
+// ═══════════════════════════════════════════
+
+let toastTimer = null;
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ═══════════════════════════════════════════
+//  事件绑定
+// ═══════════════════════════════════════════
+
+function bindEvents() {
+  // 添加按钮
+  $('btnAdd').addEventListener('click', () => openEdit(null));
+  $('btnImportBottom').addEventListener('click', () => $('fileInput').click());
+  $('btnImport').addEventListener('click', () => $('fileInput').click());
+  $('btnExport').addEventListener('click', exportContacts);
+
+  // 文件选择
+  $('fileInput').addEventListener('change', e => {
+    const files = e.target.files;
+    if (files && files.length > 0) {
+      Array.from(files).forEach(f => importContacts(f));
+    }
+    e.target.value = '';
+  });
+
+  // 编辑弹窗
+  $('editClose').addEventListener('click', closeEdit);
+  $('btnSave').addEventListener('click', saveContact);
+  $('btnDelete').addEventListener('click', () => {
+    if (!editingId) return;
+    const c = contacts.find(x => x.id === editingId);
+    if (!c) return;
+    if (confirm(`确定删除「${c.name}」吗？`)) {
+      contacts = contacts.filter(x => x.id !== editingId);
+      saveContacts();
+      render(searchInput.value);
+      closeEdit();
+      showToast('🗑️ 已删除');
+    }
+  });
+
+  // 详情弹窗
+  $('detailClose').addEventListener('click', closeDetail);
+
+  // 拨号弹窗
+  $('dialerCancel').addEventListener('click', closeDialer);
+  $('dialerConfirm').addEventListener('click', () => {
+    if (currentDialerContact && currentDialerContact.phone) {
+      const phone = currentDialerContact.phone.replace(/\s+/g, '');
+      closeDialer();
+      // 使用 tel: 协议拨号
+      window.location.href = `tel:${phone}`;
+    }
+  });
+
+  // 搜索
+  let searchTimer = null;
+  searchInput.addEventListener('input', e => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => render(e.target.value), 150);
+  });
+
+  // 点击遮罩关闭
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', e => {
+      if (e.target === overlay) {
+        overlay.classList.remove('active');
+        if (overlay === $('editModal')) editingId = null;
+        if (overlay === $('dialerModal')) currentDialerContact = null;
+      }
+    });
+  });
+
+  // 键盘事件
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      closeEdit();
+      closeDetail();
+      closeDialer();
+    }
+    if (e.key === 'Enter' && $('editModal').classList.contains('active')) {
+      saveContact();
+    }
+  });
+
+  // ── 双击缩放拦截（iOS 防放大） ──
+  let lastTouchEnd = 0;
+  document.addEventListener('touchend', e => {
+    const now = Date.now();
+    if (now - lastTouchEnd <= 300) e.preventDefault();
+    lastTouchEnd = now;
+  }, { passive: false });
+}
+
+// ═══════════════════════════════════════════
+//  初始化示例数据（首次使用）
+// ═══════════════════════════════════════════
+if (contacts.length === 0) {
+  const samples = [
+    { name: '冯雨辰', phone: '13800138000', remark: '女朋友🎨', color: '#e91e63' },
+    { name: '王栋', phone: '13900139000', remark: '取名器彩蛋测试', color: '#3498db' },
+    { name: '陈启阳', phone: '13700137000', remark: '老同学', color: '#2ecc71' },
+    { name: '李安琪', phone: '13600136000', remark: '大学室友', color: '#9b59b6' },
+    { name: '蔡欣悦', phone: '13500135000', remark: '同事', color: '#e67e22' },
+  ];
+  samples.forEach(s => {
+    contacts.push({ id: generateId(), createdAt: Date.now(), ...s });
+  });
+  saveContacts();
+}
+</script>
+</body>
+</html>

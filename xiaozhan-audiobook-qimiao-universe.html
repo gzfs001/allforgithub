@@ -1,0 +1,1896 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="小展听书 - 集成奇喵君故事宇宙的AI听书应用">
+<meta name="keywords" content="听书,奇喵君,猫小九,猫天一,猫四月,猫七夜,有声故事,AI朗读">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta http-equiv="X-XSS-Protection" content="1; mode=block">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>小展听书 · 奇喵宇宙版</title>
+<style>
+/* ========== 基础重置 ========== */
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0d0d18;
+  --bg2:#15152a;
+  --card:#1c1c35;
+  --card2:#252545;
+  --primary:#7c5cff;
+  --primary2:#a78bfa;
+  --accent:#06d6a0;
+  --danger:#ef476f;
+  --warn:#ffd166;
+  --text:#e8e8f0;
+  --sub:#9a9ab5;
+  --line:rgba(255,255,255,.06);
+  --shadow:0 8px 30px rgba(0,0,0,.4);
+  --r:14px;
+  --r2:20px;
+  /* 奇喵主题色 */
+  --qm-purple:#8b5cf6;
+  --qm-pink:#ec4899;
+  --qm-orange:#f59e0b;
+  --qm-cyan:#06b6d4;
+  --qm-green:#10b981;
+  --qm-red:#ef4444;
+}
+html,body{height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--text);
+  -webkit-font-smoothing:antialiased;
+  overflow:hidden;
+  display:flex;flex-direction:column;
+}
+a{color:var(--primary2);text-decoration:none}
+button{font-family:inherit;cursor:pointer;border:none;outline:none;background:none;color:inherit}
+input,select,textarea{font-family:inherit;outline:none}
+img{max-width:100%;display:block}
+
+/* ========== 顶部状态栏 ========== */
+.topbar{
+  flex:0 0 auto;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 16px 8px;
+  background:linear-gradient(180deg,var(--bg2) 0%,transparent 100%);
+  z-index:10;
+}
+.topbar .logo{
+  font-size:1.25rem;font-weight:800;
+  background:linear-gradient(135deg,var(--qm-purple),var(--qm-pink),var(--qm-orange));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  letter-spacing:.5px;
+}
+.topbar .env{
+  font-size:.7rem;color:var(--sub);
+  background:var(--card);padding:3px 8px;border-radius:6px;
+}
+
+/* ========== 主内容区 ========== */
+.main{
+  flex:1 1 auto;
+  overflow-y:auto;
+  overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;
+  padding:0 0 80px;
+}
+.main::-webkit-scrollbar{display:none}
+
+/* ========== 页面切换 ========== */
+.page{display:none;padding:8px 16px 24px}
+.page.active{display:block}
+#pageAI.active{display:flex;flex-direction:column;height:100%}
+
+/* ========== 底部导航 ========== */
+.bottomnav{
+  flex:0 0 auto;
+  display:flex;
+  background:rgba(21,21,42,.95);
+  backdrop-filter:blur(12px);
+  border-top:1px solid var(--line);
+  padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+  z-index:50;
+}
+.navbtn{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  padding:8px 4px;border-radius:10px;
+  font-size:.7rem;color:var(--sub);
+  transition:color .2s,background .2s;
+}
+.navbtn .ico{font-size:1.3rem;margin-bottom:2px;line-height:1}
+.navbtn.active{color:var(--qm-purple);background:rgba(139,92,246,.12)}
+.navbtn:active{transform:scale(.92)}
+
+/* ========== 迷你播放条 ========== */
+.miniplayer{
+  display:none;
+  align-items:center;gap:10px;
+  padding:8px 12px;
+  background:linear-gradient(90deg,var(--card),var(--card2));
+  border-top:1px solid var(--line);
+  flex:0 0 auto;
+}
+.miniplayer.show{display:flex}
+.miniplayer .mcov{
+  width:40px;height:40px;border-radius:8px;
+  background:linear-gradient(135deg,var(--qm-purple),var(--qm-pink));
+  display:flex;align-items:center;justify-content:center;font-size:1.2rem;
+  flex-shrink:0;
+}
+.miniplayer .minfo{flex:1;min-width:0}
+.miniplayer .mtit{
+  font-size:.85rem;font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.miniplayer .mpro{font-size:.7rem;color:var(--sub);margin-top:2px}
+.miniplayer .mbtn{
+  width:36px;height:36px;border-radius:50%;
+  background:var(--qm-purple);color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1rem;flex-shrink:0;
+}
+.miniplayer .mbtn:active{transform:scale(.9)}
+
+/* ========== 播放器弹窗 ========== */
+.player{
+  position:fixed;inset:0;z-index:9999;
+  background:linear-gradient(180deg,#0d0d18 0%,#1a0a2e 100%);
+  display:none;flex-direction:column;
+  animation:slideUp .35s cubic-bezier(.2,.8,.2,1);
+}
+.player.show{display:flex}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.ptop{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px;flex:0 0 auto;
+}
+.ptop .pclose{
+  width:36px;height:36px;border-radius:50%;
+  background:var(--card);color:var(--text);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.2rem;z-index:10001;position:relative;
+  pointer-events:auto;
+}
+.ptop .pspeed{
+  font-size:.8rem;color:var(--qm-purple);
+  background:rgba(139,92,246,.15);
+  padding:4px 10px;border-radius:20px;
+}
+.pbody{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  padding:8px 20px;overflow-y:auto;
+  pointer-events:auto;
+}
+.pcover{
+  width:200px;height:200px;border-radius:24px;
+  background:linear-gradient(135deg,var(--qm-purple),var(--qm-pink));
+  display:flex;align-items:center;justify-content:center;
+  font-size:4rem;margin:12px 0 20px;
+  box-shadow:var(--shadow);
+  animation:pulse 4s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+.ptitle{
+  font-size:1.2rem;font-weight:700;text-align:center;
+  margin-bottom:4px;pointer-events:none;
+}
+.pauthor{font-size:.85rem;color:var(--sub);margin-bottom:20px}
+.pcur{
+  width:100%;background:var(--card);
+  border-radius:12px;padding:12px 14px;
+  font-size:.85rem;line-height:1.6;
+  max-height:120px;overflow-y:auto;
+  color:var(--text);margin-bottom:16px;
+}
+.pcur .chighlight{color:var(--primary2);font-weight:600}
+.pbar{
+  width:100%;height:6px;background:var(--card);
+  border-radius:3px;margin-bottom:20px;cursor:pointer;
+  position:relative;
+}
+.pbar .pfill{
+  height:100%;border-radius:3px;
+  background:linear-gradient(90deg,var(--qm-purple),var(--qm-pink));
+  width:0%;transition:width .3s;
+}
+.pctrls{
+  display:flex;align-items:center;justify-content:center;gap:20px;
+  margin-bottom:16px;
+}
+.pctrls button{
+  width:48px;height:48px;border-radius:50%;
+  background:var(--card);color:var(--text);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.2rem;
+}
+.pctrls .playbtn{
+  width:64px;height:64px;
+  background:linear-gradient(135deg,var(--qm-purple),var(--qm-pink));
+  color:#fff;font-size:1.6rem;
+  box-shadow:0 4px 20px rgba(139,92,246,.4);
+}
+.pctrls button:active{transform:scale(.9)}
+.pbottom{flex:0 0 auto;padding:0 20px 24px}
+.pvoice{margin-bottom:12px}
+.pvoice label{font-size:.75rem;color:var(--sub);display:block;margin-bottom:4px}
+.pvoice select{
+  width:100%;padding:10px 12px;border-radius:10px;
+  background:var(--card);color:var(--text);border:1px solid var(--line);
+  font-size:.9rem;
+}
+.pspeedrow{display:flex;align-items:center;gap:10px}
+.pspeedrow label{font-size:.75rem;color:var(--sub)}
+.pspeedrow input[type=range]{flex:1;accent-color:var(--qm-purple)}
+#speedVal{font-size:.85rem;color:var(--qm-purple);font-weight:700;min-width:36px}
+
+/* ========== 通用组件 ========== */
+/* 奇喵君专属大横幅 */
+.qmbanner{
+  border-radius:var(--r2);
+  background:linear-gradient(135deg,#1a0a3e 0%,#2d1063 30%,#4c1d95 60%,#7c2d12 100%);
+  padding:24px 20px;margin-bottom:18px;
+  position:relative;overflow:hidden;
+  border:1px solid rgba(139,92,246,.3);
+}
+.qmbanner::before{
+  content:"🐱";position:absolute;right:-5px;bottom:-15px;
+  font-size:6rem;opacity:.12;
+}
+.qmbanner::after{
+  content:"✨";position:absolute;right:30px;top:10px;
+  font-size:2rem;opacity:.5;
+  animation:twinkle 2s ease-in-out infinite;
+}
+@keyframes twinkle{0%,100%{opacity:.3}50%{opacity:.8}}
+.qmbanner .qmbadge{
+  display:inline-block;
+  background:linear-gradient(90deg,var(--qm-purple),var(--qm-pink));
+  color:#fff;font-size:.7rem;font-weight:700;
+  padding:3px 10px;border-radius:10px;
+  margin-bottom:8px;letter-spacing:1px;
+}
+.qmbanner h2{
+  font-size:1.5rem;margin-bottom:6px;
+  background:linear-gradient(135deg,#fff,var(--qm-pink));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.qmbanner p{font-size:.82rem;color:rgba(255,255,255,.7);line-height:1.6;margin-bottom:14px}
+.qmbanner .qmbtn{
+  display:inline-flex;align-items:center;gap:6px;
+  background:linear-gradient(135deg,var(--qm-purple),var(--qm-pink));
+  color:#fff;
+  padding:10px 20px;border-radius:24px;font-size:.9rem;font-weight:700;
+  box-shadow:0 4px 20px rgba(139,92,246,.4);
+  transition:transform .2s;
+}
+.qmbanner .qmbtn:active{transform:scale(.95)}
+.qmbanner .qmstats{
+  display:flex;gap:16px;margin-top:14px;
+}
+.qmbanner .qmstats span{
+  font-size:.75rem;color:rgba(255,255,255,.6);
+}
+.qmbanner .qmstats strong{
+  color:var(--warn);font-size:.9rem;
+}
+
+/* 普通 Banner */
+.banner{
+  border-radius:var(--r2);
+  background:linear-gradient(135deg,#2a1a5e 0%,#1a3a5e 50%,#0d4a3a 100%);
+  padding:20px;margin-bottom:18px;
+  position:relative;overflow:hidden;
+}
+.banner::after{
+  content:"🎧";position:absolute;right:-10px;bottom:-10px;
+  font-size:5rem;opacity:.15;
+}
+.banner h2{font-size:1.3rem;margin-bottom:6px}
+.banner p{font-size:.85rem;color:var(--sub);line-height:1.5}
+.banner .bbtn{
+  margin-top:12px;display:inline-flex;align-items:center;gap:6px;
+  background:var(--primary);color:#fff;
+  padding:8px 16px;border-radius:20px;font-size:.85rem;font-weight:600;
+}
+
+/* 分类胶囊 */
+.caps{display:flex;gap:8px;overflow-x:auto;padding:4px 0 14px;scrollbar-width:none}
+.caps::-webkit-scrollbar{display:none}
+.cap{
+  padding:6px 14px;border-radius:20px;
+  background:var(--card);color:var(--sub);
+  font-size:.8rem;white-space:nowrap;flex-shrink:0;
+  transition:all .2s;
+}
+.cap.active{background:var(--qm-purple);color:#fff}
+.cap:active{transform:scale(.95)}
+.cap.qmcap{background:linear-gradient(135deg,rgba(139,92,246,.2),rgba(236,72,153,.15));color:var(--qm-pink);border:1px solid rgba(236,72,153,.3)}
+.cap.qmcap.active{background:linear-gradient(135deg,var(--qm-purple),var(--qm-pink));color:#fff;border:none}
+
+/* 横滑卡片 */
+.hscroll{display:flex;gap:12px;overflow-x:auto;padding:4px 0 16px;scrollbar-width:none}
+.hscroll::-webkit-scrollbar{display:none}
+.hcard{
+  flex:0 0 160px;background:var(--card);
+  border-radius:var(--r);overflow:hidden;
+  transition:transform .2s;
+}
+.hcard:active{transform:scale(.96)}
+.hcov{
+  width:100%;height:100px;
+  display:flex;align-items:center;justify-content:center;font-size:2rem;
+}
+.hinfo{padding:10px}
+.hinfo h4{font-size:.85rem;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hinfo p{font-size:.7rem;color:var(--sub)}
+
+/* 奇喵卡片特殊样式 */
+.hcard.qmcard .hcov{
+  background:linear-gradient(135deg,var(--qm-purple),var(--qm-pink));
+}
+.hcard.qmcard::after{
+  content:"🐱";
+  position:absolute;
+  top:6px;right:8px;
+  font-size:.8rem;
+  z-index:2;
+}
+
+/* 网格卡片 */
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;padding:4px 0 16px}
+.gcard{background:var(--card);border-radius:var(--r);overflow:hidden}
+.gcov{
+  width:100%;height:90px;
+  display:flex;align-items:center;justify-content:center;font-size:1.8rem;
+}
+.ginfo{padding:10px}
+.ginfo h4{font-size:.85rem;margin-bottom:3px}
+.ginfo p{font-size:.7rem;color:var(--sub)}
+
+/* 列表卡片 */
+.lcard{
+  display:flex;align-items:center;gap:12px;
+  background:var(--card);border-radius:var(--r);
+  padding:10px;margin-bottom:10px;
+}
+.lcov{
+  width:56px;height:56px;border-radius:10px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:1.4rem;
+}
+.linfo{flex:1;min-width:0}
+.linfo h4{font-size:.9rem;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.linfo p{font-size:.75rem;color:var(--sub)}
+.lact{display:flex;gap:6px;flex-shrink:0}
+.lact button{
+  width:36px;height:36px;border-radius:50%;
+  background:var(--card2);color:var(--text);
+  display:flex;align-items:center;justify-content:center;
+  font-size:.9rem;
+}
+.lact button:active{transform:scale(.9)}
+.lact .favbtn.active{color:var(--warn);background:rgba(255,209,102,.15)}
+
+/* 搜索框 */
+.searchbox{
+  display:flex;gap:8px;margin-bottom:14px;
+}
+.searchbox input{
+  flex:1;padding:12px 16px;border-radius:12px;
+  background:var(--card);border:1px solid var(--line);
+  color:var(--text);font-size:.95rem;
+}
+.searchbox input::placeholder{color:var(--sub)}
+.searchbox button{
+  padding:0 18px;border-radius:12px;
+  background:var(--qm-purple);color:#fff;font-weight:600;font-size:.9rem;
+}
+
+/* 区块标题 */
+.sec-title{
+  display:flex;align-items:center;justify-content:space-between;
+  margin:18px 0 10px;
+}
+.sec-title h3{font-size:1rem;font-weight:700}
+.sec-title a{font-size:.75rem;color:var(--qm-purple)}
+
+/* AI 推荐条 */
+.airec{
+  display:flex;align-items:center;gap:10px;
+  background:linear-gradient(90deg,rgba(139,92,246,.15),rgba(6,214,160,.1));
+  border:1px solid rgba(139,92,246,.2);
+  border-radius:var(--r);padding:12px;margin-bottom:12px;
+}
+.airec .aicon{font-size:1.5rem;flex-shrink:0}
+.airec .ainfo{flex:1;min-width:0}
+.airec .ainfo h4{font-size:.85rem;margin-bottom:2px}
+.airec .ainfo p{font-size:.7rem;color:var(--sub)}
+.airec button{
+  padding:6px 12px;border-radius:8px;
+  background:var(--qm-purple);color:#fff;font-size:.75rem;font-weight:600;
+}
+
+/* ========== 奇喵宇宙作品网格 ========== */
+.qmuniverse{
+  margin-bottom:18px;
+}
+.qmgrid{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px;
+  padding:4px 0 8px;
+}
+.qmcarditem{
+  background:var(--card);
+  border-radius:var(--r);
+  padding:14px 12px;
+  position:relative;
+  overflow:hidden;
+  transition:transform .2s,box-shadow .2s;
+  border:1px solid transparent;
+}
+.qmcarditem:active{transform:scale(.96)}
+.qmcarditem:hover{box-shadow:0 4px 20px rgba(139,92,246,.2)}
+.qmcarditem .qmicon{font-size:1.8rem;margin-bottom:8px}
+.qmcarditem h4{font-size:.85rem;font-weight:700;margin-bottom:3px;color:var(--text)}
+.qmcarditem .qmstatus{
+  font-size:.65rem;padding:2px 6px;border-radius:4px;
+  display:inline-block;margin-top:4px;font-weight:600;
+}
+.qmcarditem .qmstatus.done{background:rgba(16,185,129,.15);color:var(--qm-green)}
+.qmcarditem .qmstatus.ongoing{background:rgba(245,158,11,.15);color:var(--qm-orange)}
+.qmcarditem .qmstatus.new{background:rgba(236,72,153,.15);color:var(--qm-pink)}
+.qmcarditem .qmep{font-size:.65rem;color:var(--sub);margin-top:2px}
+.qmcarditem .qmplay{
+  position:absolute;right:10px;bottom:10px;
+  width:32px;height:32px;border-radius:50%;
+  background:linear-gradient(135deg,var(--qm-purple),var(--qm-pink));
+  color:#fff;font-size:.8rem;
+  display:flex;align-items:center;justify-content:center;
+}
+
+/* 奇喵作品详情页 */
+.qmdetail{
+  display:none;
+  background:var(--card);
+  border-radius:var(--r2);
+  padding:20px;
+  margin-bottom:18px;
+  border:1px solid rgba(139,92,246,.2);
+}
+.qmdetail.show{display:block;animation:fadeIn .3s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.qmdetail .qmhero{
+  display:flex;gap:16px;align-items:flex-start;
+  margin-bottom:16px;
+}
+.qmdetail .qmheroicon{
+  width:80px;height:80px;border-radius:16px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:2.5rem;
+}
+.qmdetail .qmheroinfo h3{font-size:1.1rem;margin-bottom:4px}
+.qmdetail .qmheroinfo .qmtags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.qmdetail .qmtag{
+  font-size:.65rem;padding:2px 8px;border-radius:10px;
+  background:rgba(139,92,246,.15);color:var(--qm-purple);
+}
+.qmdetail .qmdesc{
+  font-size:.85rem;line-height:1.8;color:var(--sub);
+  margin-bottom:16px;
+}
+.qmdetail .qmactions{display:flex;gap:10px}
+.qmdetail .qmactions button{
+  flex:1;padding:12px;border-radius:10px;font-weight:600;font-size:.9rem;
+}
+.qmdetail .qmactions .playit{
+  background:linear-gradient(135deg,var(--qm-purple),var(--qm-pink));color:#fff;
+}
+.qmdetail .qmactions .closeit{
+  background:var(--card2);color:var(--sub);flex:0 0 auto;padding:12px 16px;
+}
+
+/* ========== AI 聊天 ========== */
+.chatbox{
+  flex:1;overflow-y:auto;padding:12px 4px;
+  display:flex;flex-direction:column;gap:10px;
+}
+.chatmsg{display:flex;gap:8px;max-width:85%}
+.chatmsg.me{align-self:flex-end;flex-direction:row-reverse}
+.chatmsg .cav{
+  width:32px;height:32px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:1rem;
+}
+.chatmsg.me .cav{background:var(--qm-purple);color:#fff}
+.chatmsg.ai .cav{background:var(--accent);color:#0d0d18}
+.cbub{
+  padding:10px 14px;border-radius:14px;
+  font-size:.88rem;line-height:1.6;
+  white-space:pre-wrap;word-break:break-word;
+}
+.chatmsg.me .cbub{background:var(--qm-purple);color:#fff;border-bottom-right-radius:4px}
+.chatmsg.ai .cbub{background:var(--card);border-bottom-left-radius:4px}
+.chatmsg.ai .cbub pre{
+  background:#0d0d18;padding:8px;border-radius:8px;
+  overflow-x:auto;font-size:.8rem;margin:6px 0;
+}
+.chatmsg.ai .cbub code{font-family:"Fira Code",monospace}
+.chatmsg.ai .cbub a{color:var(--primary2);text-decoration:underline}
+
+/* 快捷按钮 */
+.quickbar{display:flex;gap:8px;overflow-x:auto;padding:8px 0;flex-shrink:0;scrollbar-width:none}
+.quickbar::-webkit-scrollbar{display:none}
+.qbtn{
+  padding:8px 14px;border-radius:20px;
+  background:var(--card);color:var(--text);
+  font-size:.8rem;white-space:nowrap;flex-shrink:0;
+  border:1px solid var(--line);
+}
+.qbtn:active{transform:scale(.95);background:var(--card2)}
+.qbtn.qmq{background:rgba(139,92,246,.1);color:var(--qm-purple);border-color:rgba(139,92,246,.2)}
+
+/* 聊天输入 */
+.chatin{
+  display:flex;gap:8px;padding:8px 0;flex-shrink:0;
+  border-top:1px solid var(--line);
+}
+.chatin input{
+  flex:1;padding:12px 16px;border-radius:12px;
+  background:var(--card);border:1px solid var(--line);
+  color:var(--text);font-size:.9rem;
+}
+.chatin button{
+  padding:0 18px;border-radius:12px;
+  background:var(--qm-purple);color:#fff;font-weight:600;font-size:.9rem;
+}
+.chatin button:active{transform:scale(.95)}
+
+/* ========== 帮助页 ========== */
+.help-search{margin-bottom:14px}
+.help-search input{
+  width:100%;padding:12px 16px;border-radius:12px;
+  background:var(--card);border:1px solid var(--line);
+  color:var(--text);font-size:.9rem;
+}
+.faqitem{background:var(--card);border-radius:var(--r);margin-bottom:8px;overflow:hidden}
+.faqq{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 16px;cursor:pointer;
+  font-size:.9rem;font-weight:600;
+}
+.faqq .arrow{transition:transform .3s;font-size:.8rem;color:var(--sub)}
+.faqitem.open .faqq .arrow{transform:rotate(180deg)}
+.faqa{
+  display:none;padding:0 16px 14px;
+  font-size:.82rem;line-height:1.7;color:var(--sub);
+}
+.faqitem.open .faqa{display:block}
+
+/* 标签切换 */
+.tabbar{display:flex;gap:8px;margin-bottom:14px}
+.tabbar button{
+  flex:1;padding:10px;border-radius:10px;
+  background:var(--card);color:var(--sub);font-size:.85rem;font-weight:600;
+}
+.tabbar button.active{background:var(--qm-purple);color:#fff}
+
+/* ========== 空状态 ========== */
+.empty{text-align:center;padding:40px 20px;color:var(--sub)}
+.empty .eico{font-size:3rem;margin-bottom:12px}
+.empty p{font-size:.9rem;margin-bottom:6px}
+.empty small{font-size:.75rem}
+
+/* ========== Toast ========== */
+.toast{
+  position:fixed;left:50%;bottom:100px;transform:translateX(-50%) translateY(20px);
+  background:rgba(0,0,0,.85);color:#fff;
+  padding:10px 20px;border-radius:10px;
+  font-size:.85rem;z-index:99999;
+  opacity:0;pointer-events:none;
+  transition:all .3s;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ========== 加载动画 ========== */
+.loading{text-align:center;padding:30px;color:var(--sub)}
+.dots{display:inline-flex;gap:4px}
+.dots span{
+  width:8px;height:8px;border-radius:50%;
+  background:var(--qm-purple);animation:bounce 1.4s infinite ease-in-out both;
+}
+.dots span:nth-child(1){animation-delay:-.32s}
+.dots span:nth-child(2){animation-delay:-.16s}
+@keyframes bounce{0%,80%,100%{transform:scale(0)}40%{transform:scale(1)}}
+
+/* ========== 响应式 ========== */
+@media(min-width:600px){
+  .main{max-width:560px;margin:0 auto}
+  .bottomnav{max-width:560px;margin:0 auto;width:100%}
+}
+</style>
+</head>
+<body>
+
+<!-- 顶部 -->
+<div class="topbar">
+  <div class="logo">🎧 小展听书</div>
+  <div class="env" id="envInfo">检测中...</div>
+</div>
+
+<!-- 主内容 -->
+<div class="main" id="main">
+
+  <!-- 🏠 推荐页 -->
+  <div class="page active" id="pageHome">
+    <!-- 奇喵君专属大横幅（最显眼位置） -->
+    <div class="qmbanner">
+      <div class="qmbadge">⭐ 独家推荐</div>
+      <h2>🐱 奇喵宇宙故事大全</h2>
+      <p>13部奇喵君经典少儿奇幻故事，成长、勇气、友情、冒险——鱼航员必听！</p>
+      <button class="qmbtn" id="btnEnterQM" type="button">🎧 进入奇喵宇宙 →</button>
+      <div class="qmstats">
+        <span><strong>13</strong> 部作品</span>
+        <span><strong>500万+</strong> 鱼航员</span>
+        <span><strong>1949+</strong> 集内容</span>
+      </div>
+    </div>
+
+    <!-- 奇喵宇宙作品展示区 -->
+    <div class="qmuniverse" id="qmUniverse">
+      <div class="sec-title">
+        <h3>🐱 奇喵宇宙 · 全部作品</h3>
+        <a href="#" id="btnCollapseQM">收起</a>
+      </div>
+      <div class="qmgrid" id="qmGrid"></div>
+    </div>
+
+    <!-- 奇喵作品详情区 -->
+    <div class="qmdetail" id="qmDetail"></div>
+
+    <div class="sec-title"><h3>🔥 热门推荐</h3><a href="#" data-nav="lib">查看全部</a></div>
+    <div class="hscroll" id="hotScroll"></div>
+
+    <div class="sec-title"><h3>📂 分类浏览</h3></div>
+    <div class="caps" id="catCaps"></div>
+
+    <div class="sec-title"><h3>⭐ 精选书单</h3></div>
+    <div class="grid" id="gridLib"></div>
+
+    <div class="sec-title"><h3>🤖 AI 推荐</h3><a href="#" id="btnRefreshAI">换一批</a></div>
+    <div id="aiRecs"></div>
+  </div>
+
+  <!-- 📚 文库页 -->
+  <div class="page" id="pageLib">
+    <div class="searchbox">
+      <input type="text" id="libSearch" placeholder="🔍 搜索文章、作品、作者...">
+      <button type="button" id="btnLibSearch">搜索</button>
+    </div>
+    <div class="caps" id="libCats"></div>
+    <div id="libList"></div>
+  </div>
+
+  <!-- ⭐ 收藏页 -->
+  <div class="page" id="pageFav">
+    <div class="tabbar">
+      <button type="button" class="active" data-favtab="fav">⭐ 我的收藏</button>
+      <button type="button" data-favtab="hist">🕐 收听记录</button>
+    </div>
+    <div id="favList"></div>
+  </div>
+
+  <!-- 🤖 AI 问问页 -->
+  <div class="page" id="pageAI">
+    <div class="searchbox">
+      <input type="text" id="aiInput" placeholder="💬 问 AI 任何问题，或搜索文章...">
+      <button type="button" id="btnAISend">发送</button>
+    </div>
+    <div class="quickbar" id="quickBar"></div>
+    <div class="chatbox" id="chatBox"></div>
+  </div>
+
+  <!-- ❓ 帮助页 -->
+  <div class="page" id="pageHelp">
+    <div class="help-search">
+      <input type="text" id="helpSearch" placeholder="🔍 搜索问题...">
+    </div>
+    <div id="helpList"></div>
+  </div>
+
+</div>
+
+<!-- 迷你播放条 -->
+<div class="miniplayer" id="miniPlayer">
+  <div class="mcov" id="miniCov">📖</div>
+  <div class="minfo">
+    <div class="mtit" id="miniTitle">未播放</div>
+    <div class="mpro" id="miniPro">0 / 0</div>
+  </div>
+  <button type="button" class="mbtn" id="btnMiniPlay">▶</button>
+  <button type="button" class="mbtn" id="btnMiniExpand" style="margin-left:6px;background:var(--card2)">⤢</button>
+</div>
+
+<!-- 底部导航 -->
+<div class="bottomnav" id="bottomNav">
+  <button type="button" class="navbtn active" data-page="pageHome"><span class="ico">🏠</span>推荐</button>
+  <button type="button" class="navbtn" data-page="pageLib"><span class="ico">📚</span>文库</button>
+  <button type="button" class="navbtn" data-page="pageFav"><span class="ico">⭐</span>收藏</button>
+  <button type="button" class="navbtn" data-page="pageAI"><span class="ico">🤖</span>问问</button>
+  <button type="button" class="navbtn" data-page="pageHelp"><span class="ico">❓</span>帮助</button>
+</div>
+
+<!-- 播放器弹窗 -->
+<div class="player" id="player">
+  <div class="ptop">
+    <button type="button" class="pclose" id="btnClosePlayer" aria-label="关闭播放器">✕</button>
+    <span class="pspeed" id="pSpeedLabel">1.0x</span>
+    <button type="button" class="pclose" id="btnClosePlayer2" aria-label="关闭播放器" style="visibility:hidden">✕</button>
+  </div>
+  <div class="pbody">
+    <div class="pcover" id="pCover">📖</div>
+    <div class="ptitle" id="pTitle">未播放</div>
+    <div class="pauthor" id="pAuthor"></div>
+    <div class="pcur" id="pCurText"></div>
+    <div class="pbar" id="pBar"><div class="pfill" id="pFill"></div></div>
+    <div class="pctrls">
+      <button type="button" id="btnPrev" aria-label="上一段">⏮</button>
+      <button type="button" class="playbtn" id="btnPlay" aria-label="播放/暂停">▶</button>
+      <button type="button" id="btnNext" aria-label="下一段">⏭</button>
+    </div>
+  </div>
+  <div class="pbottom">
+    <div class="pvoice">
+      <label>🎙 选择语音</label>
+      <select id="voiceSelect" aria-label="选择语音"></select>
+    </div>
+    <div class="pspeedrow">
+      <label>语速</label>
+      <input type="range" id="speedRange" min="0.5" max="2.5" step="0.1" value="1" aria-label="语速调节">
+      <span id="speedVal">1.0</span>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+/* =========================================================
+   配置区
+   ========================================================= */
+const CONFIG = {
+  AI_API_URL: 'https://api.llm7.io/v1/chat/completions',
+  AI_API_KEY: 'unused',
+  AI_MODEL:    'default',
+  TTS_URL:     '',
+  TTS_METHOD:  'POST',
+  TTS_BODY:    null,
+  TTS_HEADERS: {},
+  TTS_EXTRACT: null,
+};
+
+/* =========================================================
+   奇喵宇宙故事大全（13部核心作品 · 完整版）
+   ========================================================= */
+const QIMIAO_UNIVERSE = [
+  {
+    id:'qm001', title:'猫小九历险记', cat:'奇喵宇宙', author:'奇喵君故事团队',
+    cover:'🐱', color:'linear-gradient(135deg,#f59e0b,#ef4444)',
+    status:'done', statusText:'已完结', eps:'2000+集',
+    icon:'🐱',
+    tags:['成长','冒险','热血','猫族'],
+    desc:'土猫部落的小土猫猫小九一直被人欺负和嘲笑，直到一颗神秘的石珠改变了他的一切。从天门云梯到大暮临天，从中州郡到天外天，从烈日残阳到无尽星河——猫小九一路披荆斩棘、击败对手，最终成为猫族最强战神。',
+    content:'土猫部落里，猫小九是被嘲笑的小可怜。修炼一年，不到一星武者。族长摇头，旁人讥笑："就你也配跟白灵站在一起？"猫墨挑战他："你敢接受我的挑战吗？""我接受！"猫小九咬牙。从一颗神秘石珠开始，他的命运彻底改变。天门云梯上，他一鸣惊人。大暮临天中，他浴血奋战。中州郡篇，他名震四方。天外天篇，他直面最强对手。烈日残阳下，他领悟了武道的真谛。无尽星河里，他成为了传说。猫小九的故事告诉我们：出身不能决定一切，坚持和勇气才是真正的力量。'
+  },
+  {
+    id:'qm002', title:'猫天一的英雄之路', cat:'奇喵宇宙', author:'奇喵君故事团队',
+    cover:'🦸', color:'linear-gradient(135deg,#7c3aed,#06b6d4)',
+    status:'done', statusText:'已完结', eps:'1784集',
+    icon:'🦸',
+    tags:['英雄','异能','拯救世界','兽人'],
+    desc:'兰格星球天枢岛雏英学院，无异能者猫天一在暗影入侵、异兽横行的时代，不惧重重阻拦，一心成为职业英雄。当他触及世界背后的可怕阴谋时，毅然肩负起拯救世界的使命。',
+    content:'暗影入侵，异兽横行。兰格星球上的兽人逐渐觉醒异能，撑起短暂的和平时光。可看似前景光明的背后，隐藏着一个可怕的阴谋。猫天一，一个没有异能的少年，在雏英学院就读四年级。他被嘲笑、被质疑、被排挤，却从未放弃成为英雄的梦想。当暗影侵蚀世界，当阴谋浮出水面，当所有人都在逃命——猫天一站了出来。"纵然无法觉醒又如何，这是属于我的英雄之路！"从雏英学院到暗影深渊，从无名少年到救世英雄，猫天一用行动证明：英雄不是靠天赋，而是靠选择。'
+  },
+  {
+    id:'qm003', title:'猫四月与精灵传说', cat:'奇喵宇宙', author:'奇喵君故事团队',
+    cover:'🧚', color:'linear-gradient(135deg,#ec4899,#8b5cf6)',
+    status:'done', statusText:'已完结', eps:'1618集',
+    icon:'🧚',
+    tags:['魔法','精灵','成长','友情'],
+    desc:'兰梦大陆，金发少女猫四月在觉醒仪式上获得灰色法球被退学，以10级魔法学徒身份重返校园，与伙伴们揭开父亲失踪之谜和灰色法球背后的巨大危机。',
+    content:'兰梦大陆，兽人与魔兽共存的世界。十岁的觉醒仪式上，每个孩子会获得一个法球，孵化后觉醒伴生精灵。猫四月觉醒的却是一个可怕的灰色法球。学院退学了她，同学嘲笑她。但猫四月没有灰心。她以10级魔法学徒的身份，硬生生杀回了尘心初级学院。兔小雅、猫星宇、兔天骄、鹿芊芊——伙伴们一路相伴。光明魔法篇，她初露锋芒。群星闪耀篇，她名动天下。亡灵魔法篇，她直面内心最深的恐惧。当灰色法球的秘密终于揭开，当父亲失踪的真相大白于天下，猫四月站在了拯救兰梦大陆的最前线。"我是，猫四月。"'
+  },
+  {
+    id:'qm004', title:'猫七夜之御龙少年', cat:'奇喵宇宙', author:'奇喵君故事团队',
+    cover:'🐉', color:'linear-gradient(135deg,#1e40af,#06b6d4)',
+    status:'done', statusText:'已完结', eps:'1400+集',
+    icon:'🐉',
+    tags:['御兽','龙族','冒险','九州大陆'],
+    desc:'九州大陆是神奇的御兽世界，猫七夜父亲被抓走，留给他一本《契约图集》。他意外走上契约师道路，在乱世中保护家人朋友，对抗机械族。',
+    content:'九州大陆，兽人可以与超凡生物签订契约，使其成为契约兽。生在乱世中的猫七夜，父亲被抓走，只留给他一本《契约图集》。他意外走上了契约师的道路。第一只契约兽，是一头弱小的幼龙。所有人都嘲笑他："就这？这也配叫契约兽？"猫七夜没有放弃。他带着幼龙修炼、战斗、成长。幼龙逐渐觉醒，展露出远古龙族的血脉。当机械族入侵，当九州大陆陷入战火，当黑暗笼罩大地——猫七夜骑着巨龙从天而降。"我是猫七夜，这是我的伙伴，也是我的骄傲。"'
+  },
+  {
+    id:'qm005', title:'猫不二之机甲传说', cat:'奇喵宇宙', author:'奇喵君故事团队',
+    cover:'🤖', color:'linear-gradient(135deg,#475569,#0f172a)',
+    status:'done', statusText:'已完结', eps:'1785集',
+    icon:'🤖',
+    tags:['机甲','太空','热血','科幻'],
+    desc:'茫茫太空是怪兽的天堂，也是机甲师的热血战场。猫不二纵横太空，从懦弱少年成长为守护家园的机甲传奇。',
+    content:'茫茫太空，是怪兽肆意狂欢的天堂，也是机甲师抛洒热血的战场。什么是强者？是纵横无敌的至尊机甲，还是拥有威震八荒的意能？猫不二曾经只是一个害怕战斗的少年。第一次坐进机甲驾驶舱，他的手在发抖。怪兽袭来，同伴倒下，他闭上眼扣下扳机——命中了。从那一刻起，猫不二不再害怕。征途之始篇，他学会了战斗。群星冉冉篇，他找到了信念。命运洪流篇，他直面命运。圣雪灵晶篇，他超越了自我。家族纷争篇，他守护了所爱。不管是坦途大道还是泥泞小路，猫不二，决不退缩！'
+  },
+  {
+    id:'qm006', title:'猫三丰降妖记', cat:'奇喵宇宙', author:'奇喵君故事团队',
+    cover:'🐾', color:'linear-gradient(135deg,#10b981,#047857)',
+    status:'done', statusText:'已完结', eps:'1200+集',
+    icon:'🐾',
+    tags:['仙侠','降妖','搞笑','成长'],
+    desc:'猫三丰搞笑救世界，妖王都被整懵了。一个看似不正经的猫少年，却有着最纯正的侠义之心。',
+    content:'猫三丰是个看起来不太正经的猫少年。他爱偷懒，爱耍嘴皮子，看起来一点都不像能拯救世界的人。但当他拿起那把锈迹斑斑的降妖剑，当他念出那句古老的咒语，所有人都愣住了。"我说，你能不能别笑了，我们是在打妖怪。"同伴无奈地说。"笑一笑嘛，妖怪也是要面子的。"猫三丰嘻嘻哈哈。可当真正的危机降临，当妖王现出真身，当世界濒临毁灭——猫三丰收起了笑容。他的剑，比任何人都快。他的心，比任何人都坚定。妖王被他整懵了："你到底是来降妖的还是来搞笑的？""都是。"猫三丰认真地说，"因为笑着面对恐惧，才是最大的勇气。"'
+  },
+  {
+    id:'qm007', title:'猫五灵的穿梭冒险', cat:'奇喵宇宙', author:'奇喵君故事团队',
+    cover:'🌌', color:'linear-gradient(135deg,#7c3aed,#ec4899)',
+    status:'done', statusText:'已完结', eps:'1000+集',
+    icon:'🌌',
+    tags:['时空穿梭','多维世界','冒险','科幻'],
+    desc:'为救同学闯入异界，多维世界的神奇冒险。猫五灵在错乱时空中寻找回家的路。',
+    content:'猫五灵只是想救一个同学。结果一脚踩进了时空裂缝，来到了一个完全陌生的世界。这里有漂浮的城市、倒流的时间、会说话的影子。为了寻找回家的路，也为了找到失散的同学们，猫五灵开始了穿越维度的冒险。每一个世界都有不同的规则，每一次穿梭都可能迷失。但猫五灵没有放弃。他像一个孩子般好奇，又像一个旅人般认真。当他终于集齐了所有碎片，当他站在时空的尽头回望来路——他发现自己已经不再是那个胆小怕事的学生了。'
+  },
+  {
+    id:'qm008', title:'猫六川的错乱时空', cat:'奇喵宇宙', author:'奇喵君故事团队',
+    cover:'⏳', color:'linear-gradient(135deg,#f59e0b,#dc2626)',
+    status:'done', statusText:'已完结', eps:'900+集',
+    icon:'⏳',
+    tags:['时间','时空错乱','奇幻','悬疑'],
+    desc:'猫六川管理时间，像孩子般好奇又认真。当时间线开始崩塌，他必须修复历史的裂痕。',
+    content:'时间是可以被管理的——至少猫六川是这么认为的。他拥有一块神奇的手表，可以暂停、倒流、快进时间。本来他只是用它来多睡五分钟、多玩一会儿游戏。直到有一天，时间线开始崩塌。过去和未来交织在一起，历史被改写，现实变得支离破碎。猫六川发现，他的手表不是玩具，而是维持时间秩序的最后一道防线。他必须穿越不同的时间节点，修复每一个裂痕。像一个修理工，又像一个守护者。当一切归于平静，猫六川擦了擦汗："下次，能不能别把时间搞坏？"'
+  },
+  {
+    id:'qm009', title:'猫八两之风云传说', cat:'奇喵宇宙', author:'奇喵君故事团队',
+    cover:'⚔️', color:'linear-gradient(135deg,#dc2626,#7c2d12)',
+    status:'done', statusText:'已完结+实体书', eps:'1500+集',
+    icon:'⚔️',
+    tags:['仙侠','武侠','山村孤儿','经典'],
+    desc:'九大宗门撑起中州傲骨，山村孤儿猫八两闯入辽阔壮丽的幻想世界，追寻梦想。实体书卖爆。',
+    content:'狂风必摧秀林木，枪枪只打出头鸟。唯有深藏功与名，方可稳中寻大道。猫八两，一个山村的穷苦孤儿，却一头闯进了辽阔壮丽的幻想世界。九大宗门撑起中州傲骨，南方是波谲诡异的国度，北方有魔宗藏匿于皑皑雪山之巅，东海之上仙岛星罗棋布，西方有神稳坐灵山。斩妖除魔篇，他初入江湖。扶摇剑宗篇，他拜入师门。九霄云起篇，他名震天下。南蛮妖国篇，他深入虎穴。猫八两没有惊人的天赋，没有显赫的家世，他只有一颗谨慎而坚定的心。"我猫八两，不过是想在这光怪陆离的世界里，找到属于自己的道。"'
+  },
+  {
+    id:'qm010', title:'机甲少年金小鳞', cat:'奇喵宇宙', author:'奇喵君故事团队',
+    cover:'🦾', color:'linear-gradient(135deg,#0891b2,#1e40af)',
+    status:'done', statusText:'已完结', eps:'1200+集',
+    icon:'🦾',
+    tags:['机甲','校园','逆袭','热血'],
+    desc:'史上最低的协同率，无法契合的机甲。金小鳞从懦夫变战士，用实力打脸偏见。',
+    content:'史上最低的协同率，无法契合的机甲，意外背上的"懦夫"称号。金小鳞深受打击，心灰意冷。二十年和平下，暗流再度涌动，蛰伏的野心家蠢蠢欲动。深渊底部沉睡的"神"，颠覆世界的邪恶计划——平静校园生活不断被打破。金小鳞，一个普通的少年，该何去何从？他选择了站起来。学院篇，他从零开始。协同率从最低到最高，机甲从拒绝到认可。当战争来临，当敌人来袭，当所有人都在看他——金小鳞笑了："你们说我不行？那我就证明给你们看。"'
+  },
+  {
+    id:'qm011', title:'狐拾一之异界神域', cat:'奇喵宇宙', author:'奇喵君故事团队',
+    cover:'🦊', color:'linear-gradient(135deg,#fbbf24,#f59e0b)',
+    status:'done', statusText:'已完结', eps:'1300+集',
+    icon:'🦊',
+    tags:['神明','转世','异界','深刻'],
+    desc:'戴斗笠的狐耳少年走遍天下，最终被世人遗忘。神明转世的纠结与寻找自我的旅程。',
+    content:'狐拾一戴着一顶旧斗笠，背着一把断剑，走遍了整个异界神域。他是神明转世，却不愿承认。他是拯救世界的英雄，却只想当个普通人。阴阳行者篇，他学会了阴阳之力。不灭神明篇，他面对了自己的过去。当真相大白，当神域崩塌，当所有人都期待他站出来——狐拾一摘下了斗笠。"我不想当神。我只想做狐拾一。"可世界需要的，恰恰是他最不想成为的那个人。'
+  },
+  {
+    id:'qm012', title:'龙极月之超级进化', cat:'奇喵宇宙', author:'奇喵君故事团队',
+    cover:'🐲', color:'linear-gradient(135deg,#059669,#0d9488)',
+    status:'done', statusText:'已完结', eps:'1100+集',
+    icon:'🐲',
+    tags:['进化','骑士','法师','身世之谜'],
+    desc:'想当骑士却成了法师，龙极月在身世谜团中寻找真正的自己。',
+    content:'龙极月从小想当骑士。他练剑、骑马、穿着厚重的铠甲在训练场上挥汗如雨。可命运给了他一个玩笑——他觉醒的竟然是法师天赋。不能当骑士了？那就当最强的法师。白石领篇，他踏入魔法学院。从零开始学习法术，被嘲笑、被排挤、被质疑。但龙极月没有放弃。骑士的意志加上法师的智慧，让他走出了一条前所未有的路。当身世之谜揭开，当古老的血脉觉醒，当世界需要他的时候——龙极月握紧法杖："我是骑士，也是法师。我是龙极月。"'
+  },
+  {
+    id:'qm013', title:'源力少年龙不器', cat:'奇喵宇宙', author:'奇喵君故事团队',
+    cover:'💥', color:'linear-gradient(135deg,#b91c1c,#7c2d12)',
+    status:'ongoing', statusText:'暂停更新', eps:'234集',
+    icon:'💥',
+    tags:['异能','混沌','学院','新作'],
+    desc:'父母失踪的贫嘴少年龙不器，身负混沌之种，在异能觉醒的世界中修炼变强，创造奇迹。',
+    content:'这是一个异能觉醒的世界。异兽横生，灾厄潜行，暗流涌动。身负混沌种的少年龙不器，睁眼看到这个世界。他的父母不幸失踪，留给他的是一个谜团和一颗混沌之种。学院、城市、裂隙、荒原；源种、灾厄、异兽、邪神——当燃烧的熔火坠世，灾厄降临，背负战刀的少年平静地从光影走向黑暗。龙不器贫嘴、爱开玩笑、看起来不太靠谱。但当他认真起来，当混沌之种在他体内觉醒，当黑暗中有星辰闪耀——所有人都知道，这个少年不简单。帝国学院篇，他初露锋芒。'
+  },
+];
+
+/* =========================================================
+   预设文库（经典文学 + 科普 + 历史）
+   ========================================================= */
+const LIBRARY = [
+  { id:'lib001', title:'小王子（节选）', cat:'文学', author:'安托万·德·圣-埃克苏佩里',
+    cover:'👑', color:'#7c5cff',
+    content:'如果你驯服了我，我们就彼此需要了。对我而言，你就是举世无双的；对你而言，我也是独一无二的。人们早已忘记了这个道理，但你不该忘记。你要永远为你驯服的东西负责。\n\n星星发亮是为了让每一个人有一天都能找到属于自己的星星。当你晚上仰望星空时，因为我住在其中一颗星星上，因为我就在其中一颗星星上笑，你会觉得所有的星星都在笑。\n\n所有的大人都曾经是小孩，虽然只有少数人记得。' },
+  { id:'lib002', title:'老人与海（节选）', cat:'文学', author:'欧内斯特·海明威',
+    cover:'🎣', color:'#06d6a0',
+    content:'一个人可以被毁灭，但不能被打败。他身上的一切都显得古老，除了那双眼睛，它们像海水一样蓝，充满着欢乐。\n\n大鱼在水下继续游着，老人紧紧拉着钓索，背靠在木船板上。他知道鱼一定很累，而他自己也一样筋疲力尽。但人不是为失败而生的，他说，一个人可以被毁灭，但不能被打败。' },
+  { id:'lib003', title:'将进酒', cat:'文学', author:'李白',
+    cover:'🍶', color:'#ef476f',
+    content:'君不见黄河之水天上来，奔流到海不复回。君不见高堂明镜悲白发，朝如青丝暮成雪。人生得意须尽欢，莫使金樽空对月。天生我材必有用，千金散尽还复来。\n\n烹羊宰牛且为乐，会须一饮三百杯。岑夫子，丹丘生，将进酒，杯莫停。与君歌一曲，请君为我倾耳听。\n\n古来圣贤皆寂寞，惟有饮者留其名。陈王昔时宴平乐，斗酒十千恣欢谑。五花马，千金裘，呼儿将出换美酒，与尔同销万古愁。' },
+  { id:'lib004', title:'三体·黑暗森林', cat:'科幻', author:'刘慈欣',
+    cover:'🚀', color:'#118ab2',
+    content:'宇宙就是一座黑暗森林，每个文明都是带枪的猎人，像幽灵般潜行于林间，轻轻拨开挡路的树枝，竭力不让脚步发出一点儿声音。\n\n他必须小心，因为林中到处都有与他一样潜行的猎人。如果他发现了别的生命，不管是不是猎人，能做的只有一件事：开枪消灭之。在这片森林中，他人就是地狱。' },
+  { id:'lib005', title:'银河系漫游指南', cat:'科幻', author:'道格拉斯·亚当斯',
+    cover:'🌌', color:'#7209b7',
+    content:'银河系漫游指南封面上用大而友善的字母写着"不要恐慌"四个字。地球被沃贡人摧毁了，因为要在它所在的位置修建一条超空间旁路。\n\n答案是42。这是一台名叫"深思"的超级计算机用了七百五十万年计算出来的终极答案。但问题是——问题到底是什么？' },
+  { id:'lib006', title:'福尔摩斯·红发会', cat:'悬疑', author:'阿瑟·柯南·道尔',
+    cover:'🔍', color:'#f77f00',
+    content:'我的名字是杰贝兹·威尔逊，我做小典当生意。几天前，我的助手告诉我一个奇怪的消息：红发会正在招募红发男性会员，每周只需在办公室抄写百科全书，就能得到四英镑的报酬。\n\n福尔摩斯听完，笑了。他早就知道这是一起精心策划的银行盗窃案——罪犯利用红发会转移注意力的同时，在地下挖了一条通往银行金库的隧道。' },
+  { id:'lib007', title:'盗梦空间', cat:'悬疑', author:'电影剧本改编',
+    cover:'🌀', color:'#560bad',
+    content:'梦境可以共享。科布是一个经验丰富的小偷，他的专长不是偷取实体财物，而是潜入别人的梦境，窃取潜意识里最隐秘的想法。\n\n这一次，他接到了一个反向任务：不是窃取，而是植入。要在目标人物的潜意识深处种下一颗想法，让他自己认为这是他自己产生的念头。' },
+  { id:'lib008', title:'小狐狸的红斗篷', cat:'童话', author:'佚名',
+    cover:'🦊', color:'#e63946',
+    content:'从前有一只小狐狸，她有一条毛茸茸的大尾巴和一件红斗篷。红斗篷是奶奶织的，用的是秋天最后一片枫叶的颜色。\n\n她向蓝鸟借了一根羽毛，向天空借了一块蓝色，向湖泊借了一片倒影。织啊织啊，围巾织好了，比她想象的还要蓝。' },
+  { id:'lib009', title:'宇宙的尺度', cat:'科普', author:'改编自卡尔·萨根',
+    cover:'🔭', color:'#023e8a',
+    content:'如果你把宇宙的历史压缩成一年，那么银河系形成于五月份，地球诞生于九月中旬，生命出现在十月底，恐龙在十二月二十六日灭绝，而人类所有的文明史，只占了最后十四秒。\n\n我们生活在一颗小小的蓝色沙粒上。我们是宇宙认识自己的一种方式。你是由星尘构成的，你的故事就是宇宙的故事。' },
+  { id:'lib010', title:'如何用 AI 写文章', cat:'科普', author:'小展',
+    cover:'📝', color:'#2a9d8f',
+    content:'用 AI 写文章的核心是提示词。一个好的提示词包含四个要素：角色、任务、约束、格式。\n\n多轮对话比一次成型效果好。先让 AI 出大纲，你提修改意见，再让它展开每个部分。记住，AI 是合作者，不是替代者。' },
+  { id:'lib011', title:'长城两千年', cat:'历史', author:'改编自史料',
+    cover:'🏯', color:'#9b2226',
+    content:'长城不是一道单独的墙，而是一个立体的防御体系。它由城墙、烽火台、关隘、堡寨组成，绵延两万多公里，跨越两千多年的历史。\n\n烽火台是古代最快的通信网络。敌人来犯，白天燃烟，夜晚举火，消息一天之内可以从山海关传到长安。' },
+  { id:'lib012', title:'孙子兵法·计篇', cat:'历史', author:'孙武',
+    cover:'⚔️', color:'#495057',
+    content:'兵者，国之大事，死生之地，存亡之道，不可不察也。故经之以五事，校之以计，而索其情：一曰道，二曰天，三曰地，四曰将，五曰法。\n\n道者，令民与上同意也。将者，智、信、仁、勇、严也。凡此五者，将莫不闻，知之者胜，不知者不胜。' },
+];
+
+/* =========================================================
+   帮助 FAQ 数据（含奇喵君相关问题）
+   ========================================================= */
+const HELP_DATA = [
+  { q:'奇喵君故事有哪些？', a:'本应用收录了奇喵宇宙全部13部核心作品：猫小九历险记、猫天一的英雄之路、猫四月与精灵传说、猫七夜之御龙少年、猫不二之机甲传说、猫三丰降妖记、猫五灵的穿梭冒险、猫六川的错乱时空、猫八两之风云传说、机甲少年金小鳞、狐拾一之异界神域、龙极月之超级进化、源力少年龙不器。在推荐页顶部即可看到。' },
+  { q:'猫小九历险记讲了什么？', a:'猫小九是土猫部落里被嘲笑的小土猫，直到一颗神秘石珠改变了他的命运。他从天门云梯一路闯到无尽星河，最终成为猫族最强战神。全篇2000+集，是奇喵宇宙的奠基之作。' },
+  { q:'搜索功能在哪里？', a:'在顶部搜索框输入关键词，点击搜索按钮。系统会先搜索本地文库（含13部奇喵作品），没找到就让 AI 为你生成相关内容。' },
+  { q:'怎么收藏文章？', a:'在文库或推荐页，点文章卡片上的☆按钮即可收藏。收藏后可在底部「⭐ 收藏」标签查看。' },
+  { q:'朗读功能怎么用？', a:'点任意文章卡片上的▶按钮，或打开播放器后点中间的播放键。支持暂停、上下段跳转、语速调节。' },
+  { q:'为什么我的浏览器不能朗读？', a:'朗读功能依赖浏览器原生的语音合成接口。Chrome、Edge、三星浏览器支持最好。微信内置浏览器和部分小米浏览器可能不支持，建议用 Chrome 打开。' },
+  { q:'语速怎么调？', a:'打开播放器，底部有语速滑块，范围 0.5x 到 2.5x。也可以点播放器顶部的倍速标签循环切换。' },
+  { q:'AI 问问能干什么？', a:'可以聊天、搜索文章、写故事、写诗、翻译、解释概念。试试输入"写一篇关于星空的科幻短篇"或"给我讲讲猫天一的故事"。' },
+  { q:'怎么让 AI 帮我写文章听？', a:'在「🤖 AI问问」页面输入"写一篇关于XX的文章"或"写一首关于XX的诗"，AI 生成后点▶即可朗读。' },
+  { q:'收听记录会保存吗？', a:'会的。每篇文章的播放进度会自动保存到本地，下次打开继续从上次的位置朗读。最多保存 20 条记录。' },
+  { q:'怎么切换语音？', a:'播放器底部有「选择语音」下拉框，列出当前浏览器可用的所有中文语音。不同语音效果差异很大，可以多试试。' },
+  { q:'这个应用需要联网吗？', a:'本地 12 篇经典文章 + 13 部奇喵作品简介离线可用。AI 功能、AI 搜索、AI 推荐需要联网。' },
+  { q:'怎么打包成 APK？', a:'用 WebToApp 等手机端打包工具，导入本 HTML 文件，引擎选「系统 WebView」，构建即可。' },
+  { q:'鱼航员是什么？', a:'鱼航员是奇喵君故事粉丝的统称。因为在奇喵宇宙中，鱼是智慧与勇气的象征。500万+鱼航员都在追更奇喵故事！' },
+];
+
+/* =========================================================
+   AI 功能指引关键词匹配
+   ========================================================= */
+const FUNC_GUIDE = [
+  { keys:['奇喵','猫小九','猫天一','猫四月','猫七夜','猫不二','猫三丰','猫五灵','猫六川','猫八两','金小鳞','狐拾一','龙极月','龙不器','鱼航员'], ans:'🐱 奇喵宇宙全部13部作品都在推荐页顶部！点开即可查看详情、朗读简介。包括猫小九历险记、猫天一的英雄之路等经典作品。' },
+  { keys:['收藏','星标','喜欢','保存'], ans:'💡 收藏功能在「📚 文库」页面。每篇文章右侧有一个☆按钮，点击即可收藏。收藏后可在底部「⭐ 收藏」标签查看。' },
+  { keys:['搜索','查找','找文章'], ans:'🔍 搜索框在「📚 文库」页面顶部。输入关键词即可搜索，找不到的内容会让 AI 帮你生成。' },
+  { keys:['语速','倍速','快慢','速度'], ans:'⚡ 语速调节在播放器底部，有滑块可以拖动（0.5x~2.5x）。也可以点播放器顶部的倍速标签循环切换常用倍速。' },
+  { keys:['记录','历史','上次','进度'], ans:'🕐 收听记录自动保存在「⭐ 收藏」页面的「🕐 收听记录」标签里，最多 20 条，含播放进度百分比。' },
+  { keys:['AI','生成','写','创作','问问'], ans:'🤖 AI 功能在底部「🤖 AI问问」页面。可以聊天、搜索文章、写故事、写诗。试试"给我讲讲猫天一的故事"。' },
+  { keys:['播放','朗读','听','念','TTS','语音'], ans:'▶ 朗读功能：点文章卡片上的▶按钮，或打开播放器点中间的大播放键。确保你用的是 Chrome 等支持语音合成的浏览器。' },
+  { keys:['分类','类别'], ans:'📂 分类筛选在「📚 文库」页面搜索框下方，有文学、科幻、悬疑、童话、科普、历史、奇喵宇宙七个分类胶囊。' },
+  { keys:['帮助','问题','怎么','教程'], ans:'❓ 帮助中心在底部「❓ 帮助」页面，有14条常见问题（含奇喵君专题）。也可以直接问我"XX功能在哪里"。' },
+  { keys:['推荐','首页','热门','主页'], ans:'🏠 推荐页是底部第一个「🏠 推荐」标签，顶部就是奇喵宇宙专区 + 热门横滑 + 分类浏览 + 精选书单。' },
+  { keys:['APK','打包','安装','手机'], ans:'📱 打包 APK 推荐用 WebToApp（手机端工具），导入 HTML 后引擎选「系统 WebView」，构建即可。' },
+  { keys:['语音','声音','发音人','voice'], ans:'🎙 语音选择在播放器底部下拉框，列出浏览器所有可用中文语音。不同语音差异大，多试几个。' },
+];
+
+/* =========================================================
+   全局状态
+   ========================================================= */
+const state = {
+  currentPage: 'pageHome',
+  favTab: 'fav',
+  libCat: '全部',
+  searchKw: '',
+  player: {
+    article: null,
+    segs: [],
+    idx: 0,
+    isPaused: false,
+    rate: 1.0,
+    useCloudTTS: false,
+  },
+  chat: [],
+  ttsReady: false,
+  voices: [],
+  qmExpanded: true,
+  qmCurrentDetail: null,
+};
+
+/* =========================================================
+   工具函数
+   ========================================================= */
+const $ = (id) => document.getElementById(id);
+const ce = (tag, attrs={}, children=[]) => {
+  const el = document.createElement(tag);
+  Object.entries(attrs).forEach(([k,v]) => {
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k === 'html') el.innerHTML = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v);
+  });
+  children.forEach(c => { if (c) el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+  return el;
+};
+const escapeHtml = (s) => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const showToast = (msg) => {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+};
+const splitText = (text) => {
+  if (!text) return [];
+  const parts = text.match(/[^。！？\n]{1,180}[。！？\n]?/g) || [text];
+  return parts.map(s => s.trim()).filter(s => s.length > 0);
+};
+const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+const safeStorageGet = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
+const safeStorageSet = (key, val) => { try { localStorage.setItem(key, JSON.stringify(val)); } catch {} };
+
+/* =========================================================
+   环境检测
+   ========================================================= */
+function detectEnv() {
+  const env = $('envInfo');
+  const ua = navigator.userAgent;
+  let kernel = 'Unknown';
+  if (/Edg\//.test(ua)) kernel = 'Edge';
+  else if (/Chrome\//.test(ua)) kernel = 'Chrome';
+  else if (/Firefox\//.test(ua)) kernel = 'Firefox';
+  else if (/Safari\//.test(ua)) kernel = 'Safari';
+  else if (/MiuiBrowser/.test(ua)) kernel = 'MiuiBrowser';
+  else if (/MicroMessenger/.test(ua)) kernel = 'WeChat';
+
+  const ttsOk = 'speechSynthesis' in window;
+  const ttsText = ttsOk ? '✅ TTS' : '❌ TTS';
+  env.textContent = `${kernel} | ${ttsText}`;
+  state.ttsReady = ttsOk;
+
+  if (!ttsOk && CONFIG.TTS_URL) {
+    state.player.useCloudTTS = true;
+    env.textContent += ' | ☁️ CloudTTS';
+  }
+}
+
+/* =========================================================
+   语音加载
+   ========================================================= */
+function loadVoices() {
+  if (!('speechSynthesis' in window)) return;
+  const voices = speechSynthesis.getVoices();
+  state.voices = voices.filter(v => v.lang.includes('zh') || v.lang.includes('cmn'));
+  const sel = $('voiceSelect');
+  sel.innerHTML = '';
+  if (state.voices.length === 0) {
+    sel.appendChild(ce('option', { value:'0', text:'无可用中文语音' }));
+    return;
+  }
+  state.voices.forEach((v, i) => {
+    sel.appendChild(ce('option', { value:String(i), text:`${v.name} (${v.lang})` }));
+  });
+}
+if ('speechSynthesis' in window) {
+  speechSynthesis.onvoiceschanged = loadVoices;
+}
+
+/* =========================================================
+   页面导航
+   ========================================================= */
+function switchPage(pageId) {
+  document.querySelectorAll('.page').forEach(p => {
+    p.classList.remove('active');
+    if (p.id === 'pageAI') p.style.display = 'none';
+  });
+  const target = $(pageId);
+  if (target) {
+    target.classList.add('active');
+    if (pageId === 'pageAI') target.style.display = 'flex';
+  }
+  document.querySelectorAll('.navbtn').forEach(b => {
+    b.classList.toggle('active', b.dataset.page === pageId);
+  });
+  state.currentPage = pageId;
+  $('main').scrollTop = 0;
+}
+
+/* =========================================================
+   渲染：奇喵宇宙专区
+   ========================================================= */
+function renderQMGrid() {
+  const box = $('qmGrid');
+  box.innerHTML = '';
+  QIMIAO_UNIVERSE.forEach((qm, i) => {
+    const card = ce('div', { class:'qmcarditem', 'data-qmid':qm.id });
+    card.appendChild(ce('div', { class:'qmicon', text:qm.icon }));
+    card.appendChild(ce('h4', { text:qm.title }));
+    const statusClass = qm.status === 'done' ? 'done' : (qm.status === 'ongoing' ? 'ongoing' : 'new');
+    card.appendChild(ce('span', { class:'qmstatus ' + statusClass, text:qm.statusText }));
+    card.appendChild(ce('div', { class:'qmep', text:qm.eps + ' · ' + qm.tags.slice(0,2).join('/') }));
+    const playBtn = ce('button', { type:'button', class:'qmplay', 'aria-label':'播放', text:'▶' });
+    card.appendChild(playBtn);
+    box.appendChild(card);
+  });
+}
+
+function renderQMDetail(qmId) {
+  const qm = QIMIAO_UNIVERSE.find(x => x.id === qmId);
+  if (!qm) return;
+  state.qmCurrentDetail = qmId;
+  const detail = $('qmDetail');
+  detail.innerHTML = '';
+  detail.className = 'qmdetail show';
+
+  const hero = ce('div', { class:'qmhero' });
+  const heroIcon = ce('div', { class:'qmheroicon', text:qm.icon });
+  heroIcon.style.background = qm.color;
+  hero.appendChild(heroIcon);
+
+  const heroInfo = ce('div', { class:'qmheroinfo' });
+  heroInfo.appendChild(ce('h3', { text:qm.title }));
+  const tagsDiv = ce('div', { class:'qmtags' });
+  qm.tags.forEach(t => { tagsDiv.appendChild(ce('span', { class:'qmtag', text:t })); });
+  heroInfo.appendChild(tagsDiv);
+  heroInfo.appendChild(ce('p', { text:qm.author + ' · ' + qm.eps + ' · ' + qm.statusText, style:'font-size:.75rem;color:var(--sub);margin-top:6px' }));
+  hero.appendChild(heroInfo);
+  detail.appendChild(hero);
+
+  detail.appendChild(ce('div', { class:'qmdesc', text:qm.desc }));
+
+  const actions = ce('div', { class:'qmactions' });
+  const playBtn = ce('button', { type:'button', class:'playit', text:'▶ 朗读简介' });
+  const closeBtn = ce('button', { type:'button', class:'closeit', text:'✕ 关闭' });
+  actions.appendChild(playBtn);
+  actions.appendChild(closeBtn);
+  detail.appendChild(actions);
+}
+
+/* =========================================================
+   渲染：推荐页（热门+分类+精选+AI推荐）
+   ========================================================= */
+function renderHot() {
+  const hot = LIBRARY.slice(0, 6);
+  const box = $('hotScroll');
+  box.innerHTML = '';
+  hot.forEach(a => {
+    const card = ce('div', { class:'hcard', 'data-id':a.id });
+    const cov = ce('div', { class:'hcov', text:a.cover });
+    cov.style.background = a.color || 'linear-gradient(135deg,var(--primary),var(--accent))';
+    card.appendChild(cov);
+    const info = ce('div', { class:'hinfo' });
+    info.appendChild(ce('h4', { text:a.title }));
+    info.appendChild(ce('p', { text:a.author }));
+    card.appendChild(info);
+    box.appendChild(card);
+  });
+}
+
+function renderCats() {
+  const cats = ['全部','文学','科幻','悬疑','童话','科普','历史','奇喵宇宙'];
+  const box = $('catCaps');
+  box.innerHTML = '';
+  cats.forEach(c => {
+    const isQM = c === '奇喵宇宙';
+    const cls = 'cap' + (c === '全部' ? ' active' : '') + (isQM ? ' qmcap' : '');
+    box.appendChild(ce('button', { type:'button', class:cls, text:c }));
+  });
+}
+
+function renderGrid() {
+  const box = $('gridLib');
+  box.innerHTML = '';
+  const items = LIBRARY.slice(0, 6);
+  items.forEach(a => {
+    const card = ce('div', { class:'gcard', 'data-id':a.id });
+    const cov = ce('div', { class:'gcov', text:a.cover });
+    cov.style.background = a.color || 'linear-gradient(135deg,var(--primary),var(--accent))';
+    card.appendChild(cov);
+    const info = ce('div', { class:'ginfo' });
+    info.appendChild(ce('h4', { text:a.title }));
+    info.appendChild(ce('p', { text:a.cat + ' · ' + a.author }));
+    card.appendChild(info);
+    box.appendChild(card);
+  });
+}
+
+function renderAIRecs() {
+  const box = $('aiRecs');
+  box.innerHTML = '';
+  const topics = [
+    { t:'猫小九的冒险故事', d:'让 AI 为你续写猫小九新篇章' },
+    { t:'一首关于星空的诗', d:'AI 即兴创作现代诗' },
+    { t:'恐龙灭绝的真相', d:'科普向，适合通勤听' },
+    { t:'猫天一的新冒险', d:'AI 创作奇喵风格新故事' },
+  ];
+  topics.forEach(tp => {
+    const row = ce('div', { class:'airec' });
+    row.appendChild(ce('div', { class:'aicon', text:'🤖' }));
+    const info = ce('div', { class:'ainfo' });
+    info.appendChild(ce('h4', { text:tp.t }));
+    info.appendChild(ce('p', { text:tp.d }));
+    row.appendChild(info);
+    const btn = ce('button', { type:'button', text:'生成' });
+    row.appendChild(btn);
+    box.appendChild(row);
+  });
+}
+
+/* =========================================================
+   渲染：文库页
+   ========================================================= */
+function getAllItems() {
+  // 合并经典文库 + 奇喵作品
+  const qmItems = QIMIAO_UNIVERSE.map(qm => ({
+    id: qm.id,
+    title: qm.title,
+    cat: '奇喵宇宙',
+    author: qm.author,
+    cover: qm.icon,
+    content: qm.content,
+    color: qm.color,
+    eps: qm.eps,
+  }));
+  return LIBRARY.concat(qmItems);
+}
+
+function renderLibList() {
+  const box = $('libList');
+  box.innerHTML = '';
+  let list = getAllItems();
+  if (state.libCat !== '全部') list = list.filter(a => a.cat === state.libCat);
+  if (state.searchKw) {
+    const kw = state.searchKw.toLowerCase();
+    list = list.filter(a => a.title.toLowerCase().includes(kw) || a.author.toLowerCase().includes(kw) || (a.tags && a.tags.join('').toLowerCase().includes(kw)));
+  }
+  if (list.length === 0) {
+    box.appendChild(ce('div', { class:'empty' }, [
+      ce('div', { class:'eico', text:'📭' }),
+      ce('p', { text:'没有找到相关文章' }),
+      ce('small', { text:'试试别的关键词，或让 AI 帮你生成' }),
+    ]));
+    return;
+  }
+  const favs = safeStorageGet('favs') || [];
+  list.forEach(a => {
+    const isFav = favs.includes(a.id);
+    const card = ce('div', { class:'lcard', 'data-id':a.id });
+    const cov = ce('div', { class:'lcov', text:a.cover });
+    if (a.color) cov.style.background = a.color;
+    card.appendChild(cov);
+    const info = ce('div', { class:'linfo' });
+    info.appendChild(ce('h4', { text:a.title }));
+    const subText = a.eps ? a.cat + ' · ' + a.author + ' · ' + a.eps : a.cat + ' · ' + a.author + ' · ' + a.content.length + '字';
+    info.appendChild(ce('p', { text:subText }));
+    card.appendChild(info);
+    const act = ce('div', { class:'lact' });
+    act.appendChild(ce('button', { type:'button', class:'favbtn' + (isFav?' active':''), 'aria-label':'收藏', text:'★' }));
+    act.appendChild(ce('button', { type:'button', 'aria-label':'播放', text:'▶' }));
+    card.appendChild(act);
+    box.appendChild(card);
+  });
+}
+
+function renderLibCats() {
+  const cats = ['全部','文学','科幻','悬疑','童话','科普','历史','奇喵宇宙'];
+  const box = $('libCats');
+  box.innerHTML = '';
+  cats.forEach(c => {
+    const isQM = c === '奇喵宇宙';
+    const cls = 'cap' + (state.libCat === c ? ' active' : '') + (isQM ? ' qmcap' : '');
+    box.appendChild(ce('button', { type:'button', class:cls, text:c }));
+  });
+}
+
+/* =========================================================
+   渲染：收藏页
+   ========================================================= */
+function renderFav() {
+  const box = $('favList');
+  box.innerHTML = '';
+  const allItems = getAllItems();
+  if (state.favTab === 'fav') {
+    const favs = safeStorageGet('favs') || [];
+    if (favs.length === 0) {
+      box.appendChild(ce('div', { class:'empty' }, [
+        ce('div', { class:'eico', text:'⭐' }),
+        ce('p', { text:'还没有收藏文章' }),
+        ce('small', { text:'在文库页点☆即可收藏' }),
+      ]));
+      return;
+    }
+    favs.forEach(id => {
+      const a = allItems.find(x => x.id === id);
+      if (!a) return;
+      const card = ce('div', { class:'lcard', 'data-id':a.id });
+      const cov = ce('div', { class:'lcov', text:a.cover });
+      if (a.color) cov.style.background = a.color;
+      card.appendChild(cov);
+      const info = ce('div', { class:'linfo' });
+      info.appendChild(ce('h4', { text:a.title }));
+      info.appendChild(ce('p', { text:a.cat + ' · ' + a.author }));
+      card.appendChild(info);
+      const act = ce('div', { class:'lact' });
+      act.appendChild(ce('button', { type:'button', 'aria-label':'播放', text:'▶' }));
+      act.appendChild(ce('button', { type:'button', 'aria-label':'取消收藏', text:'★' }));
+      card.appendChild(act);
+      box.appendChild(card);
+    });
+  } else {
+    const hist = safeStorageGet('history') || [];
+    if (hist.length === 0) {
+      box.appendChild(ce('div', { class:'empty' }, [
+        ce('div', { class:'eico', text:'🕐' }),
+        ce('p', { text:'还没有收听记录' }),
+        ce('small', { text:'播放任意文章后会自动记录' }),
+      ]));
+      return;
+    }
+    hist.slice(0, 20).forEach(h => {
+      const a = allItems.find(x => x.id === h.id);
+      if (!a) return;
+      const card = ce('div', { class:'lcard', 'data-id':a.id });
+      const cov = ce('div', { class:'lcov', text:a.cover });
+      if (a.color) cov.style.background = a.color;
+      card.appendChild(cov);
+      const info = ce('div', { class:'linfo' });
+      info.appendChild(ce('h4', { text:a.title }));
+      info.appendChild(ce('p', { text:'进度: ' + Math.round(h.progress * 100) + '%' }));
+      card.appendChild(info);
+      const act = ce('div', { class:'lact' });
+      act.appendChild(ce('button', { type:'button', 'aria-label':'继续播放', text:'▶' }));
+      card.appendChild(act);
+      box.appendChild(card);
+    });
+  }
+}
+
+/* =========================================================
+   渲染：帮助页
+   ========================================================= */
+function renderHelp(filter) {
+  const box = $('helpList');
+  box.innerHTML = '';
+  let list = HELP_DATA.slice();
+  if (filter) {
+    const kw = filter.toLowerCase();
+    list = list.filter(h => h.q.toLowerCase().includes(kw) || h.a.toLowerCase().includes(kw));
+  }
+  list.forEach((h) => {
+    const item = ce('div', { class:'faqitem' });
+    const q = ce('div', { class:'faqq' });
+    q.appendChild(ce('span', { text:h.q }));
+    q.appendChild(ce('span', { class:'arrow', text:'▼' }));
+    const a = ce('div', { class:'faqa', text:h.a });
+    item.appendChild(q);
+    item.appendChild(a);
+    box.appendChild(item);
+  });
+}
+
+/* =========================================================
+   AI 调用
+   ========================================================= */
+async function callAI(userText, systemPrompt) {
+  const sys = systemPrompt || '你是一个有用的助手。回答简洁、准确、有条理。';
+  const resp = await fetch(CONFIG.AI_API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type':'application/json', 'Authorization':'Bearer ' + CONFIG.AI_API_KEY },
+    body: JSON.stringify({
+      model: CONFIG.AI_MODEL,
+      messages: [
+        { role:'system', content: sys },
+        { role:'user', content: userText },
+      ],
+    }),
+  });
+  if (!resp.ok) throw new Error('AI 请求失败: ' + resp.status);
+  const data = await resp.json();
+  return data.choices[0].message.content;
+}
+
+/* =========================================================
+   AI 功能指引匹配
+   ========================================================= */
+function matchFuncGuide(q) {
+  const ql = q.toLowerCase();
+  for (const g of FUNC_GUIDE) {
+    for (const k of g.keys) {
+      if (ql.includes(k.toLowerCase())) return g.ans;
+    }
+  }
+  return null;
+}
+
+/* =========================================================
+   渲染：AI 聊天
+   ========================================================= */
+function renderChat() {
+  const box = $('chatBox');
+  box.innerHTML = '';
+  if (state.chat.length === 0) {
+    box.appendChild(ce('div', { class:'empty' }, [
+      ce('div', { class:'eico', text:'🤖' }),
+      ce('p', { text:'向 AI 问点什么吧' }),
+      ce('small', { text:'试试：给我讲讲猫天一的故事 / 写一篇科幻短篇 / 什么是黑洞' }),
+    ]));
+    return;
+  }
+  state.chat.forEach(m => {
+    const row = ce('div', { class:'chatmsg ' + (m.role === 'user' ? 'me' : 'ai') });
+    row.appendChild(ce('div', { class:'cav', text: m.role === 'user' ? '🧑' : '🤖' }));
+    const bub = ce('div', { class:'cbub' });
+    let html = escapeHtml(m.content);
+    html = html.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    html = html.replace(/```(\w*)\n([\s\S]+?)```/g, '<pre><code>$2</code></pre>');
+    html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+    html = html.replace(/\n/g, '<br>');
+    bub.innerHTML = html;
+    row.appendChild(bub);
+    box.appendChild(row);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+
+function renderQuickBar() {
+  const bar = $('quickBar');
+  bar.innerHTML = '';
+  const qs = [
+    { t:'讲讲猫小九的故事', q:true },
+    { t:'什么是黑洞？', q:false },
+    { t:'推荐几本科幻小说', q:false },
+    { t:'写一首关于星空诗', q:false },
+    { t:'猫天一的新冒险', q:true },
+    { t:'搜索AI最新进展', q:false },
+  ];
+  qs.forEach(q => {
+    const cls = 'qbtn' + (q.q ? ' qmq' : '');
+    bar.appendChild(ce('button', { type:'button', class:cls, text:q.t }));
+  });
+}
+
+/* =========================================================
+   播放器控制
+   ========================================================= */
+function openPlayer(articleOrId) {
+  let article;
+  if (typeof articleOrId === 'string') {
+    // 先在经典文库找
+    article = LIBRARY.find(a => a.id === articleOrId);
+    // 再在奇喵宇宙找
+    if (!article) {
+      const qm = QIMIAO_UNIVERSE.find(x => x.id === articleOrId);
+      if (qm) {
+        article = { id:qm.id, title:qm.title, author:qm.author, cover:qm.icon, content:qm.content };
+      }
+    }
+    if (!article) { showToast('文章未找到'); return; }
+  } else {
+    article = articleOrId;
+  }
+
+  state.player.article = article;
+  state.player.segs = splitText(article.content);
+  const hist = safeStorageGet('history') || [];
+  const h = hist.find(x => x.id === article.id);
+  state.player.idx = h ? Math.min(h.idx, state.player.segs.length - 1) : 0;
+  state.player.isPaused = false;
+
+  $('player').classList.add('show');
+  $('pCover').textContent = article.cover || '📖';
+  $('pTitle').textContent = article.title;
+  $('pAuthor').textContent = article.author || '';
+  updatePlayerUI();
+  playTTS();
+  $('miniPlayer').classList.add('show');
+  $('miniCov').textContent = article.cover || '📖';
+  $('miniTitle').textContent = article.title;
+}
+
+function closePlayer() {
+  stopTTS();
+  $('player').classList.remove('show');
+  state.player.article = null;
+  state.player.segs = [];
+  state.player.idx = 0;
+  state.player.isPaused = false;
+  $('miniPlayer').classList.remove('show');
+  showToast('已关闭播放器');
+}
+
+function updatePlayerUI() {
+  const p = state.player;
+  if (!p.article) return;
+  const total = p.segs.length;
+  const cur = Math.min(p.idx + 1, total);
+  $('miniPro').textContent = cur + ' / ' + total;
+  $('pSpeedLabel').textContent = p.rate.toFixed(1) + 'x';
+  $('speedVal').textContent = p.rate.toFixed(1);
+  $('speedRange').value = String(p.rate);
+  const pct = total > 0 ? (cur / total * 100) : 0;
+  $('pFill').style.width = pct + '%';
+  const seg = p.segs[p.idx] || '';
+  $('pCurText').innerHTML = '<span class="chighlight">' + escapeHtml(seg) + '</span>';
+  $('btnPlay').textContent = p.isPaused ? '▶' : '⏸';
+  $('btnMiniPlay').textContent = p.isPaused ? '▶' : '⏸';
+  saveHistory();
+}
+
+function saveHistory() {
+  const p = state.player;
+  if (!p.article) return;
+  const hist = safeStorageGet('history') || [];
+  const idx = hist.findIndex(h => h.id === p.article.id);
+  const record = { id:p.article.id, idx:p.idx, progress:p.idx / Math.max(p.segs.length, 1), time:Date.now() };
+  if (idx >= 0) hist[idx] = record; else hist.push(record);
+  safeStorageSet('history', hist.slice(-20));
+}
+
+/* ---- TTS 引擎 ---- */
+function speakSegment(idx) {
+  const p = state.player;
+  if (!p.article || idx < 0 || idx >= p.segs.length) {
+    showToast('✅ 朗读完毕');
+    p.isPaused = false;
+    updatePlayerUI();
+    return;
+  }
+  p.idx = idx;
+  const text = p.segs[idx];
+  updatePlayerUI();
+
+  if (state.player.useCloudTTS && CONFIG.TTS_URL) {
+    fetchCloudTTS(text).then(url => {
+      const audio = new Audio(url);
+      audio.onended = () => { if (!p.isPaused) speakSegment(idx + 1); };
+      audio.play().catch(e => { console.error('[CloudTTS] play error', e); fallbackLocal(text, idx); });
+    }).catch(err => { console.error('[CloudTTS] error', err); fallbackLocal(text, idx); });
+    return;
+  }
+  fallbackLocal(text, idx);
+}
+
+function fallbackLocal(text, idx) {
+  const p = state.player;
+  if (!('speechSynthesis' in window)) { showToast('当前环境不支持朗读'); return; }
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'zh-CN';
+  u.rate = p.rate;
+  u.pitch = 1;
+  const vi = parseInt($('voiceSelect').value) || 0;
+  if (state.voices[vi]) u.voice = state.voices[vi];
+  u.onend = () => { if (!p.isPaused) speakSegment(idx + 1); };
+  u.onerror = (e) => { console.error('[TTS] error', e); };
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+async function fetchCloudTTS(text) {
+  const body = CONFIG.TTS_BODY ? CONFIG.TTS_BODY(text) : JSON.stringify({ text });
+  const resp = await fetch(CONFIG.TTS_URL, {
+    method: CONFIG.TTS_METHOD,
+    headers: CONFIG.TTS_HEADERS,
+    body,
+  });
+  const data = await resp.json();
+  return CONFIG.TTS_EXTRACT(data);
+}
+
+function playTTS() {
+  const p = state.player;
+  if (!p.article) return;
+  if (p.isPaused) {
+    if ('speechSynthesis' in window) speechSynthesis.resume();
+    p.isPaused = false;
+    updatePlayerUI();
+    return;
+  }
+  stopTTS();
+  speakSegment(p.idx);
+}
+
+function pauseTTS() {
+  const p = state.player;
+  if (!p.article) return;
+  p.isPaused = true;
+  if ('speechSynthesis' in window) speechSynthesis.pause();
+  updatePlayerUI();
+}
+
+function stopTTS() {
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  state.player.isPaused = false;
+}
+
+function nextSeg() { speakSegment(state.player.idx + 1); }
+function prevSeg() { speakSegment(Math.max(0, state.player.idx - 1)); }
+
+function cycleSpeed() {
+  const speeds = [0.8, 1.0, 1.2, 1.5, 2.0];
+  const cur = state.player.rate;
+  const idx = speeds.findIndex(s => Math.abs(s - cur) < 0.05);
+  state.player.rate = speeds[(idx + 1) % speeds.length];
+  updatePlayerUI();
+}
+
+/* =========================================================
+   收藏操作
+   ========================================================= */
+function toggleFav(id) {
+  const favs = safeStorageGet('favs') || [];
+  const idx = favs.indexOf(id);
+  if (idx >= 0) { favs.splice(idx, 1); showToast('已取消收藏'); }
+  else { favs.push(id); showToast('⭐ 已收藏'); }
+  safeStorageSet('favs', favs);
+  renderLibList();
+  if (state.currentPage === 'pageFav') renderFav();
+}
+
+/* =========================================================
+   事件委托（统一绑定）
+   ========================================================= */
+document.addEventListener('click', (e) => {
+  const t = e.target;
+
+  // 导航按钮
+  if (t.matches('.navbtn')) { switchPage(t.dataset.page); return; }
+
+  // 关闭播放器
+  if (t.matches('#btnClosePlayer') || t.matches('#btnClosePlayer2')) { closePlayer(); return; }
+
+  // 播放器控制
+  if (t.matches('#btnPlay')) { playTTS(); return; }
+  if (t.matches('#btnMiniPlay')) { playTTS(); return; }
+  if (t.matches('#btnMiniExpand')) { $('player').classList.add('show'); return; }
+  if (t.matches('#btnPrev')) { prevSeg(); return; }
+  if (t.matches('#btnNext')) { nextSeg(); return; }
+  if (t.matches('.pspeed')) { cycleSpeed(); return; }
+  if (t.matches('#pSpeedLabel')) { cycleSpeed(); return; }
+
+  // 推荐页卡片
+  if (t.closest('.hcard')) { openPlayer(t.closest('.hcard').dataset.id); return; }
+  if (t.closest('.gcard')) { openPlayer(t.closest('.gcard').dataset.id); return; }
+
+  // 奇喵宇宙：卡片点击 → 展开详情
+  if (t.closest('.qmcarditem')) {
+    const card = t.closest('.qmcarditem');
+    const qmId = card.dataset.qmid;
+    // 如果点的是播放按钮 → 直接朗读
+    if (t.matches('.qmplay')) {
+      const qm = QIMIAO_UNIVERSE.find(x => x.id === qmId);
+      if (qm) {
+        const article = { id:qm.id, title:qm.title, author:qm.author, cover:qm.icon, content:qm.content };
+        openPlayer(article);
+      }
+      return;
+    }
+    // 否则展开/收起详情
+    if (state.qmCurrentDetail === qmId) {
+      $('qmDetail').className = 'qmdetail';
+      $('qmDetail').innerHTML = '';
+      state.qmCurrentDetail = null;
+    } else {
+      renderQMDetail(qmId);
+      $('qmDetail').scrollIntoView({ behavior:'smooth' });
+    }
+    return;
+  }
+
+  // 奇喵详情区按钮
+  if (t.matches('.qmdetail .playit')) {
+    const qmId = state.qmCurrentDetail;
+    if (qmId) {
+      const qm = QIMIAO_UNIVERSE.find(x => x.id === qmId);
+      if (qm) {
+        const article = { id:qm.id, title:qm.title, author:qm.author, cover:qm.icon, content:qm.content };
+        openPlayer(article);
+      }
+    }
+    return;
+  }
+  if (t.matches('.qmdetail .closeit')) {
+    $('qmDetail').className = 'qmdetail';
+    $('qmDetail').innerHTML = '';
+    state.qmCurrentDetail = null;
+    return;
+  }
+
+  // 奇喵横幅按钮 → 跳到奇喵专区
+  if (t.matches('#btnEnterQM')) {
+    $('qmUniverse').scrollIntoView({ behavior:'smooth' });
+    return;
+  }
+  if (t.matches('#btnCollapseQM')) {
+    const grid = $('qmUniverse');
+    state.qmExpanded = !state.qmExpanded;
+    grid.style.display = state.qmExpanded ? 'block' : 'none';
+    t.textContent = state.qmExpanded ? '收起' : '展开';
+    return;
+  }
+
+  // AI 推荐生成按钮
+  if (t.closest('.airec')) {
+    const row = t.closest('.airec');
+    const h4 = row.querySelector('h4');
+    if (h4 && t.tagName === 'BUTTON') {
+      const topic = h4.textContent;
+      switchPage('pageAI');
+      $('aiInput').value = '写一篇关于"' + topic + '"的文章';
+      sendAIChat();
+    }
+    return;
+  }
+
+  // 文库卡片按钮
+  if (t.closest('.lcard')) {
+    const card = t.closest('.lcard');
+    const id = card.dataset.id;
+    if (t.matches('.favbtn')) { toggleFav(id); return; }
+    if (t.textContent === '▶') { openPlayer(id); return; }
+    if (t === card || t.closest('.linfo')) { openPlayer(id); return; }
+  }
+
+  // 分类胶囊
+  if (t.matches('.cap')) {
+    if (state.currentPage === 'pageLib') {
+      state.libCat = t.textContent;
+      renderLibCats();
+      renderLibList();
+    } else {
+      switchPage('pageLib');
+      state.libCat = t.textContent;
+      renderLibCats();
+      renderLibList();
+    }
+    return;
+  }
+
+  // 收藏页标签
+  if (t.matches('[data-favtab]')) {
+    state.favTab = t.dataset.favtab;
+    document.querySelectorAll('[data-favtab]').forEach(b => b.classList.toggle('active', b.dataset.favtab === state.favTab));
+    renderFav();
+    return;
+  }
+
+  // 帮助页 FAQ 展开
+  if (t.matches('.faqq')) {
+    t.parentElement.classList.toggle('open');
+    return;
+  }
+
+  // AI 快捷按钮
+  if (t.matches('.qbtn')) {
+    $('aiInput').value = t.textContent;
+    sendAIChat();
+    return;
+  }
+
+  // 试试 AI 生成按钮
+  if (t.matches('#btnTryAI')) {
+    switchPage('pageAI');
+    $('aiInput').value = '写一篇关于星空的科幻短篇';
+    return;
+  }
+
+  // 换一批 AI 推荐
+  if (t.matches('#btnRefreshAI')) { renderAIRecs(); return; }
+});
+
+/* 进度条点击跳转 */
+$('pBar').addEventListener('click', (e) => {
+  const p = state.player;
+  if (!p.article || p.segs.length === 0) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  const target = Math.floor(pct * p.segs.length);
+  speakSegment(Math.max(0, Math.min(target, p.segs.length - 1)));
+});
+
+/* 语速滑块 */
+$('speedRange').addEventListener('input', (e) => {
+  state.player.rate = parseFloat(e.target.value);
+  $('speedVal').textContent = state.player.rate.toFixed(1);
+  $('pSpeedLabel').textContent = state.player.rate.toFixed(1) + 'x';
+});
+
+/* 语音选择 */
+$('voiceSelect').addEventListener('change', () => {});
+
+/* 搜索框回车 */
+$('libSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') { state.searchKw = e.target.value.trim(); renderLibList(); } });
+$('aiInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendAIChat(); });
+$('helpSearch').addEventListener('input', (e) => renderHelp(e.target.value.trim()));
+
+/* 文库搜索按钮 */
+$('btnLibSearch').addEventListener('click', () => { state.searchKw = $('libSearch').value.trim(); renderLibList(); });
+
+/* AI 发送按钮 */
+$('btnAISend').addEventListener('click', sendAIChat);
+
+/* =========================================================
+   AI 聊天发送
+   ========================================================= */
+async function sendAIChat() {
+  const input = $('aiInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+
+  // 功能指引优先匹配
+  const guide = matchFuncGuide(text);
+  if (guide) {
+    state.chat.push({ role:'user', content:text });
+    state.chat.push({ role:'assistant', content:guide });
+    renderChat();
+    return;
+  }
+
+  state.chat.push({ role:'user', content:text });
+  renderChat();
+
+  const isSearch = /搜索|查找|找|搜一搜|search/i.test(text);
+  const isGen = /写|创作|生成|编|作一首|来一篇|写一篇/.test(text);
+
+  try {
+    let sysPrompt = '你是小展听书里的 AI 助手，回答简洁、友好、有条理。用户可能对奇喵君故事感兴趣。';
+    if (isGen) sysPrompt = '你是一个优秀的中文创作者。只输出纯文本正文，禁止 Markdown、禁止解释、禁止对话腔，像出版物正文一样连续叙述。';
+    if (isSearch) sysPrompt = '你是一个文章数据库。用户给出主题，你返回一段 300-500 字的中文百科式正文，纯文本、连续段落、禁止 Markdown。';
+
+    const reply = await callAI(text, sysPrompt);
+
+    state.chat.push({ role:'assistant', content:reply });
+    renderChat();
+
+    if (isGen || isSearch) {
+      const fakeArticle = {
+        id: 'ai_' + Date.now(),
+        title: text.slice(0, 20),
+        cat: 'AI生成',
+        author: 'AI 创作',
+        cover: '🤖',
+        content: reply,
+      };
+      setTimeout(() => openPlayer(fakeArticle), 500);
+    }
+  } catch (err) {
+    state.chat.push({ role:'assistant', content:'⚠️ AI 请求失败：' + err.message + '\n请检查网络或稍后重试。' });
+    renderChat();
+  }
+}
+
+/* =========================================================
+   初始化
+   ========================================================= */
+function init() {
+  detectEnv();
+  loadVoices();
+  setTimeout(loadVoices, 500);
+  setTimeout(loadVoices, 1500);
+
+  // 渲染奇喵宇宙专区（最优先）
+  renderQMGrid();
+  renderHot();
+  renderCats();
+  renderGrid();
+  renderAIRecs();
+  renderLibCats();
+  renderLibList();
+  renderFav();
+  renderHelp();
+  renderChat();
+  renderQuickBar();
+
+  showToast('🐱 欢迎来到奇喵宇宙！');
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+
+<noscript>
+  <div style="padding:40px;text-align:center;color:#fff;background:#0d0d18;min-height:100vh">
+    <h1>🎧 小展听书</h1>
+    <p style="margin-top:16px;color:#9a9ab5">本应用需要 JavaScript 才能运行，请在浏览器设置中启用 JavaScript。</p>
+  </div>
+</noscript>
+
+</body>
+</html>

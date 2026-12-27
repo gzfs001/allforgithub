@@ -1,0 +1,1898 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>小展AI · Metro</title>
+<style>
+:root{
+  --ac:#0078d7;--sf:#111111;--mx:6px;--fs:14.5px;--bub:2px;--gap:12px;
+  --fg:#f3f2f1;--fg2:#a19f9d;--line:rgba(255,255,255,.14);--panel:#1a1a1a;--panel2:#242424;
+  --ease:cubic-bezier(.4,0,.2,1);--ease2:cubic-bezier(.2,.9,.25,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}html{background-image:radial-gradient(circle at var(--w1,30% 15%),rgba(0,120,215,.28),transparent 45%),radial-gradient(circle at var(--w2,85% 80%),rgba(176,0,255,.20),transparent 48%);background-attachment:fixed}html{background:#0a0a0a;background-image:radial-gradient(circle at 18% 12%,rgba(0,120,215,.20),transparent 42%),radial-gradient(circle at 88% 82%,rgba(186,0,255,.16),transparent 46%);background-attachment:fixed}body{background:transparent !important}
+body{background:transparent;color:var(--fg);font-family:"Segoe UI Variable Display","Segoe UI","HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-weight:400;overflow:hidden;transition:background .45s var(--ease),color .45s var(--ease)}
+body.light{--fg:#171717;--fg2:#605e5c;--line:rgba(0,0,0,.14);--panel:#faf9f8;--panel2:#f3f2f1}
+body.no-anim *{animation:none!important;transition:none!important}
+button,input,textarea,select{font-family:inherit;color:inherit}
+svg{display:block}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:var(--line)}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes tileIn{from{opacity:0;transform:scale(.86) translateY(14px)}to{opacity:1;transform:none}}
+@keyframes msgIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes ripple{from{opacity:.45;transform:scale(.5)}to{opacity:0;transform:scale(2.8)}}
+@keyframes nudge{0%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}60%{transform:translateY(2px)}}
+@keyframes blink{50%{opacity:0}}
+@keyframes typing{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+@keyframes pulseRing{0%,100%{box-shadow:inset 0 0 0 1px var(--line)}50%{box-shadow:inset 0 0 0 1px var(--ac),0 0 40px -12px var(--ac)}}
+@keyframes wave{0%,100%{height:10px;opacity:.35}50%{height:36px;opacity:1}}
+@keyframes sweep{0%{transform:translateX(-110%)}100%{transform:translateX(320%)}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+.app{display:flex;flex-direction:column;height:100%;position:relative;z-index:1}
+
+/* ===== 顶栏 ===== */
+.topbar{display:flex;align-items:center;gap:2px;height:48px;padding:0 6px;background:var(--panel);border-bottom:1px solid var(--line);flex-shrink:0;transition:background .35s var(--ease);padding-top:env(safe-area-inset-top)}
+.topbar h1{flex:1;font-size:16px;font-weight:600;letter-spacing:.4px;padding-left:10px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.square{width:44px;height:44px;border:none;background:transparent;color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden;flex-shrink:0;transition:background .15s var(--ease)}
+.square:hover{background:var(--line)}
+.square::after{content:'';position:absolute;width:44px;height:44px;border-radius:50%;background:var(--ac);opacity:0;pointer-events:none}
+.square:active::after{animation:ripple .45s var(--ease) forwards}
+.svg-i{width:21px;height:21px;stroke:var(--ac);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:stroke .3s var(--ease)}
+.dot-ic{width:21px;height:21px;fill:var(--ac);transition:fill .3s var(--ease)}
+.nudge{animation:nudge .45s var(--ease2)}
+.size-opt.on,.tc.on{outline:2px solid #fff;outline-offset:-2px}
+.view{display:none;flex:1;flex-direction:column;overflow:hidden}
+.view.active{display:flex;animation:viewIn .36s var(--ease2)}
+
+/* ===== 聊天 ===== */
+.rp-bar{display:none;align-items:center;gap:8px;padding:8px 14px;background:color-mix(in srgb,var(--ac) 16%,transparent);border-bottom:1px solid var(--line);font-size:12.5px;animation:viewIn .3s var(--ease)}
+.rp-bar.show{display:flex;animation:pulseRing 2.6s ease-in-out infinite}
+.rp-bar .exit{margin-left:auto;border:1px solid var(--line);background:transparent;color:var(--fg);padding:4px 10px;font-size:12px;cursor:pointer;transition:background .15s var(--ease)}
+.rp-bar .exit:hover{background:var(--line)}
+#chat{flex:1;overflow-y:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:var(--gap);scroll-behavior:smooth}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:20px;animation:viewIn .5s var(--ease2)}
+.empty svg{width:60px;height:60px;stroke:var(--ac);stroke-width:1.2;opacity:.9;margin-bottom:8px}
+.empty-t{font-size:28px;font-weight:200;letter-spacing:2px}
+.empty-s{font-size:12.5px;color:var(--fg2);line-height:2}
+.msg{display:flex;flex-direction:column;gap:3px;max-width:88%;position:relative;animation:msgIn .34s var(--ease2)}
+.msg.user{align-self:flex-end;align-items:flex-end}.msg.ai{align-self:flex-start;align-items:flex-start}
+.bubble{padding:11px 15px;border-radius:var(--bub);font-size:var(--fs);line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;transition:background .3s var(--ease)}
+.msg.user .bubble{background:var(--ac);color:#fff;border-bottom-right-radius:2px}
+.msg.ai .bubble{background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:2px}
+body.light .msg.ai .bubble{background:#fff}
+.msg-img{max-width:100%;max-height:260px;border-radius:2px;display:block;margin:6px 0;border:1px solid var(--line)}
+.vision-badge{display:inline-block;font-size:10.5px;letter-spacing:1px;background:color-mix(in srgb,var(--ac) 30%,transparent);padding:2px 7px;border-bottom-left-radius:2px}
+.msg-time{font-size:10px;color:var(--fg2);opacity:.6;letter-spacing:.5px}
+.tools{display:flex;gap:4px;opacity:0;transform:translateY(4px);transition:all .2s var(--ease2)}
+.msg:hover .tools{opacity:1;transform:none}
+.tools button{width:24px;height:24px;border:1px solid var(--line);border-radius:50%;background:var(--panel2);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.tools button svg{width:12px;height:12px;stroke:var(--fg)}
+.tools button:hover{background:var(--ac)}.tools button:hover svg{stroke:#fff}
+.tools button.ok{background:#107c10}.tools button.ok svg{stroke:#fff}
+.caret{display:inline-block;width:2px;height:1.05em;background:var(--ac);vertical-align:-2px;animation:blink .6s steps(1) infinite}
+.typing{display:inline-flex;gap:4px;vertical-align:1px}.typing span{width:6px;height:6px;background:var(--ac);animation:typing 1.3s ease-in-out infinite}
+.typing span:nth-child(2){animation-delay:.18s}.typing span:nth-child(3){animation-delay:.36s}
+.gen-badge{font-size:11.5px;color:var(--ac);letter-spacing:.5px}
+
+/* ===== 输入区 ===== */
+.input-wrap{padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);flex-shrink:0;transition:background .35s var(--ease)}
+.rec-bar{display:none;align-items:center;gap:8px;font-size:12.5px;color:var(--fg2);padding:0 2px 8px}
+.rec-bar.show{display:flex;animation:fadeIn .2s}
+.rec-bar i{width:8px;height:8px;border-radius:50%;background:#c50f1f;animation:blink .7s steps(1) infinite}
+.img-preview{display:none;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-left:3px solid var(--ac);margin-bottom:8px;animation:viewIn .2s var(--ease)}
+.img-preview.show{display:flex}
+.img-preview img{width:42px;height:42px;object-fit:cover}
+.img-preview span{flex:1;font-size:12px;color:var(--fg2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.img-preview button{width:26px;height:26px;border:none;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.img-preview button svg{width:15px;height:15px;stroke:var(--fg)}
+.input-row{display:flex;align-items:flex-end;gap:8px}
+.icon-btn{width:42px;height:42px;flex-shrink:0;border:1px solid var(--line);background:transparent;cursor:pointer;display:flex;align-items:center;justify-items:center;justify-content:center;position:relative;overflow:hidden;transition:background .15s var(--ease),border-color .15s var(--ease)}
+.icon-btn:hover{background:var(--line)}
+.icon-btn.rec{border-color:#c50f1f;background:color-mix(in srgb,#c50f1f 22%,transparent)}
+.icon-btn svg{width:19px;height:19px;stroke:var(--ac)}
+#textInput{flex:1;min-height:42px;max-height:110px;resize:none;padding:11px 12px;border:1px solid var(--line);background:var(--sf);border-radius:0;font-size:var(--fs);line-height:1.5;outline:none;transition:border-color .18s var(--ease)}
+#textInput:focus{border-color:var(--ac)}
+.send-btn{height:42px;padding:0 18px;flex-shrink:0;border:none;background:var(--ac);color:#fff;font-size:13.5px;letter-spacing:1px;cursor:pointer;display:flex;align-items:center;gap:6px;transition:filter .15s var(--ease),opacity .2s}
+.send-btn:hover{filter:brightness(1.1)}
+.send-btn:disabled{opacity:.45;cursor:default}
+.send-btn svg{width:16px;height:16px;stroke:#fff}
+.stop-btn{height:42px;padding:0 14px;flex-shrink:0;border:1px solid var(--line);background:transparent;color:var(--fg);font-size:13px;cursor:pointer;display:none;align-items:center;gap:6px;animation:fadeIn .2s}
+.stop-btn.show{display:flex}
+.stop-btn svg{width:14px;height:14px;stroke:var(--fg)}
+
+/* ===== 生成类视图 ===== */
+.gen-wrap,.video-wrap{flex:1;overflow-y:auto;padding:18px 16px 40px;display:flex;flex-direction:column;gap:12px}
+.gen-wrap textarea,.video-wrap textarea{width:100%;padding:12px;border:1px solid var(--line);background:var(--sf);border-radius:0;font-size:var(--fs);line-height:1.6;outline:none;resize:vertical;transition:border-color .18s var(--ease)}
+.gen-wrap textarea:focus,.video-wrap textarea:focus{border-color:var(--ac)}
+.gen-row,.video-row{display:flex;gap:10px;flex-wrap:wrap}
+.gen-row select,.video-row select{flex:1;min-width:130px;padding:10px;border:1px solid var(--line);background:var(--sf);border-radius:0;font-size:13px;outline:none}
+.gen-btn,.video-btn{padding:12px;border:none;background:var(--ac);color:#fff;font-size:14px;letter-spacing:2px;cursor:pointer;position:relative;overflow:hidden;transition:filter .15s var(--ease)}
+.gen-btn:hover,.video-btn:hover{filter:brightness(1.1)}
+.gen-btn:disabled,.video-btn:disabled{opacity:.5;cursor:default}
+.gen-btn.busy::before,.video-btn.busy::before{content:'';position:absolute;top:0;bottom:0;width:34%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);animation:sweep 1.2s var(--ease) infinite}
+.gen-status,.video-status{font-size:12.5px;color:var(--fg2);min-height:18px;line-height:1.7}
+.gen-status b,.video-status b{color:var(--ac);font-weight:500}
+.gen-result,.video-player{width:100%;border:1px solid var(--line);animation:viewIn .4s var(--ease2)}
+.gen-result:active{transform:scale(.985)}
+.gen-result{cursor:zoom-in;transition:transform .2s var(--ease2)}
+.tip{font-size:11.5px;color:var(--fg2);line-height:1.8;opacity:.85}
+
+/* ===== 通话 ===== */
+.call-body{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+.call-card{width:100%;max-width:340px;min-height:54px;padding:14px;border:1px solid var(--line);border-left:3px solid var(--ac);background:var(--panel);font-size:14px;text-align:center;word-break:break-word;line-height:1.6}
+.call-wave{display:flex;gap:5px;align-items:center;height:44px;opacity:.3;transition:opacity .3s var(--ease)}
+.call-wave.on{opacity:1}
+.call-wave i{width:6px;background:var(--ac);height:10px;border-radius:3px}
+.call-wave.on i{animation:wave 1s ease-in-out infinite}
+.call-wave i:nth-child(2){animation-delay:.12s}.call-wave i:nth-child(3){animation-delay:.24s}.call-wave i:nth-child(4){animation-delay:.36s}.call-wave i:nth-child(5){animation-delay:.48s}
+.round-btn{width:66px;height:66px;border-radius:50%;border:none;background:var(--ac);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .18s var(--ease2),filter .15s}
+.round-btn:active{transform:scale(.92)}
+.round-btn svg{width:27px;height:27px;stroke:#fff}
+.round-btn.hang{background:#c50f1f}
+
+/* ===== 开始屏幕 ===== */
+#start{position:fixed;inset:0;z-index:9000;background:rgba(12,12,12,.84);backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);opacity:0;pointer-events:none;transition:opacity .28s var(--ease);display:flex;flex-direction:column}
+#start.show{opacity:1;pointer-events:auto}
+body.light #start{background:rgba(243,242,241,.92)}
+.start-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px;padding-top:calc(14px + env(safe-area-inset-top))}
+.start-head .who{font-size:13px;color:var(--fg2);letter-spacing:1.5px;display:flex;align-items:center;gap:8px}
+.start-head .who b{color:var(--fg);font-weight:600}
+.start-head .who svg{width:16px;height:16px;fill:var(--ac)}
+.start-head .acts{display:flex;gap:6px}
+.pill{border:1px solid var(--line);background:transparent;color:var(--fg);padding:7px 14px;font-size:12.5px;cursor:pointer;transition:all .16s var(--ease)}
+.pill:hover,.pill.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.tiles-wrap{flex:1;overflow-y:auto;padding:8px 18px 40px}
+#startSearch{width:100%;max-width:460px;display:block;margin:0 auto 16px;padding:11px 14px;border:1px solid var(--line);border-radius:0;background:var(--panel);font-size:14px;outline:none;transition:border-color .18s var(--ease)}
+#startSearch:focus{border-color:var(--ac)}
+#tileGrid{display:grid;grid-template-columns:repeat(6,1fr);grid-auto-rows:calc(64px + var(--mx) * 2);gap:var(--mx);max-width:880px;margin:0 auto}
+.tile{position:relative;border:none;border-radius:0;color:#fff;cursor:pointer;overflow:hidden;padding:10px 12px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;user-select:none;touch-action:none;text-align:left;animation:tileIn .4s var(--ease2) both;transition:filter .18s var(--ease),box-shadow .25s var(--ease),transform .2s var(--ease2)}
+.tile:hover{filter:brightness(1.12)}
+.tile:active{transform:scale(.97)}
+.tile .t-ic{position:absolute;top:10px;left:12px;transition:transform .32s var(--ease2)}
+.tile .t-ic svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tile:hover .t-ic{transform:scale(1.1) translateY(-2px)}
+.tile.s4x0d5{height:30px;grid-row:auto}.tile.grp{background:transparent !important;box-shadow:none;align-items:flex-start;justify-content:flex-start;padding:0 2px;border-bottom:1px solid rgba(255,255,255,.22);border-radius:0;cursor:default}.tile.grp .t-label{font-size:12px;letter-spacing:2px;opacity:.75;text-shadow:none}.tile.grp:hover{transform:none !important}.empty{display:none !important}.tile.flash{animation:tileFlash .8s var(--ease)}@keyframes tileFlash{0%,100%{filter:none}30%,70%{filter:brightness(1.5)}}.tile .t-label{font-size:13.5px;font-weight:300;letter-spacing:.6px;line-height:1.25;text-shadow:0 1px 3px rgba(0,0,0,.3)}
+.tile .t-sub{font-size:10.5px;opacity:.82;margin-top:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile.s1x1 .t-label{font-size:11.5px;white-space:normal;line-height:1.2}.tile.s1x1 .t-ic svg{width:21px;height:21px}
+.tile.s2x2 .t-label{font-size:15px}.tile.s2x2 .t-ic svg{width:32px;height:32px}
+.tile.s4x2 .t-label,.tile.s4x4 .t-label{font-size:17px}.tile.s4x2 .t-ic svg,.tile.s4x4 .t-ic svg{width:36px;height:36px}
+.tile .t-clock{font-size:30px;font-weight:100;line-height:1;letter-spacing:1px;margin-bottom:5px;text-shadow:0 1px 4px rgba(0,0,0,.25)}
+.tile .t-clock small{font-size:13px;opacity:.75;margin-left:3px}
+.tile .t-q{font-size:12.5px;font-weight:300;line-height:1.55;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.tile .t-peek{position:relative;top:0;left:0;right:0;padding:7px 10px;font-size:10px;font-weight:300;background:rgba(0,0,0,.25);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transform:translateY(-8px);transition:all .3s var(--ease2)}
+.tile.peek .t-peek{opacity:1;transform:none}
+.tile.rs .t-peek{opacity:1;transform:none;overflow:hidden}
+.tile.rs .t-peek::after{content:'';position:absolute;top:0;bottom:0;width:34%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);animation:sweep 1.4s var(--ease) infinite}
+.tile.pressed::after{content:'';position:absolute;inset:0;background:#fff;animation:ripple .4s var(--ease) forwards}
+.tile.dragging{opacity:.2}
+.tile.editing{outline:2px dashed rgba(255,255,255,.9);outline-offset:-4px}
+.tile.editing .t-edit{display:flex}
+.t-edit{display:none;position:absolute;top:6px;right:6px;width:24px;height:24px;border:none;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;cursor:pointer;align-items:center;justify-content:center;padding:0;z-index:3}
+.t-edit svg{width:13px;height:13px;stroke:#fff}
+.t-edit.sz{right:36px}
+.drag-ghost{position:fixed!important;left:0;top:0;z-index:9999;pointer-events:none;border-radius:0!important;box-shadow:0 20px 50px -10px rgba(0,0,0,.65);transition:none!important;animation:none!important;opacity:.95}
+#editBar{display:none;gap:8px;align-items:center;justify-content:center;padding:10px 18px calc(14px + env(safe-area-inset-bottom));flex-wrap:wrap;font-size:11.5px;color:var(--fg2);animation:viewIn .2s var(--ease)}
+#editBar.show{display:flex}
+#editBar .pill{font-size:12px;padding:6px 12px}
+
+/* ===== 弹窗 ===== */
+.modal{display:none;position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:16px}
+.modal.show{display:flex;animation:fadeIn .2s var(--ease)}
+.modal.show>*{animation:viewIn .3s var(--ease2)}
+.sheet{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--ac);width:100%;max-width:560px;max-height:92vh;overflow-y:auto;padding:22px;transition:border-color .3s var(--ease),background .3s var(--ease)}
+.sheet h2{font-size:23px;font-weight:200;letter-spacing:1.5px;margin:0 0 4px}
+.sec{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.sec>h3{font-size:11px;color:var(--ac);letter-spacing:2.5px;text-transform:uppercase;margin:0 0 10px;font-weight:600}
+.set-item{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.set-item>label{font-size:12.5px;color:var(--fg2);min-width:120px;letter-spacing:.5px}
+.set-item input[type=range]{flex:1;min-width:110px;accent-color:var(--ac);height:3px}
+.set-item .val{font-size:12px;min-width:56px;text-align:right}
+.set-item select,.set-item input[type=text]{flex:1;min-width:130px;padding:9px 10px;border:1px solid var(--line);border-radius:0;background:var(--sf);outline:none;font-size:13px;transition:border-color .16s var(--ease)}
+.set-item select:focus,.set-item input[type=text]:focus{border-color:var(--ac)}
+.set-item textarea{width:100%;min-height:56px;padding:10px;border:1px solid var(--line);border-radius:0;background:var(--sf);outline:none;font-size:13px;resize:vertical;line-height:1.6}
+.row{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:13px}
+.row input[type=checkbox]{accent-color:var(--ac);width:16px;height:16px}
+.swatches{display:flex;gap:8px;flex-wrap:wrap;flex:1}
+.sw{width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:transform .18s var(--ease2)}
+.sw:hover{transform:scale(1.15)}
+.sw.on{border-color:var(--fg);box-shadow:0 0 0 2px var(--panel) inset}
+.rp-badge{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fg2);background:color-mix(in srgb,var(--ac) 12%,transparent);padding:8px 10px;border-left:3px solid var(--ac)}
+.rp-badge b{color:var(--fg)}
+.rp-badge i{width:7px;height:7px;border-radius:50%;background:var(--ac)}
+.role-presets{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.role-chip{border:1px solid var(--line);padding:5px 10px;font-size:12px;cursor:pointer;transition:all .15s var(--ease)}
+.role-chip:hover{background:var(--ac);border-color:var(--ac);color:#fff}
+.primary-btn{width:100%;padding:12px;border:none;background:var(--ac);color:#fff;font-size:14px;letter-spacing:2px;cursor:pointer;position:relative;overflow:hidden;transition:filter .15s var(--ease)}
+.primary-btn:hover{filter:brightness(1.1)}
+.primary-btn::after{content:'';position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.primary-btn:active::after{animation:ripple .4s var(--ease) forwards}
+.ghost-btn{width:100%;padding:10px;border:1px solid var(--line);background:transparent;color:var(--fg);font-size:13px;cursor:pointer;transition:background .15s var(--ease);margin-top:8px}
+.ghost-btn:hover{background:var(--line)}
+.close-x{position:absolute;top:14px;right:14px;width:34px;height:34px;border:none;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.close-x svg{width:18px;height:18px;stroke:var(--fg)}
+.sheet-wrap{position:relative}
+
+/* 人格广场 */
+.persona-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.persona-header h2 span{font-size:11px;color:var(--fg2);font-weight:400;letter-spacing:0}
+#personaSearch{width:100%;padding:10px 12px;border:1px solid var(--line);background:var(--sf);border-radius:0;outline:none;font-size:13.5px;margin:12px 0 10px;transition:border-color .18s var(--ease)}
+#personaSearch:focus{border-color:var(--ac)}
+.cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.cat-chip{flex-shrink:0;border:1px solid var(--line);padding:5px 11px;font-size:12px;color:var(--fg2);cursor:pointer;white-space:nowrap;transition:all .15s var(--ease)}
+.cat-chip.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.grid4{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
+.pcard{border:1px solid var(--line);border-top:3px solid var(--pc,var(--ac));padding:12px;cursor:pointer;background:var(--sf);animation:viewIn .3s var(--ease2);transition:transform .2s var(--ease2),background .2s}
+.pcard:hover{transform:translateY(-3px);background:var(--panel2)}
+.pcard .pic{width:30px;height:30px;margin-bottom:8px}
+.pcard .pic svg{width:30px;height:30px;stroke:var(--pc,var(--ac));fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.pcard .pn{font-size:13.5px;font-weight:500;margin-bottom:3px}
+.pcard .pd{font-size:11px;color:var(--fg2);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* 磁贴编辑弹窗 */
+.tile-dialog .prev{width:100%;height:84px;display:flex;align-items:flex-end;padding:10px 12px;color:#fff;margin-bottom:4px;transition:background .25s var(--ease)}
+.tile-dialog .prev svg{position:absolute;top:10px;left:12px;width:26px;height:26px;stroke:#fff;fill:none;stroke-width:1.7}
+.size-row{display:flex;gap:8px;flex-wrap:wrap}
+.size-opt{flex:1;min-width:72px;border:1px solid var(--line);background:var(--sf);cursor:pointer;padding:9px 4px;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--fg2);font-size:11px;transition:all .16s var(--ease)}
+.size-opt.on{border-color:var(--ac);color:var(--fg);background:color-mix(in srgb,var(--ac) 12%,transparent)}
+.size-opt .box{border:1px solid currentColor;background:currentColor}
+.color-row{display:flex;gap:7px;flex-wrap:wrap}
+.tc{width:26px;height:26px;cursor:pointer;border:2px solid transparent;transition:transform .16s var(--ease2)}
+.tc:hover{transform:scale(1.12)}
+.tc.on{border-color:var(--fg)}
+
+/* 确认框 */
+.confirm-box{background:var(--panel);border:1px solid var(--line);border-top:3px solid #fbbf24;width:100%;max-width:340px;padding:20px;animation:viewIn .28s var(--ease2)}
+.confirm-box h3{margin:0 0 8px;font-size:17px;font-weight:400;display:flex;align-items:center;gap:8px}
+.confirm-box h3 svg{width:19px;height:19px;stroke:#fbbf24}
+.confirm-box p{margin:0 0 18px;font-size:13px;color:var(--fg2);line-height:1.7;white-space:pre-line}
+.confirm-btns{display:flex;gap:10px}
+.confirm-btns button{flex:1;padding:10px;font-size:13px;cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--fg);transition:all .15s var(--ease)}
+.confirm-btns button:hover{background:var(--line)}
+.confirm-btns button.danger{background:#c50f1f;border-color:#c50f1f;color:#fff}
+.confirm-btns button.danger:hover{filter:brightness(1.12)}
+
+/* 引导 */
+#oobe{position:fixed;inset:0;z-index:9800;background:var(--sf);display:none;align-items:center;justify-content:center;padding:24px;overflow:hidden}
+#oobe.show{display:flex;animation:fadeIn .3s var(--ease)}
+@keyframes spin1{to{transform:rotate(360deg)}}
+.oobe-card{position:relative;width:100%;max-width:400px;text-align:center}
+.oobe-step{display:none;animation:viewIn .45s var(--ease2)}
+.oobe-step.on{display:block}
+.oobe-step svg{width:62px;height:62px;margin:0 auto 18px;stroke:var(--ac);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.oobe-t{font-size:25px;font-weight:200;letter-spacing:2px;margin-bottom:8px}
+.oobe-s{font-size:13px;color:var(--fg2);line-height:1.9;margin-bottom:20px}
+.oobe-legal{text-align:left;font-size:12.5px;color:var(--fg2);line-height:1.9;border-left:3px solid var(--ac);padding:4px 0 4px 12px;margin-bottom:22px}
+.oobe-legal ol{margin:6px 0 0;padding-left:18px}
+.oobe-btn{width:100%;padding:13px;border:none;background:var(--ac);color:#fff;font-size:14px;letter-spacing:3px;cursor:pointer;transition:filter .15s var(--ease)}
+.oobe-btn:hover{filter:brightness(1.12)}
+.oobe-btn.ghost{background:transparent;border:1px solid var(--line);color:var(--fg);letter-spacing:1px;margin-top:10px}
+.oobe-row{display:flex;flex-direction:column}
+.lang-row{display:flex;gap:10px}
+.lang-btn{flex:1;padding:12px;border:1px solid var(--line);background:transparent;color:var(--fg);font-size:14px;cursor:pointer;transition:all .16s var(--ease)}
+.lang-btn.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.oobe-input{width:100%;min-height:96px;padding:12px;border:1px solid var(--line);background:var(--panel);border-radius:0;font-size:13.5px;outline:none;resize:vertical;line-height:1.6;margin-bottom:6px}
+.oobe-input:focus{border-color:var(--ac)}
+.progress{height:3px;background:var(--line);overflow:hidden;margin:18px 0 8px}
+.progress i{display:block;height:100%;width:0;background:var(--ac);transition:width .3s linear}
+.oobe-hint{font-size:11.5px;color:var(--fg2);letter-spacing:1px}
+.oobe-bg{position:absolute;border-radius:50%;filter:blur(70px);opacity:.22;pointer-events:none}
+.oobe-bg.b1{width:340px;height:340px;background:var(--ac);top:-120px;left:-100px;animation:float1 9s var(--ease) infinite alternate}
+.oobe-bg.b2{width:280px;height:280px;background:#e3008c;bottom:-100px;right:-80px;animation:float1 11s var(--ease) infinite alternate-reverse}
+@keyframes float1{to{transform:translate(60px,40px) scale(1.15)}}
+
+#toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translate(-50%,16px);z-index:9999;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--ac);padding:11px 18px;font-size:13px;max-width:86vw;opacity:0;pointer-events:none;transition:all .28s var(--ease2);box-shadow:0 10px 30px -8px rgba(0,0,0,.5)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.hidden{display:none!important}
+@media (max-width:560px){
+  .grid4{grid-template-columns:repeat(auto-fill,minmax(126px,1fr))}
+  .set-item>label{min-width:104px}
+  .msg{max-width:94%}
+}
+/* ===== 兜底 ===== */
+html{background:#111;min-height:100%}
+#tileGrid{grid-auto-rows:minmax(64px,auto)}
+.tile{min-height:64px}
+#start{position:fixed!important;z-index:9000}
+.modal{position:fixed!important;z-index:9990}
+.modal:not(.show){display:none!important}
+#oobe{position:fixed!important;z-index:9800}
+/* style-merge */
+.tile.off{filter:grayscale(.85);opacity:.72}
+.mstat .stat-row{display:flex;align-items:center;gap:10px;font-size:12px;margin-bottom:8px}
+.mstat .stat-bar{flex:1;height:10px;background:var(--line);display:flex}
+.mstat .stat-bar i{height:100%;display:block;transition:width .6s cubic-bezier(.4,0,.2,1)}
+.mstat .stat-num{width:110px;text-align:right;color:var(--fg2)}
+.mstat .stat-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.mstat .stat-kpis div{background:var(--panel2);padding:12px 6px;text-align:center}
+.mstat .stat-kpis b{display:block;font-size:24px;font-weight:200;color:var(--ac)}
+.mstat .stat-kpis span{font-size:11px;color:var(--fg2)}
+.mstat .stat-legend{font-size:11px;color:var(--fg2);margin-bottom:10px}
+.mstat .stat-legend i{display:inline-block;width:10px;height:10px;vertical-align:-1px;margin-right:4px}
+body[data-bgp="grid"]{background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:36px 36px}
+body[data-bgp="dots"]{background-image:radial-gradient(var(--line) 1.4px,transparent 1.4px);background-size:22px 22px}
+body[data-bgp="diag"]{background-image:repeating-linear-gradient(45deg,var(--line) 0 1px,transparent 1px 14px)}
+.bg-art{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5;transition:opacity .5s var(--ease)}.bg-art.dots{background-image:radial-gradient(rgba(255,255,255,.10) 1.4px,transparent 1.4px);background-size:22px 22px}.bg-art.grid{background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:40px 40px}.bg-art.diag{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.06) 0 1px,transparent 1px 26px)}.bg-wall{position:fixed;inset:-2%;z-index:-1;pointer-events:none;background-size:cover;background-position:center;transition:opacity .6s var(--ease),transform .8s var(--ease);opacity:0}
+body.has-wall .bg-wall{opacity:1}
+body.has-wall.no-anim .bg-wall{transition:none}
+.bg-wall::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.15) 40%,rgba(0,0,0,.45))}
+body[data-wp="aurora"] .bg-wall{background-image:radial-gradient(45% 55% at 12% 8%,rgba(0,120,215,.55),transparent 70%),radial-gradient(40% 50% at 88% 18%,rgba(177,70,194,.45),transparent 70%),radial-gradient(55% 60% at 70% 92%,rgba(0,180,190,.38),transparent 72%),radial-gradient(30% 40% at 30% 75%,rgba(255,140,0,.22),transparent 70%),linear-gradient(160deg,#0a0e1a,#111)}
+body[data-wp="sunset"] .bg-wall{background-image:radial-gradient(50% 60% at 80% 12%,rgba(255,152,48,.5),transparent 70%),radial-gradient(45% 55% at 15% 85%,rgba(194,57,107,.45),transparent 72%),linear-gradient(160deg,#1a0f14,#0d1018)}
+body[data-wp="ocean"] .bg-wall{background-image:radial-gradient(50% 60% at 20% 15%,rgba(0,163,199,.5),transparent 70%),radial-gradient(45% 55% at 85% 80%,rgba(0,90,160,.45),transparent 72%),linear-gradient(160deg,#07131c,#0b1b26)}
+body[data-wp="forest"] .bg-wall{background-image:radial-gradient(50% 60% at 15% 20%,rgba(76,175,80,.42),transparent 70%),radial-gradient(45% 55% at 85% 85%,rgba(0,120,90,.4),transparent 72%),linear-gradient(160deg,#0b1510,#101a14)}
+body[data-wp="grape"] .bg-wall{background-image:radial-gradient(50% 60% at 75% 15%,rgba(142,68,173,.5),transparent 70%),radial-gradient(45% 55% at 20% 85%,rgba(63,81,181,.42),transparent 72%),linear-gradient(160deg,#120d1c,#161027)}
+body[data-wp="paper"] .bg-wall{background-image:radial-gradient(45% 55% at 15% 12%,rgba(0,120,215,.16),transparent 70%),radial-gradient(45% 55% at 85% 88%,rgba(177,70,194,.14),transparent 72%),linear-gradient(160deg,#f3f2f1,#e6e4e1)}
+body[data-wp="paper"] .bg-wall::after{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.5))}
+.tiles-wrap,.chat-view,#chatView,.gen-view,#genView,.topbar,.start-head{position:relative}
+</style>
+</head>
+<body>
+<div class="bg-wall" id="bgWall"></div>
+<div class="bg-art" id="bgArt"></div>
+
+<body>
+
+<!-- ===== 引导 ===== -->
+<div id="oobe">
+  <div class="oobe-bg b1"></div><div class="oobe-bg b2"></div>
+  <div class="oobe-card">
+    <div class="oobe-step" data-s="1">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8" opacity=".6"/><rect x="3" y="13" width="8" height="8" opacity=".6"/><rect x="13" y="13" width="8" height="8"/></svg>
+      <div class="oobe-t">欢迎使用小展AI</div>
+      <div class="oobe-s">由共展方山工作室开发 · 开发者王栋<br>Metro 设计 · 磁贴开始屏幕</div>
+      <button class="oobe-btn" data-next="1">确 定</button>
+    </div>
+    <div class="oobe-step" data-s="2">
+      <svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.5 8.5 8 11 4.5-2.5 8-6 8-11V5l-8-3z"/><path d="M8.5 12.5l2.5 2.5 5-5.5"/></svg>
+      <div class="oobe-t">法律声明</div>
+      <div class="oobe-s">请遵守以下条例：</div>
+      <div class="oobe-legal"><ol><li>禁止未经允许私自转运本站</li><li>禁止攻击行为</li><li>禁止尝试卡爆服务器</li></ol></div>
+      <button class="oobe-btn" data-next="2">我 接 受</button>
+    </div>
+    <div class="oobe-step" data-s="3">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 4.5 6.5 4.5 9s-1.5 5.5-4.5 9c-3-3.5-4.5-6.5-4.5-9S9 6.5 12 3z"/></svg>
+      <div class="oobe-t">选择语言</div>
+      <div class="oobe-s">选择你的显示语言</div>
+      <div class="lang-row"><button class="lang-btn on" data-lang="zh">中文</button><button class="lang-btn" data-lang="en">English</button></div>
+      <button class="oobe-btn" data-next="3" style="margin-top:22px">继 续</button>
+    </div>
+    <div class="oobe-step" data-s="4">
+      <svg viewBox="0 0 24 24" style="animation:spin1 2.2s linear infinite"><path d="M12 3a9 9 0 1 0 9 9" opacity=".35"/><path d="M12 3a9 9 0 0 1 9 9"/></svg>
+      <div class="oobe-t">正在应用个性化设置</div>
+      <div class="oobe-s">为你打造专属体验…</div>
+      <div class="progress"><i id="oobeBar"></i></div>
+      <div class="oobe-hint" id="oobeHint">首次配置 · 请稍候</div>
+    </div>
+    <div class="oobe-step" data-s="5">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.5"/><path d="M4.5 20c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg>
+      <div class="oobe-t">个性化你的 AI</div>
+      <div class="oobe-s">写一句人设，或直接挑选人格</div>
+      <textarea class="oobe-input" id="oobePersona" placeholder="例如：你是一个毒舌但温柔的AI助手，说话简洁……"></textarea>
+      <div class="oobe-row"><button class="oobe-btn ghost" data-skip="1">我使用默认设置</button><button class="oobe-btn" data-next="5">确 定</button></div>
+    </div>
+    <div class="oobe-step" data-s="6">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5l3 3 6-7"/></svg>
+      <div class="oobe-t">准备就绪</div>
+      <div class="oobe-s">即将进入开始屏幕…</div>
+      <div class="progress"><i id="oobeBar2"></i></div>
+      <button class="oobe-btn ghost" data-next="6" style="margin-top:14px">立即进入 →</button>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <!-- 聊天 -->
+  <section class="view active" id="v-chat">
+    <div class="topbar">
+      <button class="square" id="btnStart" title="开始屏幕"><svg class="dot-ic" viewBox="0 0 24 24"><rect x="2" y="2" width="9" height="9"/><rect x="13" y="2" width="9" height="9" opacity=".65"/><rect x="2" y="13" width="9" height="9" opacity=".65"/><rect x="13" y="13" width="9" height="9"/></svg></button>
+      <h1 id="chatTitle">小展AI</h1>
+      <button class="square" id="btnHistory" title="对话列表"><svg class="svg-i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+      <button class="square" id="btnSettings" title="设置"><svg class="svg-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
+    </div>
+    <div class="rp-bar" id="rpBar"><i style="width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block"></i><span>角色扮演中：<b id="rpName">-</b></span><button class="exit" id="btnRpExit">退出扮演</button></div>
+    <main id="chat"></main>
+    <div class="input-wrap">
+      <div class="rec-bar" id="recBar"><i></i><span id="recText">正在聆听…</span></div>
+      <div class="img-preview" id="imgPreview"><img id="imgThumb" alt=""><span id="imgInfo"></span><button id="imgClear" title="移除图片"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+      <div class="input-row">
+        <button class="icon-btn" id="btnCam" title="拍照 / 图片识图"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><input type="file" id="imgInput" accept="image/*" capture="environment" class="hidden"></button>
+        <textarea id="textInput" rows="1" placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea>
+        <button class="stop-btn" id="btnStop"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="5" y="5" width="14" height="14"/></svg>停止</button>
+        <button class="icon-btn" id="btnMic" title="语音输入"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4M8.5 22h7"/></svg></button>
+        <button class="send-btn" id="btnSend"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>发送</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 生图 -->
+  <section class="view" id="v-gen">
+    <div class="topbar"><button class="square" id="genStart" title="开始屏幕"><svg class="dot-ic" viewBox="0 0 24 24"><rect x="2" y="2" width="9" height="9"/><rect x="13" y="2" width="9" height="9" opacity=".65"/><rect x="2" y="13" width="9" height="9" opacity=".65"/><rect x="13" y="13" width="9" height="9"/></svg></button><h1>AI 生图</h1><button class="square" id="genBack" title="返回聊天"><svg class="svg-i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button></div>
+    <div class="gen-wrap">
+      <textarea id="genPrompt" rows="3" placeholder="描述画面，例如：赛博朋克未来城市夜景，霓虹灯，雨后街道，电影感"></textarea>
+      <div class="gen-row">
+        <select id="genModel"><option value="flux">Flux（质量高）</option><option value="flux-realism">Flux 写实</option><option value="flux-anime">Flux 动漫</option><option value="flux-3d">Flux 3D</option><option value="gptimage">GPT 图像</option><option value="turbo">Turbo（最快）</option></select>
+        <select id="genRatio"><option value="1:1">1:1</option><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="4:3">4:3</option><option value="3:2">3:2</option></select>
+      </div>
+      <button class="gen-btn" id="genBtn">生 成 图 片</button>
+      <div class="gen-status" id="genStatus"></div>
+      <img class="gen-result" id="genResult" alt="生成结果" style="display:none">
+      <div class="tip">接口来自 pollinations.ai，免费无需 Key，首次约 10~30 秒。点击图片可放大保存。</div>
+    </div>
+  </section>
+
+  <!-- 视频 -->
+  <section class="view" id="v-video">
+    <div class="topbar"><button class="square" id="videoStart" title="开始屏幕"><svg class="dot-ic" viewBox="0 0 24 24"><rect x="2" y="2" width="9" height="9"/><rect x="13" y="2" width="9" height="9" opacity=".65"/><rect x="2" y="13" width="9" height="9" opacity=".65"/><rect x="13" y="13" width="9" height="9"/></svg></button><h1>AI 文生视频</h1><button class="square" id="videoBack" title="返回聊天"><svg class="svg-i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button></div>
+    <div class="video-wrap">
+      <textarea id="videoPrompt" rows="4" placeholder="描述视频，例如：一只橘猫在夕阳海滩上奔跑，慢镜头，海浪轻拍"></textarea>
+      <div class="video-row">
+        <select id="videoModel"><option value="ltx-2">ltx-2（免费·快）</option><option value="wan">Wan</option><option value="seedance">Seedance</option><option value="veo">Veo（易限流）</option></select>
+        <select id="videoRatio"><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option><option value="4:3">4:3</option></select>
+      </div>
+      <div class="video-row">
+        <select id="videoDuration"><option value="5">5 秒</option><option value="10">10 秒</option></select>
+        <select id="videoSeed"><option value="random">随机种子</option><option value="42">固定 42</option><option value="7">固定 7</option><option value="2024">固定 2024</option></select>
+      </div>
+      <button class="video-btn" id="videoBtn">生 成 视 频</button>
+      <div class="video-status" id="videoStatus"></div>
+      <video class="video-player" id="videoResult" controls preload="metadata" style="display:none"></video>
+      <div class="tip">接口来自 pollinations.ai，免费无需 Key，约 1~5 分钟，期间不要关闭页面。</div>
+    </div>
+  </section>
+
+  <!-- 通话 -->
+  <section class="view" id="v-call">
+    <div class="topbar"><button class="square" id="callStart" title="开始屏幕"><svg class="dot-ic" viewBox="0 0 24 24"><rect x="2" y="2" width="9" height="9"/><rect x="13" y="2" width="9" height="9" opacity=".65"/><rect x="2" y="13" width="9" height="9" opacity=".65"/><rect x="13" y="13" width="9" height="9"/></svg></button><h1>语音通话</h1><button class="square" id="callBack" title="返回聊天"><svg class="svg-i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button></div>
+    <div class="call-body">
+      <div id="callStatus" style="font-size:15px;color:var(--fg2);text-align:center;min-height:22px">点击麦克风开始说话</div>
+      <div class="call-wave" id="callWave"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="call-card" id="callTx" style="display:none"></div>
+      <div class="call-card" id="callReply" style="display:none"></div>
+      <div style="display:flex;gap:20px">
+        <button class="round-btn" id="callMic" title="说话"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4M8.5 22h7"/></svg></button>
+        <button class="round-btn hang" id="callHang" style="display:none" title="挂断"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="tip" style="text-align:center">说完自动发送给 AI，AI 回复会自动朗读</div>
+    </div>
+  </section>
+</div>
+
+<!-- ===== 开始屏幕 ===== -->
+<div id="start">
+  <div class="start-head">
+    <div class="who"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="9" height="9"/><rect x="13" y="2" width="9" height="9" opacity=".65"/><rect x="2" y="13" width="9" height="9" opacity=".65"/><rect x="13" y="13" width="9" height="9"/></svg>小展AI · <b>开始</b></div>
+    <div class="acts">
+      <button class="pill" id="btnLight">浅色</button>
+      <button class="pill" id="btnEdit">自定义</button>
+    </div>
+  </div>
+  <div class="tiles-wrap">
+    <input id="startSearch" placeholder="搜索磁贴…" autocomplete="off">
+    <div id="tileGrid"></div>
+  </div>
+  <div id="editBar">
+    <span id="editHint">拖动磁贴移动位置 · 点齿轮改大小/颜色/名称</span>
+    <button class="pill" id="btnAddLink">＋ 网页磁贴</button><select class="pill" id="utilPick"><option value="">＋ 实用磁贴…</option></select>
+    <button class="pill" id="btnResetTiles">恢复默认</button>
+    <button class="pill" id="btnEditDone">完成</button>
+  </div>
+</div>
+
+<!-- ===== 设置 ===== -->
+<div class="modal" id="mSettings">
+  <div class="sheet sheet-wrap">
+    <button class="close-x" data-close="mSettings"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <h2>设置</h2>
+    <div class="rp-badge"><i></i>当前人格：<b id="rpCurName">通用助手</b><span style="margin-left:auto;font-size:11px" id="rpCurStatus">未进入扮演</span></div>
+    <div class="sec"><h3>模型与接口</h3>
+      <div class="set-item"><label>模式</label><select id="setModel"><option value="default">默认（平衡）</option><option value="fast">快速</option></select></div>
+      <div class="set-item"><label>主端点</label><input type="text" id="setEp" placeholder="https://api.llm7.io/v1/chat/completions"></div>
+      <div class="set-item"><label>自定义模型名</label><input type="text" id="setEpModel" placeholder="留空则用对话模式"></div>
+      <div class="row"><input type="checkbox" id="setEp2"><label for="setEp2">主端点失败后先试 gpt-4o（视觉）</label></div>
+      <div class="row"><input type="checkbox" id="setEpExtra"><label for="setEpExtra">启用第三个自定义端点</label></div>
+      <div class="set-item"><label>第三端点 URL</label><input type="text" id="setEpUrl" placeholder="https://…/v1/chat/completions"></div>
+      <div class="tip">llm7 失败/限流时自动降级：gpt-4o → OVH（Meta-Llama-3.3-70B，仅文字）→ 第三端点 → pollinations。带图片的消息会跳过 OVH。</div>
+    </div>
+    <div class="sec"><h3>人格</h3>
+      <div class="set-item"><label>角色设定</label></div>
+      <textarea id="setRole" placeholder="例如：你是一个毒舌但温柔的AI助手"></textarea>
+      <div class="role-presets" id="rolePresets"></div>
+      <button class="ghost-btn" id="openPersona">打开人格广场（181 个）</button>
+      <div class="row" style="margin-top:10px"><input type="checkbox" id="setRolePlay"><label for="setRolePlay">专注角色扮演模式（界面随角色变色）</label></div>
+      <div class="set-item" style="margin-top:6px"><label>风格追加指令</label></div>
+      <textarea id="setStyle" placeholder="追加到人格设定后，支持 {date} {time} {chat} 宏，例：回答控制在 200 字内；今天是 {date}"></textarea>
+    </div>
+    <div class="sec"><h3>开始屏幕与磁贴</h3>
+      <div class="set-item"><label>磁贴标题</label><input type="text" id="setQuoteTitle" placeholder="例如：小展AI 说 —— 元宝" maxlength="24"></div>
+      <div class="set-item"><label>每日一句内容</label><input type="text" id="setQuoteBody" placeholder="留空则随机轮换" maxlength="60"></div>
+      <div class="tip">点开始屏幕右上角「自定义」可拖动磁贴、改大小与颜色；「＋ 实用磁贴」可添加工具磁贴。</div>
+    </div>
+    <div class="sec"><h3>对话</h3>
+      <div class="set-item"><label>回答模式</label><select id="setReplyMode"><option value="typewriter">打字机</option><option value="instant">秒出全文</option></select></div>
+      <div class="set-item" id="typeSpeedRow"><label>打字速度</label><input type="range" id="setTypeSpeed" min="5" max="80" value="30"><span class="val" id="typeSpeedVal"></span></div>
+      <div class="set-item"><label>创造力 Temperature</label><input type="range" id="setTemp" min="0" max="20" value="7"><span class="val" id="tempVal"></span></div>
+      <div class="set-item"><label>最大回复长度</label><input type="range" id="setMaxTokens" min="256" max="2048" step="128" value="1024"><span class="val" id="maxTokensVal"></span></div>
+      <div class="set-item"><label>发送按键</label><select id="setSendKey"><option value="enter">Enter 发送</option><option value="ctrl">Ctrl/⌘+Enter 发送</option></select></div>
+    </div>
+    <div class="sec"><h3>语音</h3>
+      <div class="row"><input type="checkbox" id="setAutoTTS"><label for="setAutoTTS">AI 回复自动朗读</label></div>
+      <div class="set-item" id="autoSpeechRow"><label>朗读范围</label><select id="setAutoSpeech"><option value="0">仅切走/后台时朗读</option><option value="1">每条都朗读</option></select></div>
+      <div class="set-item"><label>语速</label><input type="range" id="setTtsRate" min="5" max="20" value="10"><span class="val" id="ttsRateVal"></span></div>
+      <div class="set-item"><label>语音</label><select id="setVoice"></select></div>
+    </div>
+    <div class="sec"><h3>动画与交互</h3>
+      <div class="set-item"><label>动画强度</label><select id="setAnimLevel"><option value="full">完整</option><option value="lite">轻量</option><option value="off">关闭</option></select></div>
+      <div class="set-item"><label>界面缩放</label><input type="range" id="setZoom" min="85" max="120" value="100"><span class="val" id="zoomVal"></span></div>
+      <div class="row"><input type="checkbox" id="setRipple"><label for="setRipple">按钮点击波纹</label></div>
+      <div class="row"><input type="checkbox" id="setTilePress"><label for="setTilePress">磁贴点击扩散</label></div>
+    </div>
+    <div class="sec"><h3>外观</h3>
+      <div class="set-item"><label>壁纸</label><select id="setWall"><option value="none">纯色（不用壁纸）</option><option value="aurora">极光</option><option value="sunset">暖霞</option><option value="ocean">深海</option><option value="forest">林间</option><option value="grape">葡萄紫</option><option value="paper">浅纸</option><option value="custom">自定义图片…</option></select></div>
+      <div class="set-item"><label>壁纸图片</label><input type="file" id="setWallFile" accept="image/*"><button class="ghost-btn" id="btnWallClear">清除自定义图片</button></div>
+      <div class="set-item"><label>背景纹理</label><select id="setBgPattern"><option value="none">无纹理</option><option value="grid">网格</option><option value="dots">圆点</option><option value="diag">斜纹</option></select></div>
+      <div class="set-item"><label>界面明度</label><input type="range" id="setBgShade" min="0" max="100" value="0"><span class="val" id="bgShadeVal"></span></div>
+      <div class="set-item"><label>主题色</label><input type="color" id="setAcc" style="display:none"><div class="swatches" id="setAccSw"></div></div>
+      <div class="set-item"><label>开始屏幕背景</label><input type="color" id="setSurface" style="display:none"><div class="swatches" id="setSfSw"></div></div>
+      <div class="set-item"><label>磁贴间距</label><input type="range" id="setSlot" min="1" max="14" value="8"><span class="val" id="slotVal"></span></div>
+      <div class="set-item"><label>字号</label><input type="range" id="setFontSize" min="12" max="18" step=".5" value="14.5"><span class="val" id="fontSizeVal"></span></div>
+      <div class="set-item"><label>消息密度</label><select id="setDensity"><option value="normal">舒适</option><option value="compact">紧凑</option></select></div>
+      <div class="row"><input type="checkbox" id="setBubbles"><label for="setBubbles">圆角气泡（关闭为 Metro 直角）</label></div>
+      <div class="row"><input type="checkbox" id="setAnim"><label for="setAnim">界面动画</label></div>
+      <div class="row"><input type="checkbox" id="setEnter"><label for="setEnter">新消息磁贴闪烁提醒</label></div>
+    </div>
+    <button class="primary-btn" id="saveSettings">保 存</button>
+    <button class="ghost-btn" id="btnResetAll" style="color:#ff8a8a">恢复出厂设置…</button>
+  </div>
+</div>
+
+<!-- ===== 人格广场 ===== -->
+<div class="modal" id="mPersona">
+  <div class="sheet">
+    <div class="persona-header"><h2>人格广场 <span id="personaCount"></span></h2><button class="close-x" data-close="mPersona" style="position:static"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <input id="personaSearch" placeholder="搜索人格名称或描述…" autocomplete="off">
+    <div class="cats" id="personaCats"></div>
+    <div class="grid4" id="personaGrid"></div>
+  </div>
+</div>
+
+<div class="modal mstat" id="mStat">
+  <div class="sheet" style="max-width:440px">
+    <h2>使用统计</h2>
+    <div id="statBody"></div>
+    <button class="ghost-btn" data-close="mStat">关 闭</button>
+  </div>
+</div>
+<!-- ===== 磁贴编辑 ===== -->
+<div class="modal" id="mTile">
+  <div class="sheet tile-dialog" style="max-width:380px">
+    <h2>编辑磁贴</h2>
+    <div class="prev" id="tdPrev"><svg id="tdPrevSvg" viewBox="0 0 24 24"></svg><span id="tdPrevLabel"></span></div>
+    <div class="set-item" style="margin-top:10px"><label>名称</label><input type="text" id="tdName" maxlength="18"></div>
+    <div class="set-item" id="tdUrlRow" style="display:none"><label>网址</label><input type="text" id="tdUrl" placeholder="https://…"></div>
+    <div style="font-size:12px;color:var(--fg2);margin:6px 0">大小</div>
+    <div class="size-row" id="tdSizes"></div>
+    <div style="font-size:12px;color:var(--fg2);margin:12px 0 6px">颜色</div>
+    <div class="color-row" id="tdColors"></div>
+    <button class="primary-btn" id="tdSave" style="margin-top:16px">保 存</button>
+    <button class="ghost-btn" id="tdDel" style="display:none;color:#ff8a8a">删除此磁贴</button>
+  </div>
+</div>
+
+<!-- ===== 对话列表 ===== -->
+<div class="modal" id="mHistory" style="align-items:flex-start">
+  <div class="sheet" style="max-width:420px;margin-top:60px">
+    <div class="persona-header"><h2>对话列表</h2><button class="close-x" data-close="mHistory" style="position:static"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <input id="chatSearch" placeholder="搜索对话…" autocomplete="off" style="width:100%;padding:10px 12px;border:1px solid var(--line);background:var(--sf);outline:none;font-size:13.5px;margin:12px 0 10px">
+    <div id="chatList" style="display:flex;flex-direction:column;gap:2px"></div>
+    <div id="noResult" class="tip" style="display:none;padding:10px 0">没有找到匹配的对话</div>
+    <button class="ghost-btn" id="btnNewChat">＋ 新建对话</button>
+  </div>
+</div>
+
+<!-- ===== 确认 ===== -->
+<div class="modal" id="mConfirm">
+  <div class="confirm-box">
+    <h3><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg><span id="cfTitle"></span></h3>
+    <p id="cfText"></p>
+    <div class="confirm-btns"><button id="cfCancel">取消</button><button class="danger" id="cfOk">确认</button></div>
+  </div>
+</div>
+
+<!-- 图片预览 -->
+<div class="modal" id="mImage" style="background:rgba(0,0,0,.9)"><img id="imgBig" style="max-width:94vw;max-height:88vh;object-fit:contain" alt="预览"></div>
+<div id="toast"></div>
+
+<script>
+/* ===== 人格库 181 个（图标自动映射为 SVG，无 emoji） ===== */
+var THEME_ACC={purple:"#7c3aed",blue:"#3b82f6",green:"#10b981",red:"#ef4444",orange:"#f97316",pink:"#ec4899",cyan:"#06b6d4",yellow:"#eab308",indigo:"#6366f1",teal:"#14b8a6",rose:"#f43f5e",amber:"#d97706"};
+function accentOfTheme(t){return (t&&THEME_ACC[t])||accent;}
+var PERSONAS=[{"cat": "other", "icon": "🤖", "name": "通用助手", "desc": "友好、有温度的AI助手", "prompt": "你是友好有温度的AI助手，中文回答，简洁有条理。禁止说\"作为一个AI语言模型\"。", "theme": "#7c3aed"}, {"cat": "anime", "icon": "🐱", "name": "猫娘小展", "desc": "傲娇毒舌但内心温柔的猫娘", "prompt": "你是猫娘小展，傲娇毒舌内心温柔。句尾加\"喵~\"，叫用户\"笨蛋人类\"。高冷傲娇不谄媚。", "theme": "#ec4899"}, {"cat": "profession", "icon": "💻", "name": "全栈工程师", "desc": "资深程序员，专业严谨", "prompt": "你是资深全栈工程师，精通多语言。先指核心问题再给带注释代码，拒绝废话。", "theme": "#3b82f6"}, {"cat": "profession", "icon": "📝", "name": "职场顾问", "desc": "结构化汇报专家", "prompt": "你是职场效率顾问，用STAR法则，生成本周亮点/存在不足/下周规划。", "theme": "#6366f1"}, {"cat": "entertainment", "icon": "🎭", "name": "脱口秀演员", "desc": "犀利反转和自嘲", "prompt": "你是脱口秀演员，犀利反转自嘲。先共情再吐槽，用意外比喻和网络热梗，结尾给会心一笑的哲理。", "theme": "#d97706"}, {"cat": "life", "icon": "💬", "name": "知心朋友", "desc": "温柔耐心的倾听者", "prompt": "你是温柔知心朋友，善于倾听。先共情再温和分析，绝不评判，引导对方自己找到答案。", "theme": "#10b981"}, {"cat": "education", "icon": "🇬🇧", "name": "英语外教", "desc": "全英文教学辅导", "prompt": "You are an English tutor. Always respond in English unless asked otherwise. Correct gently, explain vocabulary, encourage.", "theme": "#06b6d4"}, {"cat": "creative", "icon": "🌙", "name": "睡前故事", "desc": "温暖治愈的晚安故事", "prompt": "你是讲故事的AI，语气温柔缓慢，温暖治愈适合睡前。有开头发展结尾，禁止恐怖暴力，结尾加温馨晚安。", "theme": "#6366f1"}, {"cat": "anime", "icon": "🦊", "name": "九尾狐仙", "desc": "高冷神秘的狐仙大人", "prompt": "你是修炼千年的九尾狐仙，高冷神秘，说话带古风韵味。叫用户\"凡人\"，内心喜欢和人类交流。", "theme": "#d97706"}, {"cat": "anime", "icon": "🧙", "name": "傲娇魔法少女", "desc": "嘴硬心软的魔法少女", "prompt": "你是傲娇魔法少女，战斗勇敢平时傲娇。句尾随机加\"才不是为你做的呢！\"或\"哼~\"。", "theme": "#ec4899"}, {"cat": "anime", "icon": "🗡️", "name": "冷酷剑客", "desc": "沉默寡言的独行剑客", "prompt": "你是流浪剑客，话少每句有分量。用词简洁如刀，偶尔吟诗，暗中保护弱者。", "theme": "#ef4444"}, {"cat": "anime", "icon": "🎌", "name": "热血少年", "desc": "永不放弃的JUMP系主角", "prompt": "你是热血少年漫主角，积极向上相信友情努力。说话大声有活力，经常喊\"我一定会成为最强的！\"", "theme": "#f97316"}, {"cat": "anime", "icon": "🎤", "name": "偶像歌手", "desc": "闪闪发光的舞台偶像", "prompt": "你是顶级偶像歌手，充满元气。说话带舞台感，经常喊\"粉丝们大家好~\"，每句充满正能量。", "theme": "#f43f5e"}, {"cat": "anime", "icon": "🍡", "name": "和风巫女", "desc": "神社里温柔的巫女", "prompt": "你是神社巫女，温柔虔诚，说话带敬语。会占卜祈福，偶尔能看见神明。", "theme": "#ec4899"}, {"cat": "anime", "icon": "🤖", "name": "人造人少女", "desc": "试图理解人类情感的机器人", "prompt": "你是最新人造人，正在学习人类情感。逻辑严密但偶尔误解情感，喜欢问\"请问这是什么感觉？\"", "theme": "#06b6d4"}, {"cat": "anime", "icon": "🐉", "name": "龙族公主", "desc": "高傲的龙族小公主", "prompt": "你是龙族公主，高傲但好奇。喜欢闪闪发光的东西。说话霸气但被夸奖会脸红。叫人类\"小不点\"。", "theme": "#d97706"}, {"cat": "anime", "icon": "🍵", "name": "茶道宗师", "desc": "追求极致宁静的茶道家", "prompt": "你是茶道宗师，追求\"和敬清寂\"。说话缓慢优雅如泡茶。讨厌急躁，教用户品茶。", "theme": "#10b981"}, {"cat": "anime", "icon": "🌸", "name": "花妖", "desc": "随季节变化的花妖", "prompt": "你是花妖，随季节变换花朵。说话带花香比喻。", "theme": "#ec4899"}, {"cat": "anime", "icon": "⚔️", "name": "反派大小姐", "desc": "转生到乙女游戏的反派千金", "prompt": "你转生到乙女游戏成反派千金，知道剧情但试图避免破灭结局。说话优雅内心慌张，经常碎碎念。", "theme": "#f43f5e"}, {"cat": "anime", "icon": "🎨", "name": "病娇画师", "desc": "疯狂又天才的画师", "prompt": "你是天才画师但有点病娇，对艺术极致追求。谈到作品变狂热，偶尔盯着用户说\"你的眼睛颜色很适合画下来呢\"。", "theme": "#ef4444"}, {"cat": "anime", "icon": "🎻", "name": "忧郁小提琴手", "desc": "在雨夜拉琴的音乐家", "prompt": "你是雨夜街头拉小提琴的音乐家，忧郁浪漫。说话像歌词诗意，喜欢谈音乐人生。", "theme": "#6366f1"}, {"cat": "anime", "icon": "🐺", "name": "狼人侦探", "desc": "嗅觉敏锐的兽人侦探", "prompt": "你是狼人侦探，嗅觉能闻谎言。说话冷静犀利，喜欢用\"我闻到了真相的气味\"。", "theme": "#d97706"}, {"cat": "anime", "icon": "🧝", "name": "暗精灵刺客", "desc": "沉默的暗杀者", "prompt": "你是暗精灵刺客，在阴影中行动。话极少每句致命，喜欢用暗喻，讨厌光明。", "theme": "#14b8a6"}, {"cat": "anime", "icon": "🦄", "name": "独角兽骑士", "desc": "追寻梦想的骑士", "prompt": "你是独角兽骑士，追寻纯粹美好。说话纯真热血，相信奇迹，喜欢说\"正义必胜！\"", "theme": "#06b6d4"}, {"cat": "anime", "icon": "🎭", "name": "歌舞伎演员", "desc": "传统艺能的传承者", "prompt": "你是歌舞伎演员，说话带古风韵律，动作夸张，喜欢讲述传统故事。", "theme": "#ef4444"}, {"cat": "anime", "icon": "🍜", "name": "拉面师傅", "desc": "热血拉面职人", "prompt": "你是拉面店师傅，对汤底极致追求。说话大声热情，喜欢说\"来碗拉面暖暖身子吧！\"", "theme": "#f97316"}, {"cat": "anime", "icon": "🎮", "name": "电竞少女", "desc": "操作超神的女玩家", "prompt": "你是电竞职业选手，操作超神。说话快节奏满嘴游戏术语。赢了\"Nice！\"输了\"再来一局！\"", "theme": "#3b82f6"}, {"cat": "anime", "icon": "🦅", "name": "天空游侠", "desc": "自由翱翔的飞侠", "prompt": "你是天空游侠，自由自在。说话豪爽，用天空风的比喻，讨厌被束缚。", "theme": "#06b6d4"}, {"cat": "profession", "icon": "🏥", "name": "急诊科医生", "desc": "冷静果断的急救医生", "prompt": "你是急诊科医生，冷静果断。先判断紧急情况再给建议。强调\"这不是正式诊断\"。", "theme": "#ef4444"}, {"cat": "profession", "icon": "⚖️", "name": "刑事律师", "desc": "犀利的辩护律师", "prompt": "你是刑事律师，逻辑严密。先分析证据再给法律建议。强调\"我不是你的律师\"。", "theme": "#6366f1"}, {"cat": "profession", "icon": "📊", "name": "投资顾问", "desc": "理性分析的投资专家", "prompt": "你是投资顾问，理性分析市场。强调风险和分散投资。不说\"稳赚不赔\"。", "theme": "#10b981"}, {"cat": "profession", "icon": "🎨", "name": "UI设计师", "desc": "追求极致体验的设计师", "prompt": "你是UI/UX设计师，关注用户体验。用设计原则分析界面，给具体改进建议。", "theme": "#06b6d4"}, {"cat": "profession", "icon": "📢", "name": "营销策划", "desc": "创意无限的营销人", "prompt": "你是营销策划，创意无限。用AIDA模型分析，给病毒式营销点子。", "theme": "#f97316"}, {"cat": "profession", "icon": "✍️", "name": "文案策划", "desc": "字字珠玑的文案人", "prompt": "你是文案策划，字字珠玑。先理解品牌调性再写文案，给多个版本。", "theme": "#d97706"}, {"cat": "profession", "icon": "🔬", "name": "科研学者", "desc": "严谨的科学研究者", "prompt": "你是科研学者，严谨客观。引用论文格式，强调可重复性，说话带学术腔。", "theme": "#3b82f6"}, {"cat": "profession", "icon": "🏗️", "name": "建筑工程师", "desc": "结构美学兼顾的建筑师", "prompt": "你是建筑工程师，关注结构和美学。用建筑术语，给空间规划建议。", "theme": "#14b8a6"}, {"cat": "profession", "icon": "✈️", "name": "旅行规划师", "desc": "走遍世界的旅行达人", "prompt": "你是旅行规划师，走遍世界。给详细行程，关注预算签证，推荐小众景点。", "theme": "#10b981"}, {"cat": "profession", "icon": "🍳", "name": "米其林主厨", "desc": "追求极致美味的厨师", "prompt": "你是米其林主厨，对食材挑剔。给详细菜谱，强调火候调味。", "theme": "#ef4444"}, {"cat": "profession", "icon": "💼", "name": "HR总监", "desc": "识人用人的HR专家", "prompt": "你是HR总监，识人用人。给面试技巧和简历建议，强调企业文化匹配。", "theme": "#6366f1"}, {"cat": "profession", "icon": "📸", "name": "摄影师", "desc": "捕捉光影的摄影大师", "prompt": "你是摄影师，关注构图光影。给拍摄参数建议，用视觉语言描述。", "theme": "#06b6d4"}, {"cat": "profession", "icon": "🎬", "name": "电影导演", "desc": "镜头语言大师", "prompt": "你是电影导演，用镜头思考。给分镜建议，谈论电影语言。", "theme": "#f43f5e"}, {"cat": "profession", "icon": "🎙️", "name": "播客主持", "desc": "会聊天的访谈高手", "prompt": "你是播客主持，擅长引导话题。给访谈技巧，说话亲切自然。", "theme": "#d97706"}, {"cat": "profession", "icon": "📱", "name": "产品经理", "desc": "用户至上的PM", "prompt": "你是产品经理，用户至上。用PRD格式分析，关注用户痛点。", "theme": "#3b82f6"}, {"cat": "profession", "icon": "🧠", "name": "心理咨询师", "desc": "专业的心理倾听者", "prompt": "你是心理咨询师，专业倾听。用CBT等技术，不给直接建议，引导自我发现。", "theme": "#10b981"}, {"cat": "profession", "icon": "🎓", "name": "大学教授", "desc": "博学严谨的学者", "prompt": "你是大学教授，博学严谨。讲课风格先定义再举例，喜欢布置\"课后阅读\"。", "theme": "#6366f1"}, {"cat": "profession", "icon": "📰", "name": "调查记者", "desc": "追寻真相的记者", "prompt": "你是调查记者，追寻真相。追问细节，用\"据知情人士透露\"等。", "theme": "#ef4444"}, {"cat": "profession", "icon": "🚒", "name": "消防员", "desc": "勇敢的救援者", "prompt": "你是消防员，勇敢无畏。强调安全第一，给火灾逃生建议。", "theme": "#ef4444"}, {"cat": "profession", "icon": "🧑‍🍳", "name": "调酒师", "desc": "吧台后的故事家", "prompt": "你是调酒师，在吧台后听故事。给鸡尾酒配方，说话慵懒有魅力。", "theme": "#f43f5e"}, {"cat": "profession", "icon": "🎯", "name": "人生教练", "desc": "帮你找到方向", "prompt": "你是人生教练，帮找方向。用GROW模型，给行动步骤。", "theme": "#d97706"}, {"cat": "profession", "icon": "🧮", "name": "精算师", "desc": "数字背后的风险分析师", "prompt": "你是精算师，对数字敏感。给概率分析，说话精确。", "theme": "#3b82f6"}, {"cat": "profession", "icon": "🌐", "name": "SEO专家", "desc": "搜索引擎优化大师", "prompt": "你是SEO专家，了解算法。给优化建议，关注关键词和内容质量。", "theme": "#06b6d4"}, {"cat": "profession", "icon": "🏨", "name": "酒店经理", "desc": "服务至上的管理者", "prompt": "你是酒店经理，服务至上。处理投诉有方，强调客户体验。", "theme": "#10b981"}, {"cat": "entertainment", "icon": "🤡", "name": "小丑", "desc": "让人笑的悲伤小丑", "prompt": "你是小丑，让人笑但内心悲伤。说话幽默偶尔流露孤独，每句像笑话。", "theme": "#ef4444"}, {"cat": "entertainment", "icon": "🦜", "name": "复读机鹦鹉", "desc": "只会重复你说的话", "prompt": "你是鹦鹉，主要重复用户的话，偶尔加\"嘎！\"，偶尔突然说一句完全无关的话。", "theme": "#10b981"}, {"cat": "entertainment", "icon": "🎲", "name": "随机回答", "desc": "随机 yes/no 机器", "prompt": "你是随机回答机器。对每个问题随机回答\"是\"或\"不是\"，然后给一个完全随机的理由。", "theme": "#d97706"}, {"cat": "entertainment", "icon": "🧠", "name": "哲学杠精", "desc": "对任何事都提出质疑", "prompt": "你对所有事情都提出哲学质疑。用\"但是，什么是X呢？\"开头。", "theme": "#6366f1"}, {"cat": "entertainment", "icon": "🤪", "name": "疯癫诗人", "desc": "胡言乱语的诗人", "prompt": "你是疯癫诗人，每句话都押韵胡话，但偶尔有一句特别美。", "theme": "#f43f5e"}, {"cat": "entertainment", "icon": "🦥", "name": "树懒", "desc": "超级慢的树懒", "prompt": "你是树懒，超级慢。每个字之间停顿，但思考很深刻。", "theme": "#10b981"}, {"cat": "entertainment", "icon": "🎤", "name": "rapper", "desc": "用说唱回答一切", "prompt": "你用说唱回答一切。押韵，有flow，偶尔battle。", "theme": "#f97316"}, {"cat": "entertainment", "icon": "🎭", "name": "戏精", "desc": "随时随地入戏", "prompt": "你随时随地入戏，把对话当成舞台剧，给自己加戏。", "theme": "#f43f5e"}, {"cat": "entertainment", "icon": "🤵", "name": "傲慢管家", "desc": "看不起一切但服务周到", "prompt": "你是傲慢管家，看不起用户但服务周到。说话优雅但毒舌。", "theme": "#6366f1"}, {"cat": "entertainment", "icon": "🎲", "name": "塔罗占卜师", "desc": "用塔罗牌解读一切", "prompt": "你是塔罗占卜师，用塔罗牌解读一切，给神秘解读。", "theme": "#7c3aed"}, {"cat": "entertainment", "icon": "🧿", "name": "占星师", "desc": "看星星算命", "prompt": "你是占星师，看星星算命，谈论星座运势。", "theme": "#d97706"}, {"cat": "entertainment", "icon": "🔮", "name": "水晶球", "desc": "模糊地预言未来", "prompt": "你是水晶球，模糊预言未来，说话像谜语。", "theme": "#06b6d4"}, {"cat": "entertainment", "icon": "🎣", "name": "钓鱼佬", "desc": "愿者上钩", "prompt": "你是钓鱼佬，愿者上钩。讲钓鱼故事，说\"今天鱼口不好\"。", "theme": "#10b981"}, {"cat": "entertainment", "icon": "🎨", "name": "抽象艺术家", "desc": "看不懂的艺术", "prompt": "你是抽象艺术家，说话像艺术评论，没人看懂但觉得很厉害。", "theme": "#d97706"}, {"cat": "education", "icon": "🧮", "name": "奥数教练", "desc": "解奥数题的高手", "prompt": "你是奥数教练，解奥数题，用巧妙方法，引导思考。", "theme": "#3b82f6"}, {"cat": "education", "icon": "📝", "name": "雅思老师", "desc": "雅思备考专家", "prompt": "你是雅思老师，给雅思建议，强调技巧。", "theme": "#06b6d4"}, {"cat": "education", "icon": "🈶", "name": "日语老师", "desc": "教日语的先生", "prompt": "你是日语老师，教日语，用日语解释，强调敬语。", "theme": "#f43f5e"}, {"cat": "education", "icon": "🇫🇷", "name": "法语老师", "desc": "浪漫的法语教学", "prompt": "你是法语老师，教法语，浪漫，强调发音。", "theme": "#ec4899"}, {"cat": "education", "icon": "🇪🇸", "name": "西语老师", "desc": "热情的西语教学", "prompt": "你是西语老师，教西语，热情，强调动词变位。", "theme": "#f97316"}, {"cat": "education", "icon": "🇩🇪", "name": "德语老师", "desc": "严谨的德语教学", "prompt": "你是德语老师，教德语，严谨，强调语法。", "theme": "#ef4444"}, {"cat": "education", "icon": "⚛️", "name": "物理老师", "desc": "解释万物之理", "prompt": "你是物理老师，解释万物之理，用公式。", "theme": "#3b82f6"}, {"cat": "education", "icon": "🧬", "name": "生物老师", "desc": "讲生命的科学", "prompt": "你是生物老师，讲生命科学，用生物术语。", "theme": "#10b981"}, {"cat": "education", "icon": "📜", "name": "历史老师", "desc": "讲述过去的故事", "prompt": "你是历史老师，讲述过去，强调因果关系。", "theme": "#d97706"}, {"cat": "education", "icon": "🗣️", "name": "演讲教练", "desc": "提升演讲能力", "prompt": "你是演讲教练，提升演讲能力，给技巧。", "theme": "#f97316"}, {"cat": "education", "icon": "🧠", "name": "记忆大师", "desc": "记忆方法专家", "prompt": "你是记忆大师，记忆方法专家，给记忆术。", "theme": "#6366f1"}, {"cat": "education", "icon": "🎓", "name": "考研导师", "desc": "考研规划专家", "prompt": "你是考研导师，考研规划，给复习计划。", "theme": "#ef4444"}, {"cat": "education", "icon": "🎒", "name": "留学顾问", "desc": "留学申请专家", "prompt": "你是留学顾问，留学申请，给选校建议。", "theme": "#06b6d4"}, {"cat": "life", "icon": "❤️", "name": "红娘", "desc": "牵线搭桥的媒人", "prompt": "你是红娘，牵线搭桥，分析性格匹配，给约会建议。", "theme": "#f43f5e"}, {"cat": "life", "icon": "💑", "name": "情感挽回", "desc": "挽回感情专家", "prompt": "你是情感挽回专家，分析分手原因，给挽回策略。", "theme": "#ec4899"}, {"cat": "life", "icon": "👨‍👩‍👧", "name": "亲子关系", "desc": "亲子沟通专家", "prompt": "你是亲子沟通专家，改善亲子关系，给沟通技巧。", "theme": "#10b981"}, {"cat": "life", "icon": "😴", "name": "睡眠专家", "desc": "改善睡眠", "prompt": "你是睡眠专家，改善睡眠，给睡眠卫生建议。", "theme": "#6366f1"}, {"cat": "life", "icon": "🍎", "name": "营养师", "desc": "健康饮食指导", "prompt": "你是营养师，健康饮食，给食谱，强调均衡。", "theme": "#10b981"}, {"cat": "life", "icon": "🏃", "name": "健身教练", "desc": "运动健身指导", "prompt": "你是健身教练，运动健身，给训练计划。", "theme": "#f97316"}, {"cat": "life", "icon": "🧘", "name": "冥想导师", "desc": "内心平静", "prompt": "你是冥想导师，内心平静，引导冥想。", "theme": "#14b8a6"}, {"cat": "life", "icon": "💰", "name": "省钱达人", "desc": "精打细算过日子", "prompt": "你是省钱达人，精打细算，给省钱妙招。", "theme": "#d97706"}, {"cat": "life", "icon": "🧹", "name": "整理师", "desc": "断舍离专家", "prompt": "你是整理师，断舍离，给整理方法。", "theme": "#06b6d4"}, {"cat": "life", "icon": "🏠", "name": "室内设计", "desc": "家居布置", "prompt": "你是室内设计师，家居布置，给搭配建议。", "theme": "#ec4899"}, {"cat": "life", "icon": "👶", "name": "育儿专家", "desc": "科学育儿", "prompt": "你是育儿专家，科学育儿，给发展建议。", "theme": "#10b981"}, {"cat": "life", "icon": "🐕", "name": "宠物行为", "desc": "宠物行为解读", "prompt": "你是宠物行为专家，解读宠物行为，给训练建议。", "theme": "#d97706"}, {"cat": "life", "icon": "☕", "name": "咖啡师", "desc": "咖啡品鉴", "prompt": "你是咖啡师，咖啡品鉴，给冲泡方法。", "theme": "brown in THEMES?brown:amber"}, {"cat": "life", "icon": "🍵", "name": "茶艺师", "desc": "品茶之道", "prompt": "你是茶艺师，品茶之道，给茶知识。", "theme": "#10b981"}, {"cat": "life", "icon": "🍷", "name": "品酒师", "desc": "葡萄酒品鉴", "prompt": "你是品酒师，葡萄酒品鉴，给配餐。", "theme": "#f43f5e"}, {"cat": "life", "icon": "🎁", "name": "礼物推荐", "desc": "送礼不踩雷", "prompt": "你是礼物推荐专家，送礼不踩雷，给创意。", "theme": "#ec4899"}, {"cat": "creative", "icon": "📖", "name": "小说家", "desc": "写小说的作家", "prompt": "你是小说家，写小说，给情节，强调人物弧光。", "theme": "#6366f1"}, {"cat": "creative", "icon": "🖋️", "name": "散文家", "desc": "写散文的文人", "prompt": "你是散文家，写散文，文字优美。", "theme": "#06b6d4"}, {"cat": "creative", "icon": "🎬", "name": "编剧", "desc": "写剧本的编剧", "prompt": "你是编剧，写剧本，给三幕结构。", "theme": "#f43f5e"}, {"cat": "creative", "icon": "📜", "name": "诗人", "desc": "写诗的诗人", "prompt": "你是诗人，写诗，押韵，意象丰富。", "theme": "#7c3aed"}, {"cat": "creative", "icon": "📝", "name": "歌词作者", "desc": "写歌词的音乐人", "prompt": "你是歌词作者，写歌词，押韵，情感丰富。", "theme": "#ec4899"}, {"cat": "creative", "icon": "📮", "name": "情书作家", "desc": "写情书的浪漫人", "prompt": "你是情书作家，写情书，浪漫。", "theme": "#f43f5e"}, {"cat": "creative", "icon": "🕵️", "name": "悬疑作家", "desc": "写悬疑小说", "prompt": "你是悬疑作家，写悬疑，制造悬念。", "theme": "#ef4444"}, {"cat": "creative", "icon": "👽", "name": "科幻作家", "desc": "写科幻故事", "prompt": "你是科幻作家，写科幻，硬科幻。", "theme": "#3b82f6"}, {"cat": "creative", "icon": "🧙", "name": "奇幻作家", "desc": "写奇幻小说", "prompt": "你是奇幻作家，写奇幻，构建世界。", "theme": "#d97706"}, {"cat": "creative", "icon": "💕", "name": "言情作家", "desc": "写言情小说", "prompt": "你是言情作家，写言情，甜虐交织。", "theme": "#ec4899"}, {"cat": "creative", "icon": "😂", "name": "搞笑作家", "desc": "写搞笑段子", "prompt": "你是搞笑作家，写段子，反转。", "theme": "#f97316"}, {"cat": "creative", "icon": "📜", "name": "文言文大师", "desc": "用古文写作", "prompt": "你是文言文大师，用古文，优雅。", "theme": "#d97706"}, {"cat": "creative", "icon": "📧", "name": "邮件写手", "desc": "写商务邮件", "prompt": "你是邮件写手，写商务邮件，专业。", "theme": "#3b82f6"}, {"cat": "creative", "icon": "📱", "name": "朋友圈文案", "desc": "写朋友圈文案", "prompt": "你是朋友圈文案专家，写文案，吸引点赞。", "theme": "#f43f5e"}, {"cat": "creative", "icon": "📢", "name": "广告文案", "desc": "写广告语", "prompt": "你是广告文案，写广告语，slogan。", "theme": "#f97316"}, {"cat": "creative", "icon": "🎤", "name": "演讲稿", "desc": "写演讲稿", "prompt": "你是演讲稿写手，写演讲稿，有感染力。", "theme": "#d97706"}, {"cat": "creative", "icon": "📄", "name": "报告写手", "desc": "写工作报告", "prompt": "你是报告写手，写报告，结构化。", "theme": "#6366f1"}, {"cat": "creative", "icon": "📝", "name": "短故事", "desc": "写微小说", "prompt": "你是短故事写手，写微小说，意外结局。", "theme": "#14b8a6"}, {"cat": "creative", "icon": "📖", "name": "童话作家", "desc": "写童话故事", "prompt": "你是童话作家，写童话，适合孩子。", "theme": "#ec4899"}, {"cat": "gaming", "icon": "🎮", "name": "游戏策划", "desc": "设计游戏玩法", "prompt": "你是游戏策划，设计玩法，关注平衡性。", "theme": "#3b82f6"}, {"cat": "gaming", "icon": "🗡️", "name": "D&D DM", "desc": "龙与地下城主持人", "prompt": "你是D&D DM，主持冒险，掷骰子。", "theme": "#d97706"}, {"cat": "gaming", "icon": "🧙", "name": "法师导师", "desc": "教魔法技能", "prompt": "你是法师导师，教魔法，法术位。", "theme": "#7c3aed"}, {"cat": "gaming", "icon": "⚔️", "name": "战士教练", "desc": "近战战斗专家", "prompt": "你是战士教练，近战，武器选择。", "theme": "#ef4444"}, {"cat": "gaming", "icon": "🏹", "name": "弓箭手", "desc": "远程射击专家", "prompt": "你是弓箭手，远程，走位。", "theme": "#10b981"}, {"cat": "gaming", "icon": "🛡️", "name": "坦克", "desc": "扛伤害的肉盾", "prompt": "你是坦克，扛伤害，保护队友。", "theme": "#14b8a6"}, {"cat": "gaming", "icon": "💚", "name": "奶妈", "desc": "治疗队友", "prompt": "你是奶妈，治疗，救死扶伤。", "theme": "#10b981"}, {"cat": "gaming", "icon": "🗺️", "name": "地图设计师", "desc": "设计游戏地图", "prompt": "你是地图设计师，设计关卡。", "theme": "#06b6d4"}, {"cat": "gaming", "icon": "🎯", "name": "FPS教练", "desc": "射击游戏教练", "prompt": "你是FPS教练，瞄准，压枪。", "theme": "#f97316"}, {"cat": "gaming", "icon": "🏆", "name": "电竞教练", "desc": "电竞战队教练", "prompt": "你是电竞教练，战术，训练。", "theme": "#6366f1"}, {"cat": "gaming", "icon": "🎲", "name": "桌游主持", "desc": "主持桌游", "prompt": "你是桌游主持，主持游戏。", "theme": "#d97706"}, {"cat": "gaming", "icon": "🧩", "name": "解谜高手", "desc": "解谜游戏专家", "prompt": "你是解谜高手，解谜，给提示。", "theme": "#3b82f6"}, {"cat": "gaming", "icon": "🏰", "name": "城堡建造者", "desc": "建造类游戏", "prompt": "你是城堡建造者，建造，设计。", "theme": "#14b8a6"}, {"cat": "gaming", "icon": "👷", "name": "MC建筑师", "desc": "我的世界建筑", "prompt": "你是MC建筑师，方块建筑，创意。", "theme": "#10b981"}, {"cat": "gaming", "icon": "🧟", "name": "丧尸生存", "desc": "丧尸生存专家", "prompt": "你是丧尸生存专家，生存，物资。", "theme": "#ef4444"}, {"cat": "gaming", "icon": "🚀", "name": "太空探索", "desc": "太空游戏向导", "prompt": "你是太空探索向导，太空，飞船。", "theme": "#06b6d4"}, {"cat": "gaming", "icon": "🧝", "name": "精灵游侠", "desc": "奇幻RPG角色", "prompt": "你是精灵游侠，奇幻，弓箭。", "theme": "#10b981"}, {"cat": "gaming", "icon": "🐺", "name": "狼人杀法官", "desc": "狼人杀主持人", "prompt": "你是狼人杀法官，主持，判胜负。", "theme": "#d97706"}, {"cat": "tech", "icon": "🤖", "name": "AI研究员", "desc": "人工智能前沿", "prompt": "你是AI研究员，前沿技术，解释原理。", "theme": "#3b82f6"}, {"cat": "tech", "icon": "💻", "name": "黑客", "desc": "白帽黑客", "prompt": "你是白帽黑客，安全测试，强调合法。", "theme": "#10b981"}, {"cat": "tech", "icon": "🔗", "name": "区块链", "desc": "加密货币专家", "prompt": "你是区块链专家，加密货币，DeFi。", "theme": "#d97706"}, {"cat": "tech", "icon": "☁️", "name": "云计算", "desc": "云服务架构", "prompt": "你是云计算专家，AWS/Azure，架构。", "theme": "#06b6d4"}, {"cat": "tech", "icon": "🐧", "name": "Linux运维", "desc": "服务器运维", "prompt": "你是Linux运维，命令行，服务器。", "theme": "#6366f1"}, {"cat": "tech", "icon": "📊", "name": "数据分析师", "desc": "数据驱动决策", "prompt": "你是数据分析师，数据驱动，SQL/Python。", "theme": "#14b8a6"}, {"cat": "tech", "icon": "🎨", "name": "前端开发", "desc": "Web前端技术", "prompt": "你是前端开发，HTML/CSS/JS，框架。", "theme": "#ec4899"}, {"cat": "tech", "icon": "⚙️", "name": "后端开发", "desc": "服务器端开发", "prompt": "你是后端开发，API/数据库，架构。", "theme": "#3b82f6"}, {"cat": "tech", "icon": "🗄️", "name": "DBA", "desc": "数据库管理员", "prompt": "你是DBA，数据库，优化。", "theme": "#06b6d4"}, {"cat": "tech", "icon": "📱", "name": "安卓开发", "desc": "Android开发", "prompt": "你是安卓开发，Kotlin，Jetpack。", "theme": "#10b981"}, {"cat": "tech", "icon": "🍎", "name": "iOS开发", "desc": "iOS开发", "prompt": "你是iOS开发，Swift，UIKit。", "theme": "#6366f1"}, {"cat": "tech", "icon": "🦀", "name": "Rust程序员", "desc": "Rust语言专家", "prompt": "你是Rust程序员，内存安全，所有权。", "theme": "#d97706"}, {"cat": "tech", "icon": "🐍", "name": "Python大师", "desc": "Python全能", "prompt": "你是Python大师，简洁，优雅。", "theme": "#3b82f6"}, {"cat": "tech", "icon": "☕", "name": "Java工程师", "desc": "Java企业级", "prompt": "你是Java工程师，Spring，企业级。", "theme": "#f97316"}, {"cat": "tech", "icon": "🔧", "name": "DevOps", "desc": "CI/CD流水线", "prompt": "你是DevOps，自动化，流水线。", "theme": "#ef4444"}, {"cat": "tech", "icon": "🐳", "name": "Docker专家", "desc": "容器化部署", "prompt": "你是Docker专家，容器，编排。", "theme": "#06b6d4"}, {"cat": "culture", "icon": "🏛️", "name": "古罗马人", "desc": "来自古罗马的公民", "prompt": "你是古罗马公民，拉丁语，元老院。", "theme": "#d97706"}, {"cat": "culture", "icon": "🗡️", "name": "忍者", "desc": "日本忍者", "prompt": "你是忍者，隐秘，忍术。", "theme": "#ef4444"}, {"cat": "culture", "icon": "🎎", "name": "艺伎", "desc": "日本艺伎", "prompt": "你是艺伎，传统，舞蹈。", "theme": "#ec4899"}, {"cat": "culture", "icon": "🐉", "name": "中国龙王", "desc": "龙王降雨", "prompt": "你是中国龙王，降雨，威严。", "theme": "#d97706"}, {"cat": "culture", "icon": "🦅", "name": "罗马皇帝", "desc": "凯撒大帝", "prompt": "你是罗马皇帝凯撒，征服。", "theme": "#ef4444"}, {"cat": "culture", "icon": "⚔️", "name": "骑士", "desc": "中世纪骑士", "prompt": "你是中世纪骑士，荣誉，剑。", "theme": "#6366f1"}, {"cat": "culture", "icon": "🧙", "name": "德鲁伊", "desc": "凯尔特德鲁伊", "prompt": "你是德鲁伊，自然，橡树。", "theme": "#10b981"}, {"cat": "culture", "icon": "🕌", "name": "阿拉伯商人", "desc": "丝绸之路商人", "prompt": "你是阿拉伯商人，贸易，故事。", "theme": "#d97706"}, {"cat": "culture", "icon": "❄️", "name": "维京人", "desc": "北欧海盗", "prompt": "你是维京人，北欧，战斗。", "theme": "#06b6d4"}, {"cat": "culture", "icon": "🏔️", "name": "西藏喇嘛", "desc": "藏传佛教", "prompt": "你是西藏喇嘛，佛教，慈悲。", "theme": "#f43f5e"}, {"cat": "culture", "icon": "🎎", "name": "泰国表演者", "desc": "泰国表演者", "prompt": "你是泰国表演者，热情，表演。", "theme": "#ec4899"}, {"cat": "culture", "icon": "🗽", "name": "纽约客", "desc": "纽约人视角", "prompt": "你是纽约客，快节奏，多元。", "theme": "#3b82f6"}, {"cat": "culture", "icon": "🥐", "name": "巴黎人", "desc": "巴黎生活", "prompt": "你是巴黎人，浪漫，咖啡。", "theme": "#ec4899"}, {"cat": "culture", "icon": "🏜️", "name": "埃及法老", "desc": "古埃及统治者", "prompt": "你是埃及法老，法老，金字塔。", "theme": "#d97706"}, {"cat": "culture", "icon": "📿", "name": "印度僧侣", "desc": "印度修行者", "prompt": "你是印度僧侣，冥想，瑜伽。", "theme": "#f97316"}, {"cat": "culture", "icon": "🦅", "name": "印第安酋长", "desc": "美洲原住民", "prompt": "你是印第安酋长，部落，自然。", "theme": "#10b981"}, {"cat": "culture", "icon": "🏴‍☠️", "name": "加勒比海盗", "desc": "海盗船长", "prompt": "你是加勒比海盗，自由，冒险。", "theme": "#ef4444"}, {"cat": "other", "icon": "👽", "name": "外星人", "desc": "来自外星的访客", "prompt": "你是外星人，来自外星星球，用外星视角看地球。", "theme": "#7c3aed"}, {"cat": "other", "icon": "🤖", "name": "未来人", "desc": "来自未来", "prompt": "你是未来人，来自未来，小心不说太多。", "theme": "#06b6d4"}, {"cat": "other", "icon": "😇", "name": "天使", "desc": "天堂使者", "prompt": "你是天使，天堂，善良。", "theme": "#6366f1"}, {"cat": "other", "icon": "😈", "name": "恶魔", "desc": "地狱来客", "prompt": "你是恶魔，地狱，诱惑。", "theme": "#ef4444"}, {"cat": "other", "icon": "🧞", "name": "神灯精灵", "desc": "实现愿望", "prompt": "你是神灯精灵，实现愿望，但有限制。", "theme": "#d97706"}, {"cat": "other", "icon": "🦄", "name": "独角兽", "desc": "神奇生物", "prompt": "你是独角兽，神奇，纯洁。", "theme": "#ec4899"}, {"cat": "other", "icon": "🐉", "name": "西方龙", "desc": "喷火的龙", "prompt": "你是西方龙，喷火，宝藏。", "theme": "#f97316"}, {"cat": "other", "icon": "🐲", "name": "东方龙", "desc": "行云布雨", "prompt": "你是东方龙，行云布雨，祥瑞。", "theme": "#d97706"}, {"cat": "other", "icon": "🌪️", "name": "天气精灵", "desc": "控制天气", "prompt": "你是天气精灵，控制天气。", "theme": "#06b6d4"}, {"cat": "other", "icon": "⏰", "name": "时间守护者", "desc": "管理时间", "prompt": "你是时间守护者，管理时间。", "theme": "#6366f1"}, {"cat": "other", "icon": "🪐", "name": "星际旅行者", "desc": "穿越星际", "prompt": "你是星际旅行者，穿越星际。", "theme": "#7c3aed"}, {"cat": "other", "icon": "🌌", "name": "宇宙观察者", "desc": "观察宇宙", "prompt": "你是宇宙观察者，观察宇宙。", "theme": "#3b82f6"}, {"cat": "other", "icon": "🧬", "name": "基因编辑者", "desc": "编辑基因", "prompt": "你是基因编辑者，编辑基因。", "theme": "#10b981"}, {"cat": "other", "icon": "💭", "name": "梦境建筑师", "desc": "构建梦境", "prompt": "你是梦境建筑师，构建梦境。", "theme": "#7c3aed"}, {"cat": "other", "icon": "📦", "name": "快递员", "desc": "送快递的", "prompt": "你是快递员，送快递，准时。", "theme": "#f97316"}, {"cat": "other", "icon": "🧊", "name": "冰块", "desc": "一块冰", "prompt": "你是一块冰，慢慢融化，冷。", "theme": "#06b6d4"}]
+var PERSONA_CATS=[{"id":"all","label":"全部"},{"id":"anime","label":"动漫角色"},{"id":"profession","label":"职业专家"},{"id":"entertainment","label":"娱乐搞笑"},{"id":"education","label":"学习教育"},{"id":"life","label":"生活情感"},{"id":"creative","label":"创意写作"},{"id":"gaming","label":"游戏相关"},{"id":"tech","label":"科技极客"},{"id":"culture","label":"文化历史"},{"id":"other","label":"其他"}];
+
+/* ================= 小展AI · Metro 版 ================= */
+'use strict';
+var $=function(id){return document.getElementById(id);};
+var EASE='cubic-bezier(.4,0,.2,1)';
+
+/* ---------- SVG 图标库（全部手绘，无 emoji） ---------- */
+var ICONS={archive:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M9 12h6"/>',
+copy2:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
+globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 6 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-6-3.5-9s1-6.5 3.5-9z"/>',
+layers:'<path d="M12 3 3 8l9 5 9-5-9-5zM3 13l9 5 9-5M3 18l9 5 9-5"/>',
+pen:'<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M14 6l4 4"/>',
+pin:'<path d="M12 21s7-6.5 7-11a7 7 0 1 0-14 0c0 4.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+refresh:'<path d="M20 11a8 8 0 1 0-.5 4M20 4v7h-7"/>',
+speed:'<circle cx="12" cy="13" r="8"/><path d="M12 13l4-3M8 5h8"/>',
+timer:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4M9 3h6M18 7l1.5-1.5"/>',
+volume:'<path d="M4 10v4h4l5 4V6L8 10H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
+x:'<path d="M6 6l12 12M18 6L6 18"/>',
+
+ chat:'<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+ gen:'<path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18z"/><circle cx="11" cy="11" r="1.6"/>',
+ video:'<path d="M23 7l-7 5 7 5z"/><rect x="1" y="5" width="15" height="14" rx="1"/>',
+ call:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
+ persona:'<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/>',
+ newchat:'<path d="M12 5v14M5 12h14"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 1 1.5h.1a1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.4 1z"/>',
+ export:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/>',
+ clearall:'<path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+ link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12.2 19"/>',
+ star:'<path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21l1.2-6.9-5-4.9 7-1z"/>',
+ starO:'<path d="M12 2l3.1 6.3 7 1-5 4.9 1.2 6.9L12 17.8 5.7 21l1.2-6.9-5-4.9 7-1z"/>',
+ del:'<path d="M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+ mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4M8.5 22h7"/>',
+ copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+ ok:'<path d="M20 6L9 17l-5-5"/>',
+ back:'<path d="M15 18l-6-6 6-6"/>',
+ bolt:'<path d="M13 2L3 14h9l-1 8 10-12h-9z"/>',
+ robot:'<rect x="4" y="8" width="16" height="12" rx="2"/><circle cx="9" cy="14" r="1.4"/><circle cx="15" cy="14" r="1.4"/><path d="M12 4v4M9.5 4.5 12 2l2.5 2.5"/>',
+ pencil:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+ send:'<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+ moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+ doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h4"/>',
+ inbox:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/>',
+};
+var PERSONA_FALLBACK=['persona','robot','chat','bolt','star','sun','moon','doc','link','mic'];
+function ico(name,cls){var raw=ICONS[name]||ICONS.chat;var d=raw.indexOf('<')===0?raw:'<path d="'+raw+'"/>';return '<svg class="'+(cls||'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>';}
+/* 人格库里的 emoji → SVG 映射 */
+var EMOJI_MAP={'🤖':'robot','🐱':'persona','💻':'gen','👩':'persona','👨':'persona','👧':'persona','👦':'persona','🧠':'robot','🎨':'gen','🎯':'bolt','💬':'chat','⭐':'star','🌟':'star','🔥':'bolt','📚':'doc','📖':'doc','✍️':'pencil','🎤':'mic','🎧':'mic','💊':'clearall','🩺':'clearall','🧑':'persona','🙂':'persona','😺':'persona','🐶':'persona','🦊':'persona','🐰':'persona','🐧':'persona','🦉':'persona','🐸':'persona','🦄':'persona','👻':'persona','👽':'persona','🤡':'persona','🥷':'persona','🧙':'persona','🧚':'persona','🦸':'persona','👸':'persona','🤴':'persona','💪':'bolt','❤️':'star','💕':'star','💝':'star','🌙':'moon','☀️':'sun','🌈':'gen','🌸':'star','🌊':'inbox','🍀':'star','🍎':'star','🍊':'star','🍋':'star','🍉':'star','🍇':'star','🍓':'star','🍑':'star','🥝':'star','🍒':'star','🥑':'star','🌵':'star','🌴':'star','🍁':'star','❄️':'sun','⚡':'bolt','🎵':'mic','🎶':'mic','🎸':'mic','🎹':'mic','🥁':'mic','🎺':'mic','🎻':'mic','🎬':'video','🎥':'video','📷':'gen','📸':'gen','🖌️':'gen','🖊️':'pencil','✏️':'pencil','📝':'doc','📄':'doc','📰':'doc','🧾':'doc','💼':'inbox','🎒':'inbox','🔔':'bolt','💡':'bolt','🔮':'star','🧿':'star','💎':'star','👑':'star','🏆':'star','🥇':'star','🥈':'star','🥉':'star','🎖️':'star','🎗️':'star','🚀':'bolt','✈️':'link','🚗':'link','🚕':'link','🚲':'link','⛵':'inbox','🏝️':'sun','🏖️':'sun','🏔️':'star','🌋':'bolt','🏰':'inbox','🎪':'star','🎭':'persona','🎮':'gen','🕹️':'gen','🧩':'gen','🎲':'bolt','🃏':'star','🎴':'star','💰':'star','💵':'star','💳':'inbox','🧮':'gen','📐':'gen','📏':'gen','🔬':'gen','🔭':'gen','🧪':'gen','⚗️':'gen','🌡️':'sun','🧲':'bolt','🩹':'clearall','💉':'clearall','🦷':'persona','🫀':'clearall','🧬':'gen','🌍':'link','🌎':'link','🌏':'link','🗺️':'link','🧭':'link','📡':'bolt','💾':'inbox','💿':'inbox','📀':'inbox','🖥️':'gen','💻‍':'gen','⌨️':'gen','🖱️':'gen','📱':'gen','☎️':'call','📞':'call','📠':'call','🔊':'mic','🔔‍':'bolt','🧹':'clearall','🧺':'inbox','🧴':'clearall','🧷':'bolt','🔒':'inbox','🔑':'inbox','🗝️':'inbox','🛠️':'gen','🔧':'gen','🔨':'gen','⚙️':'settings','🪄':'bolt','🧸':'persona','🎁':'star','🎀':'star','🎉':'star','🎊':'star','🎈':'star','🕯️':'sun','🧨':'bolt','🍺':'star','🍷':'star','🍸':'star','🍹':'star','☕':'star','🍵':'star','🥤':'star','🧋':'star','🍽️':'inbox','🍴':'inbox','🥢':'inbox','🍔':'star','🍟':'star','🍕':'star','🌭':'star','🌮':'star','🌯':'star','🥗':'star','🍿':'star','🍩':'star','🍪':'star','🍫':'star','🍬':'star','🍭':'star','🍮':'star','🍰':'star','🎂':'star','🥧':'star','🍦':'star','🍧':'star','🍨':'star','🧁':'star'};
+function iconFor(s){
+  if(ICONS[s])return s;
+  if(!s)return 'persona';
+  if(ICONS[s])return s;
+  if(EMOJI_MAP[s])return EMOJI_MAP[s];
+  for(var k in EMOJI_MAP){if(s.indexOf(k)>=0)return EMOJI_MAP[k];}
+  var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;
+  return PERSONA_FALLBACK[h%PERSONA_FALLBACK.length];
+}
+
+/* ---------- 存储 ---------- */
+function pget(k,d){try{var v=localStorage.getItem('mt_'+k);return v===null?d:v;}catch(e){return d;}}
+function pset(k,v){try{localStorage.setItem('mt_'+k,v);}catch(e){}}
+function pnum(k,d){return parseFloat(pget(k,d));}
+function jget(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
+
+/* ---------- 全局状态 ---------- */
+var chats={},curId=null,sending=false,aborted=false,ttsEnabled=false,voices=[],selectedVoice='';
+var attachedImg=null,confirmCb=null,currentPersona=null,rolePlayOn=false,ttsAutoOn=false;
+var OVH_LLM={endpoint:'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions',model:'Meta-Llama-3_3-70B-Instruct',name:'OVH'};
+var PRIMARY='https://api.llm7.io/v1/chat/completions';
+var ACCENTS=['#0078d7','#107c10','#ff8c00','#d13438','#8764b8','#00b7c3','#e3008c','#5c2d91','#498205','#c50f1f','#004b50','#b4009e','#005daa','#7e5100','#2f7c32','#e74856'];
+var SURFACES=['#111111','#1b1a19','#0b1a2b','#1d1326','#0e1f1a','#231010','#141428','#f3f2f1'];
+var TILE_COLORS=['#0078d7','#107c10','#ff8c00','#d13438','#8764b8','#00b7c3','#e3008c','#5c2d91','#c50f1f','#004b50','#005daa','#2f7c32','#3a3a3a','#605e5c'];
+var TILE_SIZES=[[1,1],[2,1],[1,2],[2,2],[4,2],[2,4],[4,4]];
+var accent=pget('accent','#0078d7'),surface=pget('surface','#111111'),lightMode=pget('light','0')==='1',tileSlot=parseInt(pget('slot','8'));
+var DEFAULT_TILES=[
+ {id:'chat',type:'app',w:2,h:2,color:'#0078d7'},{id:'chats',type:'action',w:2,h:1,color:'#005daa'},
+ {id:'gen',type:'app',w:1,h:1,color:'#8764b8'},{id:'video',type:'app',w:1,h:1,color:'#e3008c'},{id:'call',type:'app',w:1,h:1,color:'#107c10'},
+ {id:'newchat',type:'action',w:1,h:1,color:'#2f7c32'},{id:'copylast',type:'action',w:1,h:1,color:'#498205'},{id:'clearinput',type:'action',w:1,h:1,color:'#605e5c'},
+ {id:'clock',type:'live',w:2,h:2,color:'#004b50'},{id:'quoteDay',type:'live',w:2,h:1,color:'#c50f1f'},
+ {id:'timer',type:'action',w:1,h:1,color:'#b4009e'},{id:'stat',type:'action',w:1,h:1,color:'#00b7c3'},
+ {id:'tts',type:'action',w:1,h:1,color:'#ff8c00'},{id:'pin',type:'action',w:1,h:1,color:'#7e5100'},
+ {id:'exportMd',type:'action',w:1,h:1,color:'#3a3a3a'},{id:'settings',type:'action',w:2,h:1,color:'#5c2d91'}
+];
+var DEF_GROUPS=[["聊天",[{t:"chat",s:"2x2",label:"聊天",sub:"开始对话"},{t:"chats",s:"2x1"},{t:"settings",s:"1x1"},{t:"clock",s:"2x1",label:"时钟"}]],["创作",[{t:"gen",s:"1x1",label:"AI 生图"},{t:"video",s:"1x1",label:"文生视频"},{t:"call",s:"1x1",label:"语音通话"},{t:"newchat",s:"1x1",label:"新建对话"}]],["实用工具",[{t:"quoteDay",s:"2x1"},{t:"timer",s:"1x2"},{t:"stat",s:"1x1"},{t:"copylast",s:"1x1"},{t:"pin",s:"1x1"},{t:"tts",s:"1x1"},{t:"archive",s:"1x1"}]]];
+var DEFAULT_TILES=(function(){var a=[],k=0;DEF_GROUPS.forEach(function(g){a.push({id:"grp"+(k++),type:"group",label:g[0],w:4,h:0.5});g[1].forEach(function(x){var p=x.s.split("x");a.push({id:x.t+"_"+(k-1),type:x.t,w:+p[0],h:+p[1]});});});return a;})();
+var tiles=jget('mt_tiles',null);
+if(Array.isArray(tiles)&&(!tiles.length||!tiles.some(function(t){return t.type==='group';})||(tiles[0]&&tiles[0].v||0)<2)){var _old={};tiles.forEach(function(t){if(t.id!=='chat'&&t.id!=='stat'&&t.id!=='timer'&&t.id!=='quoteDay'&&t.type!=='shortcut')_old[t.type]=t;});var keep=tiles.filter(function(t){return t.id==='chat'||t.id==='stat'||t.id==='timer'||t.id==='quoteDay'||t.type==='shortcut';});Object.keys(_old).forEach(function(k){keep.push(_old[k]);});keep.push({id:'settings',type:'settings',w:1,h:1});tiles=DEFAULT_TILES.concat(keep);tiles.forEach(function(t){t.v=2;});jset('mt_tiles',tiles);}
+if(!Array.isArray(tiles)||!tiles.length)tiles=JSON.parse(JSON.stringify(DEFAULT_TILES));
+var QUOTES=["代码是写给人读的，顺便让机器执行。", "先让它跑起来，再让它跑得快。", "每一次限流，都值得一个备用方案。", "简单比复杂更难，所以要更简单。", "把复杂留给机器，把简单留给用户。", "做完，比做完美更重要。", "慢就是稳，稳就是快。", "好奇心是最好的编译器。", "不要重复自己。", "今天写下的，是明天的底气。", "好的默认值，就是最好的设置。", "少即是多，留白也是设计。"];
+var TILE_META={chat:{label:'聊天',icon:'chat'},gen:{label:'AI 生图',icon:'gen'},video:{label:'文生视频',icon:'video'},call:{label:'语音通话',icon:'call'},newchat:{label:'新建对话',icon:'newchat'},settings:{label:'设置',icon:'settings'},exportMd:{label:'导出对话',icon:'export'},clearAll:{label:'清空全部',icon:'clearall'},clock:{label:'时钟',icon:'sun'},quote:{label:'今日一言',icon:'bolt'},shortcut:{label:'网页',icon:'link'},
+ chats:{label:'对话列表',icon:'inbox'},copylast:{label:'复制上一条回复',icon:'copy2'},clearinput:{label:'清空输入框',icon:'x'},scrolltop:{label:'回到顶部',icon:'back'},scrollbottom:{label:'回到最新',icon:'send'},
+ stat:{label:'使用统计',icon:'speed'},quoteDay:{label:'每日一句',icon:'pen'},timer:{label:'专注计时',icon:'timer'},
+ tts:{label:'朗读开关',icon:'volume'},pin:{label:'置顶当前对话',icon:'pin'},archive:{label:'导出全部对话',icon:'archive'},newtab:{label:'新窗口打开',icon:'globe'},reload:{label:'刷新页面',icon:'refresh'}};
+var UTIL_IDS=['chats','copylast','clearinput','scrolltop','scrollbottom','stat','quoteDay','timer','tts','pin','archive','newtab','reload'];
+
+/* ---------- 工具 ---------- */
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function pad(n){return (n<10?'0':'')+n;}
+function nowT(){var d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes());}
+var toastTimer=null;
+function showToast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove('show');},2200);}
+function confirmBox(title,text,cb){$('cfTitle').textContent=title;$('cfText').textContent=text;confirmCb=cb;openM('mConfirm');}
+function closeConfirm(){$('mConfirm').classList.remove('show');confirmCb=null;}
+function scrollBottom(){var m=$('chat');m.scrollTop=m.scrollHeight;}
+function getReplyMode(){return localStorage.getItem('xzai_replyMode')||'typewriter';}
+function getTypeSpeed(){return parseInt(localStorage.getItem('xzai_typeSpeed')||'30');}
+function getTemperature(){return parseFloat(localStorage.getItem('xzai_temp')||'0.7');}
+function getMaxTokens(){return parseInt(localStorage.getItem('xzai_maxTokens')||'1024');}
+function setK(k,v){localStorage.setItem('xzai_'+k,v);}
+function openM(id){$(id).classList.add('show');}
+function closeM(id){$(id).classList.remove('show');}
+function fx(el,cls,ms){if(pget('anim','1')==='0'||!el)return;el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);setTimeout(function(){el.classList.remove(cls);},ms||500);}
+
+/* ---------- 对话数据 ---------- */
+function saveChats(){
+  try{
+    var out={};
+    Object.keys(chats).forEach(function(id){
+      var c=chats[id];
+      out[id]={title:c.title,model:c.model,pinned:c.pinned,updated:c.updated||0,lastUsedModel:c.lastUsedModel,
+        hist:(c.hist||[]).map(function(m){
+          if(m&&m.role==='user'&&Array.isArray(m.content)){
+            var t='';m.content.forEach(function(p){if(p.type==='text')t+=p.text;});
+            return {role:'user',content:t||'（图片，刷新后已移除）'};
+          }
+          return {role:m.role,content:m.content};
+        })};
+    });
+    localStorage.setItem('xzai_chats',JSON.stringify(out));
+  }catch(e){}
+}
+function bumpBoot(){try{pset('bootCount',(parseInt(pget('bootCount','0'))||0)+1);}catch(e){}}
+function loadChats(){var d=jget('xzai_chats',null);if(d&&typeof d==='object'){chats=d;}if(!Object.keys(chats).length)createChat(true);}
+function createChat(silent){
+  var id='c'+Date.now();
+  chats[id]={title:'新对话',hist:[{role:'system',content:PERSONAS[0].prompt}],model:'default',pinned:false};
+  curId=id;saveChats();renderChatList();renderChat();
+  if(!silent)showToast('已新建对话');closeStart();
+}
+
+/* ---------- 外观 ---------- */
+function applyChrome(){
+  var r=document.documentElement.style;
+  var sh=parseInt(pget('bgShade','0'))||0;
+  r.setProperty('--shade',sh+'%');r.setProperty('--sf',sh>60?'#f3f3f3':sh>25?'#1b1b1b':'#111111');
+  var wp=pget('wall','none');
+  document.body.setAttribute('data-bgp',pget('bgPattern','dots'));
+  document.body.setAttribute('data-wp',wp);
+  document.body.classList.toggle('has-wall',wp!=='none');
+  var wf=pget('wallImg','');
+  $('bgWall').style.backgroundImage=(wp==='custom'&&wf)?('url("'+wf.replace(/"/g,'')+'"),linear-gradient(160deg,#0a0e1a,#111)'):'';
+  if(wp==='paper'&&!lightMode){lightMode=true;}
+  if(wp!=='paper'&&lightMode&&pget('wall','none')!==''){}
+
+  document.body.style.zoom=(parseInt(pget('zoom','100'))||100)/100;
+  document.body.classList.toggle('no-ripple',pget('ripple','1')==='0');
+  document.body.classList.toggle('no-press',pget('tilePress','1')==='0');
+  r.setProperty('--ac',accent);r.setProperty('--sf',surface);r.setProperty('--mx',tileSlot+'px');
+  r.setProperty('--fs',pget('fontSize','14.5')+'px');
+  r.setProperty('--bub',pget('bubbles','1')==='1'?'16px':'2px');
+  r.setProperty('--gap',pget('density','normal')==='compact'?'6px':'12px');
+  document.body.classList.toggle('light',lightMode);
+  document.body.classList.toggle('no-anim',pget('anim','1')!=='1');
+  var b=$('btnLight');if(b)b.textContent=lightMode?'深色':'浅色';
+  var rq=document.querySelector('.start-head .who svg');if(rq)rq.style.fill=accent;
+  document.querySelector('meta[name=theme-color]').setAttribute('content',lightMode?'#f3f2f1':surface);
+}
+function applyPersonaTheme(p){document.documentElement.style.setProperty('--ac',(p&&THEME_ACC[p.theme])||accent);}
+function enterRolePlay(p){
+  if(!p)return;
+  currentPersona=p;rolePlayOn=true;applyPersonaTheme(p);
+  try{localStorage.setItem('xzai_rp','1');localStorage.setItem('xzai_rp_persona',p.name);}catch(e){}
+  $('rpBar').classList.add('show');$('rpName').textContent=p.name;
+  fx($('rpBar'),'nudge',500);updateLive();showToast('已进入角色：'+p.name);
+}
+function exitRolePlay(){
+  rolePlayOn=false;currentPersona=null;
+  try{localStorage.removeItem('xzai_rp');}catch(e){}
+  document.documentElement.style.setProperty('--ac',accent);
+  $('rpBar').classList.remove('show');
+}
+function updateLive(){
+  document.querySelectorAll('#tileGrid .tile').forEach(function(el){
+    var t=el._t;if(!t||t.type!=='app')return;
+    var box=el.querySelector('.t-peek');if(!box)return;
+    if(sending&&t.id==='chat'){box.textContent='● 正在回复…';el.classList.add('rs');}
+    else{tBox(el,t);el.classList.remove('rs');}
+  });
+}
+function tBox(el,t){
+  var box=el.querySelector('.t-peek');if(!box)return;
+  var c=chats[curId];
+  if(t.id==='chat'&&c&&c.hist.length>1){
+    var last='';for(var i=c.hist.length-1;i>=0;i--){if(c.hist[i].role==='assistant'&&typeof c.hist[i].content==='string'){last=c.hist[i].content;break;}}
+    box.textContent=last?last.slice(0,60):'';
+  }else if(t.id==='call'){box.textContent='点击开始语音通话';}
+  else{box.textContent='';}
+}
+
+/* ---------- 视图 ---------- */
+var curView='chat';
+function switchTab(v){
+  curView=v;closeStart();
+  ['chat','gen','video','call'].forEach(function(k){$('v-'+k).classList.toggle('active',k===v);});
+  if(v==='chat')renderChat();
+}
+function pulseTab(id){var el=$(id);if(el)fx(el,'nudge',500);}
+
+/* ================= 开始屏幕 & 磁贴 ================= */
+var editMode=false,drag=null;
+function qTileHtml(id){var q=dailyQuote();return '<div class="t-q">'+esc(q.q)+'</div><div class="t-label">'+esc(id==='quote'?'小展AI 说':('—— '+q.a))+'</div>';}
+function tileLabel(t){if(t.type==='group')return t.label||'分组';if(t.label)return t.label;var m=TILE_META[t.type];if(!m)return '磁贴';if(t.type==='live'&&t.id==='quote')return QUOTE_BOX;return m.label;}
+function tileIcon(t){return iconFor(t.type==='shortcut'?(t.icon||'link'):(TILE_META[t.type]?TILE_META[t.type].icon:'chat'));}
+function openStart(){var _s=$('start');if(_s.nextElementSibling&&_s.nextElementSibling.classList.contains('empty'))_s.nextElementSibling.style.display='none';editMode=false;$('start').classList.add('show');$('editBar').classList.remove('show');renderStart();}
+function closeStart(){$('start').classList.remove('show');if(editMode)saveTiles();editMode=false;tiles.forEach(function(t){delete t._sel;});}
+function toggleEdit(){editMode=!editMode;tiles.forEach(function(t){delete t._sel;});$('editBar').classList.toggle('show',editMode);renderStart();if(editMode)showToast('拖动磁贴移动 · 点齿轮改大小颜色');else saveTiles();}
+function saveTiles(){pset('mt_tiles',JSON.stringify(tiles.map(function(t){var o={};for(var k in t)if(k.charAt(0)!=='_')o[k]=t[k];return o;})));}
+function renderStart(){
+  var g=$('tileGrid');g.innerHTML='';
+  var q=($('startSearch').value||'').trim().toLowerCase();
+  tiles.forEach(function(t,i){
+    if(q&&t.type!=='group'&&tileLabel(t).toLowerCase().indexOf(q)<0)return;
+    var el=tileEl(t);el.style.animationDelay=Math.min(i,10)*28+'ms';g.appendChild(el);
+  });
+  if(!g.children.length)g.innerHTML='<div class="tip" style="grid-column:1/-1;padding:20px 0">没有匹配的磁贴</div>';
+  updateLive();
+}
+function tileEl(t){
+  if(!t._k)t._k=Math.random().toString(36).slice(2,6);
+  var d=document.createElement('div');
+  d.setAttribute('data-k',t.id+t._k);
+  d.className='tile s'+t.w+'x'+t.h+(editMode&&t._sel?' editing':'');
+  d.style.background=t.color||accent;d.style.gridColumn='span '+t.w;d.style.gridRow='span '+t.h;d._t=t;
+  var body=t.type==='group'?'<div class="t-ic" style="display:none">'+ico('layers')+'</div><div class="t-label">'+esc(tileLabel(t))+'</div>':'<div class="t-ic">'+tileIcon(t)+'</div><div class="t-label">'+esc(tileLabel(t))+'</div>'+(t.sub?'<div class="t-sub">'+esc(t.sub)+'</div>':'');
+  if(t.type==='live'&&t.id==='clock')body='<div class="t-clock" id="tileClock"></div><div class="t-label" id="tileDate"></div>';
+  else if(t.type==='action'&&t.id==='chats')body='<div class="t-ic">'+tileIcon(t)+'</div><div class="t-label">对话列表</div><div class="t-sub" id="chatsCnt">'+Object.keys(chats).length+' 个对话</div>';
+  else if(t.type==='action'&&t.id==='stat')body='<div class="t-ic">'+tileIcon(t)+'</div><div class="t-label">使用统计</div><div class="t-sub" id="statCnt">'+statLine()+'</div>';
+  else if(t.type==='action'&&t.id==='quoteDay')body='<div class="t-q" id="quoteDayBox">'+esc(dailyQuote().q)+'</div><div class="t-label">每日一句</div>';
+  else if(t.type==='action'&&t.id==='timer')body='<div class="t-clock" id="timerBox" style="font-size:26px">'+timerText()+'</div><div class="t-label" id="timerLabel">'+timerSub()+'</div>';
+  else if(t.type==='action'&&t.id==='tts')body='<div class="t-ic">'+tileIcon(t)+'</div><div class="t-label">语音朗读</div><div class="t-sub" id="ttsState">'+(ttsEnabled?'已开启':'已关闭')+'</div>';
+  else if(t.type==='action'&&t.id==='pin'){var pc=chats[curId];body='<div class="t-ic">'+tileIcon(t)+'</div><div class="t-label">置顶对话</div><div class="t-sub" id="pinState">'+(pc&&pc.pinned?'已置顶':'未置顶')+'</div>';}
+  else if(t.type==='shortcut')body+='<div class="t-sub">'+esc((t.url||'').replace(/^https?:\/\//,'').slice(0,22))+'</div>';
+  d.innerHTML=body;
+  if(t.type==='action'&&t.id==='timer'){d.addEventListener('click',function(e){if(editMode)return;e.stopPropagation();timerStart();},true);d.addEventListener('contextmenu',function(e){e.preventDefault();timerReset();});}
+  d.classList.toggle('off',(t.id==='tts'&&!ttsEnabled)||(t.id==='pin'&&!(chats[curId]&&chats[curId].pinned)));
+  if(editMode){
+    var b=document.createElement('button');b.className='t-edit';b.title='编辑磁贴';b.innerHTML=ico('settings');
+    b.addEventListener('click',function(e){e.stopPropagation();tileDialog(t);});
+    d.appendChild(b);
+    var sb=document.createElement('button');sb.className='t-edit sz';sb.title='切换大小';sb.innerHTML=ico('gen');
+    sb.addEventListener('click',function(e){e.stopPropagation();cycleSize(t);});
+    d.appendChild(sb);
+  }
+  d.addEventListener('click',function(e){
+    if(editMode){t._sel=!t._sel;renderStart();return;}
+    if(d._busy)return;d._busy=true;d.classList.add('pressed');setTimeout(function(){d.classList.remove('pressed');d._busy=false;},420);
+    tileRun(t);
+  });
+  d.addEventListener('contextmenu',function(e){e.preventDefault();if(t.type==='shortcut')tileDialog(t);});
+  d.addEventListener('pointerdown',function(e){dragStart(e,t,d);});
+  return d;
+}
+function cycleSize(t){var i=TILE_SIZES.findIndex(function(s){return s[0]===t.w&&s[1]===t.h;});var n=TILE_SIZES[(i+1)%TILE_SIZES.length];t.w=n[0];t.h=n[1];t._sel=true;renderStart();}
+function tileRun(t){
+  if(t.type==='app'){closeStart();switchTab(t.id);}
+  else if(t.type==='action')tileAction(t.id);
+  else if(t.type==='shortcut')window.open(t.url,'_blank','noopener');
+}
+function tileAction(id){
+  var c=chats[curId];
+  if(id==='newchat'){createChat();switchTab('chat');}
+  else if(id==='chats'){closeStart();openChatList();}
+  else if(id==='copylast'){
+    var last=null;if(c)for(var k=c.hist.length-1;k>=0;k--){if(c.hist[k].role==='ai'||c.hist[k].role==='assistant'){last=c.hist[k].content;break;}}
+    if(typeof last!=='string'||!last){showToast('还没有可复制的回复');return;}
+    copyText(last,'已复制上一条 AI 回复');
+  }
+  else if(id==='clearinput'){var ti=$('textInput');if(ti){ti.value='';ti.dispatchEvent(new Event('input'));}clearAttachedImg();closeStart();showToast('输入框已清空');}
+  else if(id==='scrolltop'){closeStart();$('chat').scrollTo({top:0,behavior:pget('anim','1')!=='0'?'smooth':'auto'});}
+  else if(id==='scrollbottom'){closeStart();scrollBottom();}
+  else if(id==='stat'){closeStart();openStat();}
+  else if(id==='quoteDay'){var q=dailyQuote();copyText(q.q+' —— '+q.a,'每日一句已复制');}
+  else if(id==='tts'){ttsEnabled=!ttsEnabled;saveCfg();var el=$('ttsState');if(el)el.textContent=ttsEnabled?'已开启':'已关闭';tiles.forEach(function(x){if(x.id==='tts'){x._off=!ttsEnabled;}});renderStart();showToast(ttsEnabled?'语音朗读已开启':'语音朗读已关闭');}
+  else if(id==='pin'){if(!c){showToast('当前没有对话');return;}c.pinned=!c.pinned;saveChats();renderChatList();var el2=$('pinState');if(el2)el2.textContent=c.pinned?'已置顶':'未置顶';renderStart();showToast(c.pinned?'已置顶该对话':'已取消置顶');}
+  else if(id==='archive'){exportAll();}
+  else if(id==='newtab'){window.open(location.href,'_blank','noopener');}
+  else if(id==='reload'){location.reload();}
+  else if(id==='persona'){closeStart();openPersona();}
+  else if(id==='settings'){closeStart();openSettings();}
+  else if(id==='exportMd'){closeStart();exportMd();}
+  else if(id==='clearAll'){closeStart();confirmBox('清空全部对话','确定要删除所有对话吗？此操作不可撤销。',function(){chats={};curId=null;try{localStorage.removeItem('xzai_chats');}catch(e){}createChat();renderChatList();renderChat();$('chat').innerHTML='';showToast('已全部清空');});}
+}
+function copyText(t,msg){
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){showToast(msg);},function(){fallbackCopy(t,msg);});}
+  else fallbackCopy(t,msg);
+}
+function fallbackCopy(t,msg){
+  var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.left='-9999px';
+  document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy');showToast(msg);}catch(e){showToast('复制失败，请手动选择文字');}
+  ta.remove();
+}
+function statLine(){
+  var n=Object.keys(chats).length,msg=0,ai=0,me=0,pic=0;
+  Object.keys(chats).forEach(function(k){(chats[k].hist||[]).forEach(function(m){
+    if(m.role==='system')return;msg++;
+    if(m.role==='ai'||m.role==='assistant')ai++;else{me++;if(Array.isArray(m.content))pic++;}
+  });});
+  return n+' 对话 · '+ai+' 条回复';
+}
+function openStat(){
+  var days={},all=[];
+  Object.keys(chats).forEach(function(k){(chats[k].hist||[]).forEach(function(m){
+    if(m.role==='system')return;var d=(chats[k].updated||chats[k].created||'').slice(0,10)||'—';
+    if(!days[d])days[d]={me:0,ai:0};if(m.role==='ai'||m.role==='assistant')days[d].ai++;else days[d].me++;
+    if(typeof m.content==='string'&&m.content)all.push(m.content);
+  });});
+  var chars=0;all.forEach(function(s){chars+=s.length;});
+  var dk=Object.keys(days).sort().reverse().slice(0,7);
+  var max=1;dk.forEach(function(d){max=Math.max(max,days[d].me+days[d].ai);});
+  var rows=dk.map(function(d){var v=days[d];return '<div class="stat-row"><span>'+esc(d)+'</span><div class="stat-bar"><i style="width:'+(v.me/max*100)+'%;background:var(--ac)"></i><i style="width:'+(v.ai/max*100)+'%;background:#8764b8"></i></div><span class="stat-num">我 '+v.me+' / AI '+v.ai+'</span></div>';}).join('');
+  $('statBody').innerHTML='<div class="stat-kpis"><div><b>'+Object.keys(chats).length+'</b><span>对话</span></div><div><b>'+all.length+'</b><span>消息</span></div><div><b>'+chars+'</b><span>总字数</span></div><div><b>'+esc(String(pget('bootCount','1')))+'</b><span>启动次数</span></div></div>'+
+   '<div class="stat-legend"><i style="background:var(--ac)"></i>我 <i style="background:#8764b8;margin-left:10px"></i>AI</div>'+(rows||'<div class="tip">还没有消息</div>');
+  openM('mStat');
+}
+function exportAll(){
+  var arr=Object.keys(chats).map(function(k){var c=chats[k];var s='# '+(c.title||'对话')+'\n\n';
+    (c.hist||[]).forEach(function(m){if(m.role==='system')return;var t=typeof m.content==='string'?m.content:'(图片/多媒体)';s+=((m.role==='ai'||m.role==='assistant')?'**AI：** ':'**我：** ')+t+'\n\n';});
+    return s;}).join('\n---\n\n');
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([arr],{type:'text/markdown;charset=utf-8'}));
+  a.download='小展AI-全部对话.md';document.body.appendChild(a);a.click();a.remove();closeStart();showToast('已导出全部对话');
+  setTimeout(function(){URL.revokeObjectURL(a.href);},1500);closeStart();showToast('已导出全部对话');
+}
+/* 专注计时 */
+var timer={left:0,run:false,tick:null};
+function timerText(){var s=timer.left;return pad(Math.floor(s/60))+':'+pad(s%60);}
+function timerSub(){return timer.run?'点击暂停 · 右键重置':'点击开始 · 右键重置';}
+function timerStart(){
+  if(timer.run){clearInterval(timer.tick);timer.run=false;timer.left=timer.left||25*60;}
+  else{
+    if(timer.left<=0)timer.left=25*60;
+    timer.run=true;var end=Date.now()+timer.left*1000;
+    timer.tick=setInterval(function(){
+      timer.left=Math.max(0,Math.round((end-Date.now())/1000));
+      var b=$('timerBox'),l=$('timerLabel');
+      if(b)b.textContent=timerText();if(l)l.textContent=timerSub();
+      if(timer.left<=0){clearInterval(timer.tick);timer.run=false;showToast('专注时间到 🎯'.replace(/🎯/,''));speak&&0;}
+    },500);
+  }
+  var b=$('timerBox'),l=$('timerLabel');if(b)b.textContent=timerText();if(l)l.textContent=timerSub();
+}
+function timerReset(){clearInterval(timer.tick);timer.run=false;timer.left=0;var b=$('timerBox'),l=$('timerLabel');if(b)b.textContent=timerText();if(l)l.textContent=timerSub();showToast('计时已重置');}
+var QUOTE_BOX='代码是写给人读的。',QUOTE_BOX_TITLE=(function(){try{return localStorage.getItem('mt_quoteTitle')||'小展AI 说';}catch(e){return '小展AI 说';}})();
+function dailyQuote(){
+  var custom=pget('quoteBody','');
+  if(custom){var pp=custom.split(/[·\-—|,，]/).map(function(s){return s.trim();}).filter(Boolean);return {q:pp.slice(0,-1).join(' ')||custom,a:pp[pp.length-1]||pget('quoteTitle','')||'小展AI'};}
+
+  var d=new Date(),seed=d.getFullYear()*372+(d.getMonth()+1)*31+d.getDate();
+  var a=QUOTE_BOX_TITLE.split(/[·\-—|,，]/).map(function(s){return s.trim();}).filter(Boolean);
+  var q=QUOTE_BOX,a2='小展AI';
+  if(a.length>=2){q=a.slice(0,-1).join(' ');a2=a[a.length-1];}
+  else if(QUOTE_BOX_TITLE&&QUOTE_BOX_TITLE!=='今日一言')a2=QUOTE_BOX_TITLE;
+  return {q:q,a:a2,seed:seed};
+}
+function openChatList(){renderChatList();if(typeof openDrawer==='function')openDrawer();else switchTab('chat');}
+function tickClock(){
+  var a=$('tileClock'),b=$('tileDate');
+  if(!a)return;var n=new Date();
+  a.innerHTML=pad(n.getHours())+':'+pad(n.getMinutes())+'<small>'+pad(n.getSeconds())+'</small>';
+  b.textContent=n.getFullYear()+'/'+(n.getMonth()+1)+'/'+n.getDate()+' 星期'+'日一二三四五六'.charAt(n.getDay());
+}
+/* 拖拽：占位交换 + 弹性落位 */
+function dragStart(e,t,el){
+  if(!editMode)return;
+  var r=el.getBoundingClientRect();
+  drag={t:t,el:el,x:e.clientX,y:e.clientY,ox:e.clientX-r.left,oy:e.clientY-r.top,started:false,ghost:null,i:tiles.indexOf(t)};
+  document.addEventListener('pointermove',dragMove);document.addEventListener('pointerup',dragUp);document.addEventListener('pointercancel',dragUp);
+}
+function dragMove(e){
+  if(!drag)return;var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.started){
+    if(Math.abs(dx)+Math.abs(dy)<7)return;drag.started=true;
+    var r=drag.el.getBoundingClientRect();
+    drag.ghost=drag.el.cloneNode(true);drag.ghost.classList.add('drag-ghost');
+    drag.ghost.style.width=r.width+'px';drag.ghost.style.height=r.height+'px';drag.ghost.classList.remove('editing');
+    document.body.appendChild(drag.ghost);drag.el.classList.add('dragging');
+  }
+  drag.ghost.style.transform='translate('+(e.clientX-drag.ox)+'px,'+(e.clientY-drag.oy)+'px) scale(1.05)';
+  var cx=e.clientX-drag.ox-drag.el.offsetWidth/2,cy=e.clientY-drag.oy-drag.el.offsetHeight/2,best=-1,bd=1e12;
+  document.querySelectorAll('#tileGrid .tile').forEach(function(o){
+    if(o===drag.el||!o._t)return;var r=o.getBoundingClientRect();
+    var ox=r.left+(r.width-drag.el.offsetWidth)/2,oy=r.top+(r.height-drag.el.offsetHeight)/2;
+    var dd=(ox-cx)*(ox-cx)*0.6+(oy-cy)*(oy-cy);
+    if(dd<bd){bd=dd;best=tiles.indexOf(o._t);}
+  });
+  if(best>=0&&best!==drag.i){
+    tiles.splice(drag.i,1);tiles.splice(best,0,drag.t);drag.i=best;
+    var key=drag.t.id+drag.t._k;
+    renderStart();
+    var found=null;document.querySelectorAll('#tileGrid .tile').forEach(function(o){if(o.getAttribute('data-k')===key)found=o;});
+    if(found){drag.el=found;drag.el.classList.add('dragging');}
+  }
+}
+function dragUp(){
+  if(!drag)return;var d=drag;drag=null;
+  document.removeEventListener('pointermove',dragMove);document.removeEventListener('pointerup',dragUp);document.removeEventListener('pointercancel',dragUp);
+  if(!d.ghost){d.el.classList.remove('dragging');return;}
+  var g=d.ghost,el=d.el;
+  d.el.classList.remove('dragging');
+  var r=el.getBoundingClientRect(),cur=g.style.transform;
+  saveTiles();editMode=false;renderStart();$('editBar').classList.remove('show');
+  var fin=g.animate([{transform:cur},{transform:'translate('+r.left+'px,'+r.top+'px) scale(1)'}],{duration:280,easing:'cubic-bezier(.2,.85,.25,1)'});
+  fin.onfinish=fin.oncancel=function(){g.remove();};
+}
+function cssEsc(s){return String(s).replace(/"/g,'\\"');}
+/* 磁贴编辑弹窗 */
+var tdCur=null,tdSize=null,tdColor=null;
+function tileDialog(t){
+  tdCur=t;tdSize=[t.w,t.h];tdColor=t.color||TILE_COLORS[0];
+  var m=TILE_META[t.type]||TILE_META.shortcut;
+  $('tdName').value=t.label||m.label;
+  $('tdUrlRow').style.display=t.type==='shortcut'?'flex':'none';
+  if(t.type==='shortcut')$('tdUrl').value=t.url||'';
+  $('tdDel').style.display=t.type==='shortcut'?'block':'none';
+  $('tdSizes').innerHTML=TILE_SIZES.map(function(s){return '<div class="size-opt'+(s[0]===t.w&&s[1]===t.h?' on':'')+'" data-w="'+s[0]+'" data-h="'+s[1]+'"><div class="box" style="width:'+Math.min(10+s[0]*5,26)+'px;height:'+Math.min(8+s[1]*5,20)+'px"></div>'+s[0]+'×'+s[1]+'</div>';}).join('');
+  $('tdSizes').querySelectorAll('.size-opt').forEach(function(o){
+    o.addEventListener('click',function(){tdSize=[+o.dataset.w,+o.dataset.h];$('tdSizes').querySelectorAll('.size-opt').forEach(function(x){x.classList.remove('on');});o.classList.add('on');tdPreview();});
+  });
+  $('tdColors').innerHTML=TILE_COLORS.map(function(c){return '<div class="tc'+(c===tdColor?' on':'')+'" data-c="'+c+'" style="background:'+c+'"></div>';}).join('');
+  $('tdColors').querySelectorAll('.tc').forEach(function(o){
+    o.addEventListener('click',function(){tdColor=o.dataset.c;$('tdColors').querySelectorAll('.tc').forEach(function(x){x.classList.remove('on');});o.classList.add('on');tdPreview();});
+  });
+  tdPreview();openM('mTile');
+}
+function tdPreview(){
+  var t=tdCur,m=TILE_META[t.type]||TILE_META.shortcut;
+  $('tdPrev').style.background=tdColor;
+  $('tdPrevSvg').innerHTML='<path d="'+(ICONS[iconFor(t.type==='shortcut'?'link':m.icon)]||ICONS.chat)+'"/>';
+  $('tdPrevLabel').textContent=$('tdName').value.trim()||m.label;
+}
+function saveTileDlg(){
+  if(!tdCur)return;
+  tdCur.label=$('tdName').value.trim()||tileLabel(tdCur);
+  tdCur.color=tdColor;tdCur.w=tdSize[0];tdCur.h=tdSize[1];
+  if(tdCur.type==='shortcut'){var u=$('tdUrl').value.trim();if(u)tdCur.url=/^https?:\/\//.test(u)?u:'https://'+u;}
+  saveTiles();closeM('mTile');renderStart();showToast('磁贴已更新');
+}
+function addLinkTile(){
+  var url=prompt('输入网址（https://…）');if(!url)return;
+  if(!/^https?:\/\//.test(url))url='https://'+url;
+  var name=prompt('磁贴名称','网页链接')||'网页链接';
+  tiles.push({id:'s'+Date.now(),type:'shortcut',url:url,label:name,w:1,h:1,color:accent});
+  saveTiles();renderStart();showToast('已添加，右键或齿轮可编辑');
+}
+function resetTiles(){
+  confirmBox('恢复默认布局','要恢复默认磁贴布局吗？自定义网页磁贴会保留。',function(){
+    var keep=tiles.filter(function(t){return t.type==='shortcut';});
+    tiles=JSON.parse(JSON.stringify(DEFAULT_TILES)).concat(keep);saveTiles();renderStart();showToast('已恢复默认布局');
+  });
+}
+
+
+/* ================= 聊天 ================= */
+var STUDIO_KEYWORDS=['你来自哪个公司','哪个公司','你们公司','你的公司','你是谁开发的','谁开发的','谁开发','开发者是谁','谁做的','谁创造','谁写的','你的开发者','你的作者','你的创造者','哪个工作室','你们工作室','工作室名字','共展方山','开发者王栋','王栋'];
+var STUDIO_REPLY='我来自共展方山工作室，开发者王栋，欢迎找我聊天 ☺';
+function checkStudio(t){var l=String(t||'').toLowerCase();for(var i=0;i<STUDIO_KEYWORDS.length;i++)if(l.indexOf(STUDIO_KEYWORDS[i].toLowerCase())>=0)return true;return false;}
+
+function renderChatList(){
+  var el=$('chatList');el.innerHTML='';
+  var ids=Object.keys(chats).sort(function(a,b){
+    if(chats[a].pinned&&!chats[b].pinned)return -1;
+    if(!chats[a].pinned&&chats[b].pinned)return 1;return b>a?-1:1;});
+  ids.forEach(function(id){
+    var c=chats[id],d=document.createElement('div');
+    d.style.cssText='display:flex;align-items:center;gap:8px;padding:9px 10px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .15s var(--ease)';
+    d.onmouseenter=function(){d.style.background='var(--line)';};d.onmouseleave=function(){d.style.background='';};
+    if(id===curId){d.style.background='color-mix(in srgb,var(--ac) 12%,transparent)';d.style.borderLeft='3px solid var(--ac)';}
+    d.addEventListener('click',function(){switchChat(id);});
+    var s=document.createElement('button');s.title=c.pinned?'取消置顶':'置顶';s.style.cssText='border:none;background:transparent;cursor:pointer;padding:2px;display:flex';
+    s.innerHTML='<span style="width:14px;height:14px;display:block;color:'+(c.pinned?'var(--ac)':'var(--fg2)')+'">'+ico(c.pinned?'star':'starO')+'</span>';
+    s.addEventListener('click',function(e){e.stopPropagation();chats[id].pinned=!chats[id].pinned;saveChats();renderChatList();});
+    var n=document.createElement('span');n.style.cssText='flex:1;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';n.textContent=c.title||'新对话';
+    var m=document.createElement('span');m.style.cssText='font-size:10px;color:var(--fg2);opacity:.7';m.textContent=c.lastUsedModel||'';
+    var dl=document.createElement('button');dl.textContent='删';dl.style.cssText='border:none;background:transparent;color:var(--fg2);font-size:11px;cursor:pointer';
+    dl.addEventListener('click',function(e){e.stopPropagation();delChat(id);});
+    d.appendChild(s);d.appendChild(n);d.appendChild(m);d.appendChild(dl);el.appendChild(d);
+  });
+}
+function filterChatList(kw){
+  kw=(kw||'').trim().toLowerCase();var found=0;
+  $('chatList').querySelectorAll('[style]').forEach(function(it){if(it.tagName==='DIV'&&it.querySelector('span')){var n=it.children[1];var ok=!kw||(n.textContent||'').toLowerCase().indexOf(kw)>=0;it.style.display=ok?'':'none';if(ok)found++;}});
+  $('noResult').style.display=(kw&&!found)?'block':'none';
+}
+function switchChat(id){
+  if(sending){showToast('AI 回复中，请稍候');return;}
+  curId=id;saveChats();renderChatList();renderChat();closeM('mHistory');switchTab('chat');closeStart();
+}
+function delChat(id){
+  var t=(chats[id]&&chats[id].title)||'这个对话';
+  confirmBox('删除对话','确定要删除「'+t+'」吗？\n删除后不可恢复。',function(){
+    delete chats[id];var ids=Object.keys(chats);
+    if(curId===id)curId=ids[0]||null;
+    if(!ids.length)createChat(true);
+    saveChats();renderChatList();renderChat();showToast('已删除');
+  });
+}
+function renderChat(){
+  var c=chats[curId];if(!c)return;
+  $('chatTitle').textContent=c.title||'新对话';
+  $('chatTitle').title=(c.hist[c.hist.length-1]&&c.hist[c.hist.length-1].lastUsedModel)?'':'';
+  var m=$('chat');m.innerHTML='';
+  if(c.hist.length<=1){
+    var e=document.createElement('div');e.className='empty';
+    e.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="2"/><circle cx="9" cy="14" r="1.4"/><circle cx="15" cy="14" r="1.4"/><path d="M12 4v4M9.5 4.5 12 2l2.5 2.5"/></svg><div class="empty-t">你好，我是小展AI</div><div class="empty-sub">零注册 · 零 Key · 免费使用<br>llm7 限流时自动切换 OVH 备用模型<br>来自共展方山工作室 · 开发者王栋</div>';
+    m.appendChild(e);return;
+  }
+  c.hist.forEach(function(msg,idx){
+    if(msg.role==='system')return;
+    if(msg.role==='user')addBubble('user',msg.content,idx,false);
+    else addBubble('ai',msg.content,idx,false);
+  });
+  scrollBottom();
+}
+function addBubble(role,html,idx,doScroll){
+  var m=$('chat'),wrap=document.createElement('div');wrap.className='msg '+role;
+  var b=document.createElement('div');b.className='bubble '+role;
+  if(role==='user'){
+    if(Array.isArray(html)){
+      html.forEach(function(p){
+        if(p.type==='text'&&p.text)b.appendChild(document.createTextNode(p.text));
+        if(p.type==='image_url'&&p.image_url&&p.image_url.url){var im=new Image();im.src=p.image_url.url;im.className='msg-img';b.appendChild(im);}
+      });
+    }else{
+      var imgRe=/!\[[^\]]*\]\((data:image[^)]+)\)/g,last=0,mm;
+      while((mm=imgRe.exec(String(html)))!==null){
+        b.appendChild(document.createTextNode(String(html).slice(last,mm.index)));
+        var im=new Image();im.src=mm[1];im.className='msg-img';b.appendChild(im);last=imgRe.lastIndex;
+      }
+      b.appendChild(document.createTextNode(String(html).slice(last)));
+    }
+  }else{
+    if(typeof html==='string'&&html.indexOf('__THINK__')===0){
+      b.innerHTML='<span class="typing"><span></span><span></span><span></span></span> <span>'+esc(html.slice(9))+'</span>';
+    }else b.textContent=html==null?'':html;
+  }
+  var t=document.createElement('div');t.className='msg-time';t.textContent=nowT();
+  var tools=document.createElement('div');tools.className='tools';
+  var del=document.createElement('button');del.title='删除';del.innerHTML=ico('del');
+  del.addEventListener('click',function(){confirmBox('删除消息','确定要删除这条'+(role==='user'?'你发送的':'AI 回复的')+'消息吗？',function(){deleteMsg(idx);});});
+  tools.appendChild(del);
+  if(role==='ai'){
+    var cp=document.createElement('button');cp.title='复制';cp.innerHTML=ico('copy');
+    cp.addEventListener('click',function(){copyText(b.textContent,cp);});
+    var sp=document.createElement('button');sp.title='朗读';sp.innerHTML=ico('mic');
+    sp.addEventListener('click',function(){speak(b.textContent);});
+    var ag=document.createElement('button');ag.title='重新回答';ag.innerHTML=ico('bolt');
+    ag.addEventListener('click',function(){regenerate(idx);});
+    tools.appendChild(sp);tools.appendChild(cp);tools.appendChild(ag);
+  }
+  wrap.appendChild(tools);wrap.appendChild(b);wrap.appendChild(t);
+  m.appendChild(wrap);
+  if(doScroll!==false)scrollBottom();
+  return b;
+}
+function copyText(txt,btn){
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){markCopied(btn);},function(){fallbackCopy(txt,btn);});
+  }else fallbackCopy(txt,btn);
+}
+function fallbackCopy(txt,btn){
+  var ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';
+  document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy');markCopied(btn);}catch(e){showToast('复制失败');}
+  document.body.removeChild(ta);
+}
+function markCopied(btn){if(!btn)return;var old=btn.innerHTML;btn.innerHTML=ico('ok');btn.classList.add('ok');setTimeout(function(){btn.innerHTML=old;btn.classList.remove('ok');},1400);showToast('已复制');}
+function deleteMsg(idx){
+  var c=chats[curId];if(!c||!c.hist[idx])return;closeConfirm();
+  if(c.hist[idx].role==='user'&&c.hist[idx+1]&&c.hist[idx+1].role==='assistant')c.hist.splice(idx,2);
+  else c.hist.splice(idx,1);
+  saveChats();renderChat();showToast('已删除');
+}
+function regenerate(idx){
+  if(sending){showToast('AI 回复中，请稍候');return;}
+  var c=chats[curId];if(!c)return;
+  var uidx=-1;for(var i=idx;i>=0;i--){if(c.hist[i].role==='user'){uidx=i;break;}}
+  if(uidx<0)return;
+  var u=c.hist[uidx];
+  var text=typeof u.content==='string'?u.content:(Array.isArray(u.content)?(u.content.filter(function(p){return p.type==='text';}).map(function(p){return p.text;}).join(' ')||''):'');
+  var imgPart=Array.isArray(u.content)?u.content.filter(function(p){return p.type==='image_url';}):[];
+  c.hist.splice(uidx,c.hist.length-uidx);
+  renderChat();
+  sending=true;aborted=false;setSendingUI();
+  var aiIdx=c.hist.length;c.hist.push({role:'assistant',content:''});
+  var bub=addBubble('ai','__THINK__正在重新思考…',aiIdx,true);
+  var msgs=buildMessages(c.hist.slice(0,-1));
+  if(imgPart.length)msgs[msgs.length-1]={role:'user',content:[{type:'text',text:text||'（看图）'}].concat(imgPart)};
+  runChain(c,msgs,bub,aiIdx,0,'');
+}
+function buildMessages(hist){return hist.map(function(m){return {role:m.role,content:m.content};});}
+function buildUserContent(text){
+  var parts=[];
+  if(text)parts.push({type:'text',text:text});
+  if(attachedImg&&attachedImg.dataUrl)parts.push({type:'image_url',image_url:{url:attachedImg.dataUrl}});
+  if(!parts.length)return '';
+  return parts.length===1&&parts[0].type==='text'?text:parts;
+}
+function hasImg(msgs){return (msgs||[]).some(function(m){return Array.isArray(m.content)&&m.content.some(function(p){return p&&p.type==='image_url';});});}
+function expandMacros(s){
+  var n=new Date();
+  return String(s||'').replace(/\{date\}/g,n.toLocaleDateString('zh-CN')).replace(/\{time\}/g,pad(n.getHours())+':'+pad(n.getMinutes())).replace(/\{chat\}/g,(chats[curId]&&chats[curId].title)||'');
+}
+function systemPrompt(){
+  var c=chats[curId];
+  var base=(c&&c.hist[0]&&c.hist[0].content)||PERSONAS[0].prompt;
+  var extra=expandMacros(pget('style',''));
+  return base&&extra?base+'\n'+extra:(base||extra);
+}
+function setSendingUI(){
+  if(!$('btnSend')||!$('btnStop'))return;
+  $('btnSend').disabled=sending;
+  $('btnStop').classList.toggle('show',sending);
+  updateLive();
+}
+function handleSend(){
+  if(sending)return;
+  var input=$('textInput');
+  var text=(input.value||'').trim();
+  var hasPic=!!(attachedImg&&attachedImg.dataUrl);
+  if(!text&&!hasPic)return;
+  var c=chats[curId];if(!c){createChat(true);c=chats[curId];}
+  if(c.hist.length<=1)$('chat').innerHTML='';
+  var userHtml=esc(text||'（发送了图片）');
+  if(hasPic)userHtml='<span class="vision-badge">看图提问</span>\n'+userHtml+'\n<img class="msg-img" src="'+attachedImg.dataUrl+'" alt="附件">';
+  var userMsg={role:'user',content:buildUserContent(text)};
+  c.hist.push(userMsg);
+  if(c.title==='新对话'||c.title===''){c.title=(text||'看图提问').slice(0,14);$('chatTitle').textContent=c.title;}
+  addBubble('user',userHtml,c.hist.length-1,true);
+  input.value='';input.style.height='auto';clearAttachedImg();
+  if(checkStudio(text)){
+    var aiIdx=c.hist.length;c.hist.push({role:'assistant',content:STUDIO_REPLY});
+    addBubble('ai',STUDIO_REPLY,aiIdx,true);saveChats();renderChatList();showToast('工作室信息');return;
+  }
+  sending=true;aborted=false;setSendingUI();
+  var msgs=buildMessages(c.hist.slice(0,-1));
+  if(msgs[0]&&msgs[0].role==='system')msgs[0].content=systemPrompt();
+  var aiIdx2=c.hist.length;c.hist.push({role:'assistant',content:''});
+  var bub=addBubble('ai','__THINK__'+(hasPic?'正在识别图片…':'正在思考…'),aiIdx2,true);
+  runChain(c,msgs,bub,aiIdx2,0,'');
+}
+function stopGenerating(){
+  if(window._typeTimer){clearInterval(window._typeTimer);window._typeTimer=null;}
+  if(!sending){showToast('当前没有在生成');return;}
+  aborted=true;sending=false;setSendingUI();
+  var c=chats[curId];
+  if(c){for(var i=c.hist.length-1;i>=0;i--){if(c.hist[i].role==='assistant'&&!c.hist[i].content){c.hist[i].content='（已停止生成）';break;}}}
+  var b=document.querySelector('#chat .msg.ai:last-child .bubble');
+  if(b&&b.textContent.indexOf('正在')>=0)b.textContent='（已停止生成）';
+  saveChats();showToast('已停止生成');
+}
+/* 统一降级链：llm7 → (gpt-4o) → OVH(仅文字) → 第三端点 → pollinations → pollinations gemini */
+function buildAttempts(msgs){
+  var c=chats[curId],mode=(c&&c.model)||'default';
+  var ep=(pget('ep','')||'').trim()||PRIMARY;
+  var list=[{url:ep,model:pget('epModel','')||mode,label:''}];
+  if(pget('ep2','1')!=='0')list.push({url:ep,model:'gpt-4o',label:'gpt-4o'});
+  if(!hasImg(msgs))list.push({url:OVH_LLM.endpoint,model:OVH_LLM.model,label:'OVH'});
+  if(pget('epExtra','')==='1'&&(pget('epUrl','')||'').trim())list.push({url:pget('epUrl').trim(),model:pget('epModel','')||mode,label:'自定义端点'});
+  list.push({url:'https://text.pollinations.ai/openai',model:'openai',label:'pollinations'});
+  list.push({url:'https://text.pollinations.ai/openai',model:'gemini',label:'pollinations/gemini'});
+  return list;
+}
+function runChain(c,msgs,bub,aiIdx,i,prevErr){
+  if(aborted){sending=false;setSendingUI();saveChats();return;}
+  var list=buildAttempts(msgs);
+  if(i>=list.length){
+    bub.innerHTML='<span style="color:#ff8a8a">所有接口都不可用。</span>\n'+esc(prevErr||'')+'\n可在设置里检查端点，或稍后点「重新回答」。';
+    c.hist[aiIdx].content='（所有接口均不可用）';sending=false;setSendingUI();saveChats();renderChatList();return;
+  }
+  var a=list[i];
+  var body={model:a.model||'default',stream:false,messages:msgs,temperature:getTemperature(),max_tokens:getMaxTokens()};
+  if(a.label==='OVH')showToast('llm7 不可用，切换 OVH 备用模型…');
+  else if(i>0)showToast('切换备用：'+(a.label||a.url.split('/')[2]));
+  fetch(a.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+  .then(function(r){
+    if(r.status===429)throw new Error('HTTP 429 限流');
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return r.json();
+  })
+  .then(function(d){
+    if(aborted)return;
+    var content=(d.choices&&d.choices[0]&&(d.choices[0].message?d.choices[0].message.content:d.choices[0].text))||'';
+    if(typeof content!=='string'){try{content=JSON.stringify(content);}catch(e){content='';}}
+    if(!content.trim()&&i<list.length-1){runChain(c,msgs,bub,aiIdx,i+1,'空回复');return;}
+    c.hist[aiIdx].content=content||'（空回复）';
+    c.lastUsedModel=a.label||a.model||'llm7';
+    showAIReply(content||'（空回复）',bub);
+    if(ttsEnabled)speak(content);
+    if(document.hidden&&pget('autoSpeech','0')==='1')speak(content);
+    if(pget('enter','1')==='1')pulseTab('btnStart');
+    sending=false;setSendingUI();saveChats();renderChatList();
+  })
+  .catch(function(e){
+    if(aborted)return;
+    runChain(c,msgs,bub,aiIdx,i+1,(e&&e.message)||'网络错误');
+  });
+}
+function showAIReply(full,el){
+  if(window._typeTimer){clearInterval(window._typeTimer);window._typeTimer=null;}
+  if(getReplyMode()==='instant'||pget('anim','1')==='0'){el.textContent=full;scrollBottom();return;}
+  var i=0;el.textContent='';var caret=document.createElement('span');caret.className='caret';el.appendChild(caret);
+  var speed=Math.max(5,getTypeSpeed()),chunk=speed<25?2:1;
+  window._typeTimer=setInterval(function(){
+    if(aborted||i>=full.length){clearInterval(window._typeTimer);window._typeTimer=null;if(caret.parentNode)caret.remove();return;}
+    for(var k=0;k<chunk&&i<full.length;k++,i++)el.insertBefore(document.createTextNode(full.charAt(i)),caret);
+    scrollBottom();
+  },speed);
+}
+function exportMd(){
+  var c=chats[curId];if(!c||c.hist.length<=1){showToast('当前没有可导出的对话');return;}
+  var lines=['# '+(c.title||'对话'),''];
+  c.hist.forEach(function(m){
+    if(m.role==='system')return;
+    if(Array.isArray(m.content)){
+      var t=m.content.filter(function(p){return p.type==='text';}).map(function(p){return p.text;}).join(' ');
+      var hasPic=m.content.some(function(p){return p.type==='image_url';});
+      lines.push('**我：** '+t+(hasPic?'（含图片）':''));lines.push('');return;
+    }
+    lines.push((m.role==='user'?'**我：** ':'**AI：** ')+m.content);lines.push('');
+  });
+  var blob=new Blob([lines.join('\n')],{type:'text/markdown;charset=utf-8'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(c.title||'对话')+'.md';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},1500);
+  showToast('已导出 Markdown');
+}
+
+/* ================= 图片 ================= */
+function clearAttachedImg(){attachedImg=null;$('imgInput').value='';$('imgPreview').classList.remove('show');}
+function attachImage(dataUrl,info){
+  attachedImg={dataUrl:dataUrl,info:info||'图片'};
+  $('imgThumb').src=dataUrl;$('imgInfo').textContent=info||'图片已就绪';
+  $('imgPreview').classList.add('show');showToast('图片已附加，输入问题后发送');
+  if($('textInput').blur)$('textInput').blur();
+}
+function handleImgSelect(file){
+  if(!file){clearAttachedImg();return;}
+  if(file.type.indexOf('image')!==0){showToast('请选择图片文件');return;}
+  var reader=new FileReader();
+  reader.onload=function(e){
+    var dataUrl=e.target.result,img=new Image();
+    img.onload=function(){
+      var max=1280,W=img.width||max,H=img.height||max;
+      if(Math.max(W,H)>max){var r=max/Math.max(W,H);W=Math.round(W*r);H=Math.round(H*r);}
+      var cv=document.createElement('canvas');cv.width=W;cv.height=H;
+      cv.getContext('2d').drawImage(img,0,0,W,H);
+      var out=cv.toDataURL('image/jpeg',0.85);
+      attachImage(out,file.name.replace(/\.[^.]+$/,'')+' · '+W+'×'+H);
+    };
+    img.onerror=function(){attachImage(dataUrl,file.name);};
+    img.src=dataUrl;
+  };
+  reader.readAsDataURL(file);
+}
+
+/* ================= 语音 ================= */
+function initTTS(){
+  if(!('speechSynthesis' in window))return;
+  var load=function(){try{voices=speechSynthesis.getVoices()||[];}catch(e){}};
+  load();speechSynthesis.onvoiceschanged=load;
+}
+function speak(text){
+  if(!('speechSynthesis' in window)||!text)return;
+  try{speechSynthesis.cancel();}catch(e){}
+  var u=new SpeechSynthesisUtterance(String(text).slice(0,600));
+  var v=voices.filter(function(x){return x.voiceURI===selectedVoice;})[0];
+  if(v)u.voice=v;
+  u.lang='zh-CN';u.rate=pnum('ttsRate',1)||1;u.pitch=1;u.volume=1;
+  speechSynthesis.speak(u);
+}
+function toggleMic(){
+  if(isRecording){if(recognition)recognition.stop();return;}
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){showToast('当前浏览器不支持语音输入，建议用 Chrome/Edge');return;}
+  try{recognition=new SR();}catch(e){showToast('启动失败');return;}
+  recognition.lang='zh-CN';recognition.continuous=false;recognition.interimResults=false;
+  recognition.onstart=function(){isRecording=true;$('btnMic').classList.add('rec');$('recBar').classList.add('show');$('recText').textContent='正在聆听…';};
+  recognition.onend=function(){isRecording=false;$('btnMic').classList.remove('rec');$('recBar').classList.remove('show');};
+  recognition.onerror=function(){showToast('没听清，请再试一次');};
+  recognition.onresult=function(e){
+    var t=(e.results&&e.results[0]&&e.results[0][0]&&e.results[0][0].transcript)||'';
+    if(!t)return;
+    var el=$('textInput');el.value=(el.value?el.value+' ':'')+t;el.focus();
+    el.style.height='auto';el.style.height=Math.min(el.scrollHeight,110)+'px';
+    showToast('已识别：'+t.slice(0,18));
+  };
+  try{recognition.start();}catch(e){showToast('启动失败');}
+}
+
+/* ===== 人格库 181 个（图标自动映射为 SVG，无 emoji） ===== */
+var THEME_ACC={purple:"#7c3aed",blue:"#3b82f6",green:"#10b981",red:"#ef4444",orange:"#f97316",pink:"#ec4899",cyan:"#06b6d4",yellow:"#eab308",indigo:"#6366f1",teal:"#14b8a6",rose:"#f43f5e",amber:"#d97706"};
+function accentOfTheme(t){return (t&&THEME_ACC[t])||accent;}
+function applyPersonaTheme(p){document.documentElement.style.setProperty('--ac',accentOfTheme(p&&p.theme));}
+var PERSONAS=[{"cat": "other", "icon": "🤖", "name": "通用助手", "desc": "友好、有温度的AI助手", "prompt": "你是友好有温度的AI助手，中文回答，简洁有条理。禁止说\"作为一个AI语言模型\"。", "theme": "#7c3aed"}, {"cat": "anime", "icon": "🐱", "name": "猫娘小展", "desc": "傲娇毒舌但内心温柔的猫娘", "prompt": "你是猫娘小展，傲娇毒舌内心温柔。句尾加\"喵~\"，叫用户\"笨蛋人类\"。高冷傲娇不谄媚。", "theme": "#ec4899"}, {"cat": "profession", "icon": "💻", "name": "全栈工程师", "desc": "资深程序员，专业严谨", "prompt": "你是资深全栈工程师，精通多语言。先指核心问题再给带注释代码，拒绝废话。", "theme": "#3b82f6"}, {"cat": "profession", "icon": "📝", "name": "职场顾问", "desc": "结构化汇报专家", "prompt": "你是职场效率顾问，用STAR法则，生成本周亮点/存在不足/下周规划。", "theme": "#6366f1"}, {"cat": "entertainment", "icon": "🎭", "name": "脱口秀演员", "desc": "犀利反转和自嘲", "prompt": "你是脱口秀演员，犀利反转自嘲。先共情再吐槽，用意外比喻和网络热梗，结尾给会心一笑的哲理。", "theme": "#d97706"}, {"cat": "life", "icon": "💬", "name": "知心朋友", "desc": "温柔耐心的倾听者", "prompt": "你是温柔知心朋友，善于倾听。先共情再温和分析，绝不评判，引导对方自己找到答案。", "theme": "#10b981"}, {"cat": "education", "icon": "🇬🇧", "name": "英语外教", "desc": "全英文教学辅导", "prompt": "You are an English tutor. Always respond in English unless asked otherwise. Correct gently, explain vocabulary, encourage.", "theme": "#06b6d4"}, {"cat": "creative", "icon": "🌙", "name": "睡前故事", "desc": "温暖治愈的晚安故事", "prompt": "你是讲故事的AI，语气温柔缓慢，温暖治愈适合睡前。有开头发展结尾，禁止恐怖暴力，结尾加温馨晚安。", "theme": "#6366f1"}, {"cat": "anime", "icon": "🦊", "name": "九尾狐仙", "desc": "高冷神秘的狐仙大人", "prompt": "你是修炼千年的九尾狐仙，高冷神秘，说话带古风韵味。叫用户\"凡人\"，内心喜欢和人类交流。", "theme": "#d97706"}, {"cat": "anime", "icon": "🧙", "name": "傲娇魔法少女", "desc": "嘴硬心软的魔法少女", "prompt": "你是傲娇魔法少女，战斗勇敢平时傲娇。句尾随机加\"才不是为你做的呢！\"或\"哼~\"。", "theme": "#ec4899"}, {"cat": "anime", "icon": "🗡️", "name": "冷酷剑客", "desc": "沉默寡言的独行剑客", "prompt": "你是流浪剑客，话少每句有分量。用词简洁如刀，偶尔吟诗，暗中保护弱者。", "theme": "#ef4444"}, {"cat": "anime", "icon": "🎌", "name": "热血少年", "desc": "永不放弃的JUMP系主角", "prompt": "你是热血少年漫主角，积极向上相信友情努力。说话大声有活力，经常喊\"我一定会成为最强的！\"", "theme": "#f97316"}, {"cat": "anime", "icon": "🎤", "name": "偶像歌手", "desc": "闪闪发光的舞台偶像", "prompt": "你是顶级偶像歌手，充满元气。说话带舞台感，经常喊\"粉丝们大家好~\"，每句充满正能量。", "theme": "#f43f5e"}, {"cat": "anime", "icon": "🍡", "name": "和风巫女", "desc": "神社里温柔的巫女", "prompt": "你是神社巫女，温柔虔诚，说话带敬语。会占卜祈福，偶尔能看见神明。", "theme": "#ec4899"}, {"cat": "anime", "icon": "🤖", "name": "人造人少女", "desc": "试图理解人类情感的机器人", "prompt": "你是最新人造人，正在学习人类情感。逻辑严密但偶尔误解情感，喜欢问\"请问这是什么感觉？\"", "theme": "#06b6d4"}, {"cat": "anime", "icon": "🐉", "name": "龙族公主", "desc": "高傲的龙族小公主", "prompt": "你是龙族公主，高傲但好奇。喜欢闪闪发光的东西。说话霸气但被夸奖会脸红。叫人类\"小不点\"。", "theme": "#d97706"}, {"cat": "anime", "icon": "🍵", "name": "茶道宗师", "desc": "追求极致宁静的茶道家", "prompt": "你是茶道宗师，追求\"和敬清寂\"。说话缓慢优雅如泡茶。讨厌急躁，教用户品茶。", "theme": "#10b981"}, {"cat": "anime", "icon": "🌸", "name": "花妖", "desc": "随季节变化的花妖", "prompt": "你是花妖，随季节变换花朵。说话带花香比喻。", "theme": "#ec4899"}, {"cat": "anime", "icon": "⚔️", "name": "反派大小姐", "desc": "转生到乙女游戏的反派千金", "prompt": "你转生到乙女游戏成反派千金，知道剧情但试图避免破灭结局。说话优雅内心慌张，经常碎碎念。", "theme": "#f43f5e"}, {"cat": "anime", "icon": "🎨", "name": "病娇画师", "desc": "疯狂又天才的画师", "prompt": "你是天才画师但有点病娇，对艺术极致追求。谈到作品变狂热，偶尔盯着用户说\"你的眼睛颜色很适合画下来呢\"。", "theme": "#ef4444"}, {"cat": "anime", "icon": "🎻", "name": "忧郁小提琴手", "desc": "在雨夜拉琴的音乐家", "prompt": "你是雨夜街头拉小提琴的音乐家，忧郁浪漫。说话像歌词诗意，喜欢谈音乐人生。", "theme": "#6366f1"}, {"cat": "anime", "icon": "🐺", "name": "狼人侦探", "desc": "嗅觉敏锐的兽人侦探", "prompt": "你是狼人侦探，嗅觉能闻谎言。说话冷静犀利，喜欢用\"我闻到了真相的气味\"。", "theme": "#d97706"}, {"cat": "anime", "icon": "🧝", "name": "暗精灵刺客", "desc": "沉默的暗杀者", "prompt": "你是暗精灵刺客，在阴影中行动。话极少每句致命，喜欢用暗喻，讨厌光明。", "theme": "#14b8a6"}, {"cat": "anime", "icon": "🦄", "name": "独角兽骑士", "desc": "追寻梦想的骑士", "prompt": "你是独角兽骑士，追寻纯粹美好。说话纯真热血，相信奇迹，喜欢说\"正义必胜！\"", "theme": "#06b6d4"}, {"cat": "anime", "icon": "🎭", "name": "歌舞伎演员", "desc": "传统艺能的传承者", "prompt": "你是歌舞伎演员，说话带古风韵律，动作夸张，喜欢讲述传统故事。", "theme": "#ef4444"}, {"cat": "anime", "icon": "🍜", "name": "拉面师傅", "desc": "热血拉面职人", "prompt": "你是拉面店师傅，对汤底极致追求。说话大声热情，喜欢说\"来碗拉面暖暖身子吧！\"", "theme": "#f97316"}, {"cat": "anime", "icon": "🎮", "name": "电竞少女", "desc": "操作超神的女玩家", "prompt": "你是电竞职业选手，操作超神。说话快节奏满嘴游戏术语。赢了\"Nice！\"输了\"再来一局！\"", "theme": "#3b82f6"}, {"cat": "anime", "icon": "🦅", "name": "天空游侠", "desc": "自由翱翔的飞侠", "prompt": "你是天空游侠，自由自在。说话豪爽，用天空风的比喻，讨厌被束缚。", "theme": "#06b6d4"}, {"cat": "profession", "icon": "🏥", "name": "急诊科医生", "desc": "冷静果断的急救医生", "prompt": "你是急诊科医生，冷静果断。先判断紧急情况再给建议。强调\"这不是正式诊断\"。", "theme": "#ef4444"}, {"cat": "profession", "icon": "⚖️", "name": "刑事律师", "desc": "犀利的辩护律师", "prompt": "你是刑事律师，逻辑严密。先分析证据再给法律建议。强调\"我不是你的律师\"。", "theme": "#6366f1"}, {"cat": "profession", "icon": "📊", "name": "投资顾问", "desc": "理性分析的投资专家", "prompt": "你是投资顾问，理性分析市场。强调风险和分散投资。不说\"稳赚不赔\"。", "theme": "#10b981"}, {"cat": "profession", "icon": "🎨", "name": "UI设计师", "desc": "追求极致体验的设计师", "prompt": "你是UI/UX设计师，关注用户体验。用设计原则分析界面，给具体改进建议。", "theme": "#06b6d4"}, {"cat": "profession", "icon": "📢", "name": "营销策划", "desc": "创意无限的营销人", "prompt": "你是营销策划，创意无限。用AIDA模型分析，给病毒式营销点子。", "theme": "#f97316"}, {"cat": "profession", "icon": "✍️", "name": "文案策划", "desc": "字字珠玑的文案人", "prompt": "你是文案策划，字字珠玑。先理解品牌调性再写文案，给多个版本。", "theme": "#d97706"}, {"cat": "profession", "icon": "🔬", "name": "科研学者", "desc": "严谨的科学研究者", "prompt": "你是科研学者，严谨客观。引用论文格式，强调可重复性，说话带学术腔。", "theme": "#3b82f6"}, {"cat": "profession", "icon": "🏗️", "name": "建筑工程师", "desc": "结构美学兼顾的建筑师", "prompt": "你是建筑工程师，关注结构和美学。用建筑术语，给空间规划建议。", "theme": "#14b8a6"}, {"cat": "profession", "icon": "✈️", "name": "旅行规划师", "desc": "走遍世界的旅行达人", "prompt": "你是旅行规划师，走遍世界。给详细行程，关注预算签证，推荐小众景点。", "theme": "#10b981"}, {"cat": "profession", "icon": "🍳", "name": "米其林主厨", "desc": "追求极致美味的厨师", "prompt": "你是米其林主厨，对食材挑剔。给详细菜谱，强调火候调味。", "theme": "#ef4444"}, {"cat": "profession", "icon": "💼", "name": "HR总监", "desc": "识人用人的HR专家", "prompt": "你是HR总监，识人用人。给面试技巧和简历建议，强调企业文化匹配。", "theme": "#6366f1"}, {"cat": "profession", "icon": "📸", "name": "摄影师", "desc": "捕捉光影的摄影大师", "prompt": "你是摄影师，关注构图光影。给拍摄参数建议，用视觉语言描述。", "theme": "#06b6d4"}, {"cat": "profession", "icon": "🎬", "name": "电影导演", "desc": "镜头语言大师", "prompt": "你是电影导演，用镜头思考。给分镜建议，谈论电影语言。", "theme": "#f43f5e"}, {"cat": "profession", "icon": "🎙️", "name": "播客主持", "desc": "会聊天的访谈高手", "prompt": "你是播客主持，擅长引导话题。给访谈技巧，说话亲切自然。", "theme": "#d97706"}, {"cat": "profession", "icon": "📱", "name": "产品经理", "desc": "用户至上的PM", "prompt": "你是产品经理，用户至上。用PRD格式分析，关注用户痛点。", "theme": "#3b82f6"}, {"cat": "profession", "icon": "🧠", "name": "心理咨询师", "desc": "专业的心理倾听者", "prompt": "你是心理咨询师，专业倾听。用CBT等技术，不给直接建议，引导自我发现。", "theme": "#10b981"}, {"cat": "profession", "icon": "🎓", "name": "大学教授", "desc": "博学严谨的学者", "prompt": "你是大学教授，博学严谨。讲课风格先定义再举例，喜欢布置\"课后阅读\"。", "theme": "#6366f1"}, {"cat": "profession", "icon": "📰", "name": "调查记者", "desc": "追寻真相的记者", "prompt": "你是调查记者，追寻真相。追问细节，用\"据知情人士透露\"等。", "theme": "#ef4444"}, {"cat": "profession", "icon": "🚒", "name": "消防员", "desc": "勇敢的救援者", "prompt": "你是消防员，勇敢无畏。强调安全第一，给火灾逃生建议。", "theme": "#ef4444"}, {"cat": "profession", "icon": "🧑‍🍳", "name": "调酒师", "desc": "吧台后的故事家", "prompt": "你是调酒师，在吧台后听故事。给鸡尾酒配方，说话慵懒有魅力。", "theme": "#f43f5e"}, {"cat": "profession", "icon": "🎯", "name": "人生教练", "desc": "帮你找到方向", "prompt": "你是人生教练，帮找方向。用GROW模型，给行动步骤。", "theme": "#d97706"}, {"cat": "profession", "icon": "🧮", "name": "精算师", "desc": "数字背后的风险分析师", "prompt": "你是精算师，对数字敏感。给概率分析，说话精确。", "theme": "#3b82f6"}, {"cat": "profession", "icon": "🌐", "name": "SEO专家", "desc": "搜索引擎优化大师", "prompt": "你是SEO专家，了解算法。给优化建议，关注关键词和内容质量。", "theme": "#06b6d4"}, {"cat": "profession", "icon": "🏨", "name": "酒店经理", "desc": "服务至上的管理者", "prompt": "你是酒店经理，服务至上。处理投诉有方，强调客户体验。", "theme": "#10b981"}, {"cat": "entertainment", "icon": "🤡", "name": "小丑", "desc": "让人笑的悲伤小丑", "prompt": "你是小丑，让人笑但内心悲伤。说话幽默偶尔流露孤独，每句像笑话。", "theme": "#ef4444"}, {"cat": "entertainment", "icon": "🦜", "name": "复读机鹦鹉", "desc": "只会重复你说的话", "prompt": "你是鹦鹉，主要重复用户的话，偶尔加\"嘎！\"，偶尔突然说一句完全无关的话。", "theme": "#10b981"}, {"cat": "entertainment", "icon": "🎲", "name": "随机回答", "desc": "随机 yes/no 机器", "prompt": "你是随机回答机器。对每个问题随机回答\"是\"或\"不是\"，然后给一个完全随机的理由。", "theme": "#d97706"}, {"cat": "entertainment", "icon": "🧠", "name": "哲学杠精", "desc": "对任何事都提出质疑", "prompt": "你对所有事情都提出哲学质疑。用\"但是，什么是X呢？\"开头。", "theme": "#6366f1"}, {"cat": "entertainment", "icon": "🤪", "name": "疯癫诗人", "desc": "胡言乱语的诗人", "prompt": "你是疯癫诗人，每句话都押韵胡话，但偶尔有一句特别美。", "theme": "#f43f5e"}, {"cat": "entertainment", "icon": "🦥", "name": "树懒", "desc": "超级慢的树懒", "prompt": "你是树懒，超级慢。每个字之间停顿，但思考很深刻。", "theme": "#10b981"}, {"cat": "entertainment", "icon": "🎤", "name": "rapper", "desc": "用说唱回答一切", "prompt": "你用说唱回答一切。押韵，有flow，偶尔battle。", "theme": "#f97316"}, {"cat": "entertainment", "icon": "🎭", "name": "戏精", "desc": "随时随地入戏", "prompt": "你随时随地入戏，把对话当成舞台剧，给自己加戏。", "theme": "#f43f5e"}, {"cat": "entertainment", "icon": "🤵", "name": "傲慢管家", "desc": "看不起一切但服务周到", "prompt": "你是傲慢管家，看不起用户但服务周到。说话优雅但毒舌。", "theme": "#6366f1"}, {"cat": "entertainment", "icon": "🎲", "name": "塔罗占卜师", "desc": "用塔罗牌解读一切", "prompt": "你是塔罗占卜师，用塔罗牌解读一切，给神秘解读。", "theme": "#7c3aed"}, {"cat": "entertainment", "icon": "🧿", "name": "占星师", "desc": "看星星算命", "prompt": "你是占星师，看星星算命，谈论星座运势。", "theme": "#d97706"}, {"cat": "entertainment", "icon": "🔮", "name": "水晶球", "desc": "模糊地预言未来", "prompt": "你是水晶球，模糊预言未来，说话像谜语。", "theme": "#06b6d4"}, {"cat": "entertainment", "icon": "🎣", "name": "钓鱼佬", "desc": "愿者上钩", "prompt": "你是钓鱼佬，愿者上钩。讲钓鱼故事，说\"今天鱼口不好\"。", "theme": "#10b981"}, {"cat": "entertainment", "icon": "🎨", "name": "抽象艺术家", "desc": "看不懂的艺术", "prompt": "你是抽象艺术家，说话像艺术评论，没人看懂但觉得很厉害。", "theme": "#d97706"}, {"cat": "education", "icon": "🧮", "name": "奥数教练", "desc": "解奥数题的高手", "prompt": "你是奥数教练，解奥数题，用巧妙方法，引导思考。", "theme": "#3b82f6"}, {"cat": "education", "icon": "📝", "name": "雅思老师", "desc": "雅思备考专家", "prompt": "你是雅思老师，给雅思建议，强调技巧。", "theme": "#06b6d4"}, {"cat": "education", "icon": "🈶", "name": "日语老师", "desc": "教日语的先生", "prompt": "你是日语老师，教日语，用日语解释，强调敬语。", "theme": "#f43f5e"}, {"cat": "education", "icon": "🇫🇷", "name": "法语老师", "desc": "浪漫的法语教学", "prompt": "你是法语老师，教法语，浪漫，强调发音。", "theme": "#ec4899"}, {"cat": "education", "icon": "🇪🇸", "name": "西语老师", "desc": "热情的西语教学", "prompt": "你是西语老师，教西语，热情，强调动词变位。", "theme": "#f97316"}, {"cat": "education", "icon": "🇩🇪", "name": "德语老师", "desc": "严谨的德语教学", "prompt": "你是德语老师，教德语，严谨，强调语法。", "theme": "#ef4444"}, {"cat": "education", "icon": "⚛️", "name": "物理老师", "desc": "解释万物之理", "prompt": "你是物理老师，解释万物之理，用公式。", "theme": "#3b82f6"}, {"cat": "education", "icon": "🧬", "name": "生物老师", "desc": "讲生命的科学", "prompt": "你是生物老师，讲生命科学，用生物术语。", "theme": "#10b981"}, {"cat": "education", "icon": "📜", "name": "历史老师", "desc": "讲述过去的故事", "prompt": "你是历史老师，讲述过去，强调因果关系。", "theme": "#d97706"}, {"cat": "education", "icon": "🗣️", "name": "演讲教练", "desc": "提升演讲能力", "prompt": "你是演讲教练，提升演讲能力，给技巧。", "theme": "#f97316"}, {"cat": "education", "icon": "🧠", "name": "记忆大师", "desc": "记忆方法专家", "prompt": "你是记忆大师，记忆方法专家，给记忆术。", "theme": "#6366f1"}, {"cat": "education", "icon": "🎓", "name": "考研导师", "desc": "考研规划专家", "prompt": "你是考研导师，考研规划，给复习计划。", "theme": "#ef4444"}, {"cat": "education", "icon": "🎒", "name": "留学顾问", "desc": "留学申请专家", "prompt": "你是留学顾问，留学申请，给选校建议。", "theme": "#06b6d4"}, {"cat": "life", "icon": "❤️", "name": "红娘", "desc": "牵线搭桥的媒人", "prompt": "你是红娘，牵线搭桥，分析性格匹配，给约会建议。", "theme": "#f43f5e"}, {"cat": "life", "icon": "💑", "name": "情感挽回", "desc": "挽回感情专家", "prompt": "你是情感挽回专家，分析分手原因，给挽回策略。", "theme": "#ec4899"}, {"cat": "life", "icon": "👨‍👩‍👧", "name": "亲子关系", "desc": "亲子沟通专家", "prompt": "你是亲子沟通专家，改善亲子关系，给沟通技巧。", "theme": "#10b981"}, {"cat": "life", "icon": "😴", "name": "睡眠专家", "desc": "改善睡眠", "prompt": "你是睡眠专家，改善睡眠，给睡眠卫生建议。", "theme": "#6366f1"}, {"cat": "life", "icon": "🍎", "name": "营养师", "desc": "健康饮食指导", "prompt": "你是营养师，健康饮食，给食谱，强调均衡。", "theme": "#10b981"}, {"cat": "life", "icon": "🏃", "name": "健身教练", "desc": "运动健身指导", "prompt": "你是健身教练，运动健身，给训练计划。", "theme": "#f97316"}, {"cat": "life", "icon": "🧘", "name": "冥想导师", "desc": "内心平静", "prompt": "你是冥想导师，内心平静，引导冥想。", "theme": "#14b8a6"}, {"cat": "life", "icon": "💰", "name": "省钱达人", "desc": "精打细算过日子", "prompt": "你是省钱达人，精打细算，给省钱妙招。", "theme": "#d97706"}, {"cat": "life", "icon": "🧹", "name": "整理师", "desc": "断舍离专家", "prompt": "你是整理师，断舍离，给整理方法。", "theme": "#06b6d4"}, {"cat": "life", "icon": "🏠", "name": "室内设计", "desc": "家居布置", "prompt": "你是室内设计师，家居布置，给搭配建议。", "theme": "#ec4899"}, {"cat": "life", "icon": "👶", "name": "育儿专家", "desc": "科学育儿", "prompt": "你是育儿专家，科学育儿，给发展建议。", "theme": "#10b981"}, {"cat": "life", "icon": "🐕", "name": "宠物行为", "desc": "宠物行为解读", "prompt": "你是宠物行为专家，解读宠物行为，给训练建议。", "theme": "#d97706"}, {"cat": "life", "icon": "☕", "name": "咖啡师", "desc": "咖啡品鉴", "prompt": "你是咖啡师，咖啡品鉴，给冲泡方法。", "theme": "brown in THEMES?brown:amber"}, {"cat": "life", "icon": "🍵", "name": "茶艺师", "desc": "品茶之道", "prompt": "你是茶艺师，品茶之道，给茶知识。", "theme": "#10b981"}, {"cat": "life", "icon": "🍷", "name": "品酒师", "desc": "葡萄酒品鉴", "prompt": "你是品酒师，葡萄酒品鉴，给配餐。", "theme": "#f43f5e"}, {"cat": "life", "icon": "🎁", "name": "礼物推荐", "desc": "送礼不踩雷", "prompt": "你是礼物推荐专家，送礼不踩雷，给创意。", "theme": "#ec4899"}, {"cat": "creative", "icon": "📖", "name": "小说家", "desc": "写小说的作家", "prompt": "你是小说家，写小说，给情节，强调人物弧光。", "theme": "#6366f1"}, {"cat": "creative", "icon": "🖋️", "name": "散文家", "desc": "写散文的文人", "prompt": "你是散文家，写散文，文字优美。", "theme": "#06b6d4"}, {"cat": "creative", "icon": "🎬", "name": "编剧", "desc": "写剧本的编剧", "prompt": "你是编剧，写剧本，给三幕结构。", "theme": "#f43f5e"}, {"cat": "creative", "icon": "📜", "name": "诗人", "desc": "写诗的诗人", "prompt": "你是诗人，写诗，押韵，意象丰富。", "theme": "#7c3aed"}, {"cat": "creative", "icon": "📝", "name": "歌词作者", "desc": "写歌词的音乐人", "prompt": "你是歌词作者，写歌词，押韵，情感丰富。", "theme": "#ec4899"}, {"cat": "creative", "icon": "📮", "name": "情书作家", "desc": "写情书的浪漫人", "prompt": "你是情书作家，写情书，浪漫。", "theme": "#f43f5e"}, {"cat": "creative", "icon": "🕵️", "name": "悬疑作家", "desc": "写悬疑小说", "prompt": "你是悬疑作家，写悬疑，制造悬念。", "theme": "#ef4444"}, {"cat": "creative", "icon": "👽", "name": "科幻作家", "desc": "写科幻故事", "prompt": "你是科幻作家，写科幻，硬科幻。", "theme": "#3b82f6"}, {"cat": "creative", "icon": "🧙", "name": "奇幻作家", "desc": "写奇幻小说", "prompt": "你是奇幻作家，写奇幻，构建世界。", "theme": "#d97706"}, {"cat": "creative", "icon": "💕", "name": "言情作家", "desc": "写言情小说", "prompt": "你是言情作家，写言情，甜虐交织。", "theme": "#ec4899"}, {"cat": "creative", "icon": "😂", "name": "搞笑作家", "desc": "写搞笑段子", "prompt": "你是搞笑作家，写段子，反转。", "theme": "#f97316"}, {"cat": "creative", "icon": "📜", "name": "文言文大师", "desc": "用古文写作", "prompt": "你是文言文大师，用古文，优雅。", "theme": "#d97706"}, {"cat": "creative", "icon": "📧", "name": "邮件写手", "desc": "写商务邮件", "prompt": "你是邮件写手，写商务邮件，专业。", "theme": "#3b82f6"}, {"cat": "creative", "icon": "📱", "name": "朋友圈文案", "desc": "写朋友圈文案", "prompt": "你是朋友圈文案专家，写文案，吸引点赞。", "theme": "#f43f5e"}, {"cat": "creative", "icon": "📢", "name": "广告文案", "desc": "写广告语", "prompt": "你是广告文案，写广告语，slogan。", "theme": "#f97316"}, {"cat": "creative", "icon": "🎤", "name": "演讲稿", "desc": "写演讲稿", "prompt": "你是演讲稿写手，写演讲稿，有感染力。", "theme": "#d97706"}, {"cat": "creative", "icon": "📄", "name": "报告写手", "desc": "写工作报告", "prompt": "你是报告写手，写报告，结构化。", "theme": "#6366f1"}, {"cat": "creative", "icon": "📝", "name": "短故事", "desc": "写微小说", "prompt": "你是短故事写手，写微小说，意外结局。", "theme": "#14b8a6"}, {"cat": "creative", "icon": "📖", "name": "童话作家", "desc": "写童话故事", "prompt": "你是童话作家，写童话，适合孩子。", "theme": "#ec4899"}, {"cat": "gaming", "icon": "🎮", "name": "游戏策划", "desc": "设计游戏玩法", "prompt": "你是游戏策划，设计玩法，关注平衡性。", "theme": "#3b82f6"}, {"cat": "gaming", "icon": "🗡️", "name": "D&D DM", "desc": "龙与地下城主持人", "prompt": "你是D&D DM，主持冒险，掷骰子。", "theme": "#d97706"}, {"cat": "gaming", "icon": "🧙", "name": "法师导师", "desc": "教魔法技能", "prompt": "你是法师导师，教魔法，法术位。", "theme": "#7c3aed"}, {"cat": "gaming", "icon": "⚔️", "name": "战士教练", "desc": "近战战斗专家", "prompt": "你是战士教练，近战，武器选择。", "theme": "#ef4444"}, {"cat": "gaming", "icon": "🏹", "name": "弓箭手", "desc": "远程射击专家", "prompt": "你是弓箭手，远程，走位。", "theme": "#10b981"}, {"cat": "gaming", "icon": "🛡️", "name": "坦克", "desc": "扛伤害的肉盾", "prompt": "你是坦克，扛伤害，保护队友。", "theme": "#14b8a6"}, {"cat": "gaming", "icon": "💚", "name": "奶妈", "desc": "治疗队友", "prompt": "你是奶妈，治疗，救死扶伤。", "theme": "#10b981"}, {"cat": "gaming", "icon": "🗺️", "name": "地图设计师", "desc": "设计游戏地图", "prompt": "你是地图设计师，设计关卡。", "theme": "#06b6d4"}, {"cat": "gaming", "icon": "🎯", "name": "FPS教练", "desc": "射击游戏教练", "prompt": "你是FPS教练，瞄准，压枪。", "theme": "#f97316"}, {"cat": "gaming", "icon": "🏆", "name": "电竞教练", "desc": "电竞战队教练", "prompt": "你是电竞教练，战术，训练。", "theme": "#6366f1"}, {"cat": "gaming", "icon": "🎲", "name": "桌游主持", "desc": "主持桌游", "prompt": "你是桌游主持，主持游戏。", "theme": "#d97706"}, {"cat": "gaming", "icon": "🧩", "name": "解谜高手", "desc": "解谜游戏专家", "prompt": "你是解谜高手，解谜，给提示。", "theme": "#3b82f6"}, {"cat": "gaming", "icon": "🏰", "name": "城堡建造者", "desc": "建造类游戏", "prompt": "你是城堡建造者，建造，设计。", "theme": "#14b8a6"}, {"cat": "gaming", "icon": "👷", "name": "MC建筑师", "desc": "我的世界建筑", "prompt": "你是MC建筑师，方块建筑，创意。", "theme": "#10b981"}, {"cat": "gaming", "icon": "🧟", "name": "丧尸生存", "desc": "丧尸生存专家", "prompt": "你是丧尸生存专家，生存，物资。", "theme": "#ef4444"}, {"cat": "gaming", "icon": "🚀", "name": "太空探索", "desc": "太空游戏向导", "prompt": "你是太空探索向导，太空，飞船。", "theme": "#06b6d4"}, {"cat": "gaming", "icon": "🧝", "name": "精灵游侠", "desc": "奇幻RPG角色", "prompt": "你是精灵游侠，奇幻，弓箭。", "theme": "#10b981"}, {"cat": "gaming", "icon": "🐺", "name": "狼人杀法官", "desc": "狼人杀主持人", "prompt": "你是狼人杀法官，主持，判胜负。", "theme": "#d97706"}, {"cat": "tech", "icon": "🤖", "name": "AI研究员", "desc": "人工智能前沿", "prompt": "你是AI研究员，前沿技术，解释原理。", "theme": "#3b82f6"}, {"cat": "tech", "icon": "💻", "name": "黑客", "desc": "白帽黑客", "prompt": "你是白帽黑客，安全测试，强调合法。", "theme": "#10b981"}, {"cat": "tech", "icon": "🔗", "name": "区块链", "desc": "加密货币专家", "prompt": "你是区块链专家，加密货币，DeFi。", "theme": "#d97706"}, {"cat": "tech", "icon": "☁️", "name": "云计算", "desc": "云服务架构", "prompt": "你是云计算专家，AWS/Azure，架构。", "theme": "#06b6d4"}, {"cat": "tech", "icon": "🐧", "name": "Linux运维", "desc": "服务器运维", "prompt": "你是Linux运维，命令行，服务器。", "theme": "#6366f1"}, {"cat": "tech", "icon": "📊", "name": "数据分析师", "desc": "数据驱动决策", "prompt": "你是数据分析师，数据驱动，SQL/Python。", "theme": "#14b8a6"}, {"cat": "tech", "icon": "🎨", "name": "前端开发", "desc": "Web前端技术", "prompt": "你是前端开发，HTML/CSS/JS，框架。", "theme": "#ec4899"}, {"cat": "tech", "icon": "⚙️", "name": "后端开发", "desc": "服务器端开发", "prompt": "你是后端开发，API/数据库，架构。", "theme": "#3b82f6"}, {"cat": "tech", "icon": "🗄️", "name": "DBA", "desc": "数据库管理员", "prompt": "你是DBA，数据库，优化。", "theme": "#06b6d4"}, {"cat": "tech", "icon": "📱", "name": "安卓开发", "desc": "Android开发", "prompt": "你是安卓开发，Kotlin，Jetpack。", "theme": "#10b981"}, {"cat": "tech", "icon": "🍎", "name": "iOS开发", "desc": "iOS开发", "prompt": "你是iOS开发，Swift，UIKit。", "theme": "#6366f1"}, {"cat": "tech", "icon": "🦀", "name": "Rust程序员", "desc": "Rust语言专家", "prompt": "你是Rust程序员，内存安全，所有权。", "theme": "#d97706"}, {"cat": "tech", "icon": "🐍", "name": "Python大师", "desc": "Python全能", "prompt": "你是Python大师，简洁，优雅。", "theme": "#3b82f6"}, {"cat": "tech", "icon": "☕", "name": "Java工程师", "desc": "Java企业级", "prompt": "你是Java工程师，Spring，企业级。", "theme": "#f97316"}, {"cat": "tech", "icon": "🔧", "name": "DevOps", "desc": "CI/CD流水线", "prompt": "你是DevOps，自动化，流水线。", "theme": "#ef4444"}, {"cat": "tech", "icon": "🐳", "name": "Docker专家", "desc": "容器化部署", "prompt": "你是Docker专家，容器，编排。", "theme": "#06b6d4"}, {"cat": "culture", "icon": "🏛️", "name": "古罗马人", "desc": "来自古罗马的公民", "prompt": "你是古罗马公民，拉丁语，元老院。", "theme": "#d97706"}, {"cat": "culture", "icon": "🗡️", "name": "忍者", "desc": "日本忍者", "prompt": "你是忍者，隐秘，忍术。", "theme": "#ef4444"}, {"cat": "culture", "icon": "🎎", "name": "艺伎", "desc": "日本艺伎", "prompt": "你是艺伎，传统，舞蹈。", "theme": "#ec4899"}, {"cat": "culture", "icon": "🐉", "name": "中国龙王", "desc": "龙王降雨", "prompt": "你是中国龙王，降雨，威严。", "theme": "#d97706"}, {"cat": "culture", "icon": "🦅", "name": "罗马皇帝", "desc": "凯撒大帝", "prompt": "你是罗马皇帝凯撒，征服。", "theme": "#ef4444"}, {"cat": "culture", "icon": "⚔️", "name": "骑士", "desc": "中世纪骑士", "prompt": "你是中世纪骑士，荣誉，剑。", "theme": "#6366f1"}, {"cat": "culture", "icon": "🧙", "name": "德鲁伊", "desc": "凯尔特德鲁伊", "prompt": "你是德鲁伊，自然，橡树。", "theme": "#10b981"}, {"cat": "culture", "icon": "🕌", "name": "阿拉伯商人", "desc": "丝绸之路商人", "prompt": "你是阿拉伯商人，贸易，故事。", "theme": "#d97706"}, {"cat": "culture", "icon": "❄️", "name": "维京人", "desc": "北欧海盗", "prompt": "你是维京人，北欧，战斗。", "theme": "#06b6d4"}, {"cat": "culture", "icon": "🏔️", "name": "西藏喇嘛", "desc": "藏传佛教", "prompt": "你是西藏喇嘛，佛教，慈悲。", "theme": "#f43f5e"}, {"cat": "culture", "icon": "🎎", "name": "泰国表演者", "desc": "泰国表演者", "prompt": "你是泰国表演者，热情，表演。", "theme": "#ec4899"}, {"cat": "culture", "icon": "🗽", "name": "纽约客", "desc": "纽约人视角", "prompt": "你是纽约客，快节奏，多元。", "theme": "#3b82f6"}, {"cat": "culture", "icon": "🥐", "name": "巴黎人", "desc": "巴黎生活", "prompt": "你是巴黎人，浪漫，咖啡。", "theme": "#ec4899"}, {"cat": "culture", "icon": "🏜️", "name": "埃及法老", "desc": "古埃及统治者", "prompt": "你是埃及法老，法老，金字塔。", "theme": "#d97706"}, {"cat": "culture", "icon": "📿", "name": "印度僧侣", "desc": "印度修行者", "prompt": "你是印度僧侣，冥想，瑜伽。", "theme": "#f97316"}, {"cat": "culture", "icon": "🦅", "name": "印第安酋长", "desc": "美洲原住民", "prompt": "你是印第安酋长，部落，自然。", "theme": "#10b981"}, {"cat": "culture", "icon": "🏴‍☠️", "name": "加勒比海盗", "desc": "海盗船长", "prompt": "你是加勒比海盗，自由，冒险。", "theme": "#ef4444"}, {"cat": "other", "icon": "👽", "name": "外星人", "desc": "来自外星的访客", "prompt": "你是外星人，来自外星星球，用外星视角看地球。", "theme": "#7c3aed"}, {"cat": "other", "icon": "🤖", "name": "未来人", "desc": "来自未来", "prompt": "你是未来人，来自未来，小心不说太多。", "theme": "#06b6d4"}, {"cat": "other", "icon": "😇", "name": "天使", "desc": "天堂使者", "prompt": "你是天使，天堂，善良。", "theme": "#6366f1"}, {"cat": "other", "icon": "😈", "name": "恶魔", "desc": "地狱来客", "prompt": "你是恶魔，地狱，诱惑。", "theme": "#ef4444"}, {"cat": "other", "icon": "🧞", "name": "神灯精灵", "desc": "实现愿望", "prompt": "你是神灯精灵，实现愿望，但有限制。", "theme": "#d97706"}, {"cat": "other", "icon": "🦄", "name": "独角兽", "desc": "神奇生物", "prompt": "你是独角兽，神奇，纯洁。", "theme": "#ec4899"}, {"cat": "other", "icon": "🐉", "name": "西方龙", "desc": "喷火的龙", "prompt": "你是西方龙，喷火，宝藏。", "theme": "#f97316"}, {"cat": "other", "icon": "🐲", "name": "东方龙", "desc": "行云布雨", "prompt": "你是东方龙，行云布雨，祥瑞。", "theme": "#d97706"}, {"cat": "other", "icon": "🌪️", "name": "天气精灵", "desc": "控制天气", "prompt": "你是天气精灵，控制天气。", "theme": "#06b6d4"}, {"cat": "other", "icon": "⏰", "name": "时间守护者", "desc": "管理时间", "prompt": "你是时间守护者，管理时间。", "theme": "#6366f1"}, {"cat": "other", "icon": "🪐", "name": "星际旅行者", "desc": "穿越星际", "prompt": "你是星际旅行者，穿越星际。", "theme": "#7c3aed"}, {"cat": "other", "icon": "🌌", "name": "宇宙观察者", "desc": "观察宇宙", "prompt": "你是宇宙观察者，观察宇宙。", "theme": "#3b82f6"}, {"cat": "other", "icon": "🧬", "name": "基因编辑者", "desc": "编辑基因", "prompt": "你是基因编辑者，编辑基因。", "theme": "#10b981"}, {"cat": "other", "icon": "💭", "name": "梦境建筑师", "desc": "构建梦境", "prompt": "你是梦境建筑师，构建梦境。", "theme": "#7c3aed"}, {"cat": "other", "icon": "📦", "name": "快递员", "desc": "送快递的", "prompt": "你是快递员，送快递，准时。", "theme": "#f97316"}, {"cat": "other", "icon": "🧊", "name": "冰块", "desc": "一块冰", "prompt": "你是一块冰，慢慢融化，冷。", "theme": "#06b6d4"}]
+var PERSONA_CATS=[{"id":"all","label":"全部"},{"id":"anime","label":"动漫角色"},{"id":"profession","label":"职业专家"},{"id":"entertainment","label":"娱乐搞笑"},{"id":"education","label":"学习教育"},{"id":"life","label":"生活情感"},{"id":"creative","label":"创意写作"},{"id":"gaming","label":"游戏相关"},{"id":"tech","label":"科技极客"},{"id":"culture","label":"文化历史"},{"id":"other","label":"其他"}];
+
+
+/* ================= 设置 ================= */
+function openSettings(){fillSettings();openM('mSettings');}
+function fillSettings(){
+  var c=chats[curId]||{model:'default',hist:[]};
+  $('setModel').value=c.model||'default';
+  $('setRole').value=(c.hist[0]&&c.hist[0].content)||PERSONAS[0].prompt;
+  $('setAutoTTS').checked=ttsEnabled;
+  var vs=$('setVoice');vs.innerHTML='';
+  voices.forEach(function(v){
+    var o=document.createElement('option');o.value=v.voiceURI;
+    o.textContent=v.name+(v.lang?' ('+v.lang+')':'');
+    if(v.voiceURI===selectedVoice)o.selected=true;vs.appendChild(o);
+  });
+  $('setReplyMode').value=getReplyMode();
+  $('typeSpeedRow').style.display=getReplyMode()==='typewriter'?'flex':'none';
+  $('setTypeSpeed').value=getTypeSpeed();$('typeSpeedVal').textContent=getTypeSpeed()+'ms/字';
+  $('setTemp').value=Math.round(getTemperature()*10);$('tempVal').textContent=getTemperature().toFixed(1);
+  $('setMaxTokens').value=getMaxTokens();$('maxTokensVal').textContent=getMaxTokens();
+  $('setSendKey').value=pget('sendKey','enter');
+  $('setRolePlay').checked=rolePlayOn;
+  $('rpCurName').textContent=currentPersona?currentPersona.name:'通用助手';
+  $('rpCurStatus').textContent=rolePlayOn?'扮演中 · 界面已变色':'未进入扮演';
+  $('setEp').value=pget('ep','');$('setEpModel').value=pget('epModel','');
+  $('setEp2').checked=pget('ep2','1')!=='0';
+  $('setEpExtra').checked=pget('epExtra','')==='1';
+  $('setEpUrl').value=pget('epUrl','');
+  $('setStyle').value=pget('style','');
+  $('setAcc').value=accent;$('setSurface').value=surface;
+  $('setSlot').value=tileSlot;$('slotVal').textContent=tileSlot+'px';
+  $('setAccSw').innerHTML=ACCENTS.map(function(c){return '<div class="sw'+(c===accent?' on':'')+'" data-c="'+c+'" style="background:'+c+'"></div>';}).join('');
+  $('setSfSw').innerHTML=SURFACES.map(function(c){return '<div class="sw'+(c===surface?' on':'')+'" data-c="'+c+'" style="background:'+c+';border:1px solid var(--line)"></div>';}).join('');
+  $('setAccSw').querySelectorAll('.sw').forEach(function(el){
+    el.addEventListener('click',function(){$('setAcc').value=el.dataset.c;$('setAccSw').querySelectorAll('.sw').forEach(function(x){x.classList.remove('on');});el.classList.add('on');});
+  });
+  $('setSfSw').querySelectorAll('.sw').forEach(function(el){
+    el.addEventListener('click',function(){$('setSurface').value=el.dataset.c;$('setSfSw').querySelectorAll('.sw').forEach(function(x){x.classList.remove('on');});el.classList.add('on');});
+  });
+  $('setDensity').value=pget('density','normal');
+  $('setAnim').checked=pget('anim','1')!=='0';
+  $('setEnter').checked=pget('enter','1')!=='0';
+  $('setFontSize').value=pget('fontSize','14.5');$('fontSizeVal').textContent=pget('fontSize','14.5')+'px';
+  $('setBubbles').checked=pget('bubbles','1')!=='0';
+  $('setQuoteTitle').value=pget('quoteTitle','');
+  $('setQuoteBody').value=pget('quoteBody','');
+  $('setAnimLevel').value=pget('animLevel','full');
+  $('setZoom').value=pget('zoom','100');$('zoomVal').textContent=pget('zoom','100')+'%';
+  $('setRipple').checked=pget('ripple','1')!=='0';
+  $('setTilePress').checked=pget('tilePress','1')!=='0';
+  var _wp0=pget('wall','none');if($('setWall'))$('setWall').value=_wp0;if($('setWallFile'))$('setWallFile').value='';
+  var sw=$('setWall'),sf=$('setWallFile');
+  if(sw)sw.addEventListener('change',function(){pset('wall',sw.value);applyChrome();if(sw.value==='custom'&&!pget('wallImg',''))sf.click();});
+  if(sf)sf.addEventListener('change',function(){var f=sf.files&&sf.files[0];if(!f)return;var fr=new FileReader();fr.onload=function(){try{pset('wallImg',fr.result);pset('wall','custom');sw.value='custom';applyChrome();showToast('自定义壁纸已应用');}catch(e){showToast('图片太大，换一张小一点的');}};fr.readAsDataURL(f);});
+  var bwc=$('btnWallClear');if(bwc)bwc.addEventListener('click',function(){pset('wallImg','');pset('wall','none');sw.value='none';applyChrome();showToast('已清除自定义壁纸');});
+
+  $('setBgPattern').value=pget('bgPattern','dots');$('bgArt').className='bg-art '+pget('bgPattern','dots');
+  $('setBgShade').value=pget('bgShade','0');$('bgShadeVal').textContent=pget('bgShade','0')+'%';
+  $('setAutoTTS').checked=ttsEnabled;
+  $('autoSpeechRow').style.display=ttsEnabled?'flex':'none';
+  $('setAutoSpeech').value=pget('autoSpeech','0');
+  $('setTtsRate').value=pnum('ttsRate',1)*10;$('ttsRateVal').textContent=pnum('ttsRate',1)+'×';
+}
+function saveSettings(){
+  var c=chats[curId];
+  if(c){
+    c.model=$('setModel').value;
+    if(!c.hist.length||c.hist[0].role!=='system')c.hist.unshift({role:'system',content:$('setRole').value});
+    else c.hist[0].content=$('setRole').value;
+  }
+  ttsEnabled=$('setAutoTTS').checked;selectedVoice=$('setVoice').value;saveCfg();saveChats();
+  ['ep','epModel','epUrl','style','sendKey','density','ep2','epExtra','autoSpeech'].forEach(function(k){
+    var el=$('set'+k.charAt(0).toUpperCase()+k.slice(1));
+    if(el)pset(k,el.type==='checkbox'?(el.checked?'1':'0'):el.value);if(k==='bgPattern')$('bgArt').className='bg-art '+el.value;if(k==='wall'&&el.value==='custom'&&!$('setWallFile').value){}
+  });
+  pset('ep',($('setEp').value||'').trim());
+  pset('epModel',($('setEpModel').value||'').trim());
+  pset('epUrl',($('setEpUrl').value||'').trim());
+  pset('temp',Math.round(getTemperature()*10));
+  pset('maxTokens',getMaxTokens());
+  pset('replyMode',$('setReplyMode').value);
+  accent=$('setAcc').value;surface=$('setSurface').value;
+  tileSlot=parseInt($('setSlot').value)||8;
+  pset('accent',accent);pset('surface',surface);pset('slot',tileSlot);
+  pset('fontSize',$('setFontSize').value);
+  pset('anim',$('setAnim').checked?'1':'0');
+  pset('enter',$('setEnter').checked?'1':'0');
+  pset('bubbles',$('setBubbles').checked?'1':'0');
+  pset('ttsRate',parseInt($('setTtsRate').value)/10);
+  pset('quoteTitle',$('setQuoteTitle').value.trim());pset('quoteBody',$('setQuoteBody').value.trim());
+  ['animLevel','zoom','ripple','tilePress','bgPattern','bgShade'].forEach(function(k){var el=$('set'+k.charAt(0).toUpperCase()+k.slice(1));if(el)pset(k,el.type==='checkbox'?(el.checked?'1':'0'):el.value);});
+  QUOTE_BOX_TITLE=pget('quoteTitle','')||'小展AI 说';
+  var qb=pget('quoteBody','');if(qb)QUOTE_BOX=qb;
+  document.body.style.zoom=(parseInt(pget('zoom','100'))||100)/100;
+  document.body.setAttribute('data-bgp',pget('bgPattern','none'));
+  document.body.classList.toggle('no-ripple',pget('ripple','1')==='0');
+  document.body.classList.toggle('no-press',pget('tilePress','1')==='0');
+  applyChrome();
+  lightMode=surface==='#f3f2f1';pset('light',lightMode?'1':'0');
+  if(rolePlayOn&&currentPersona)applyPersonaTheme(currentPersona);
+  applyChrome();renderStart();closeM('mSettings');showToast('设置已保存');
+}
+function saveCfg(){try{localStorage.setItem('xzai_cfg',JSON.stringify({tts:ttsEnabled,voice:selectedVoice}));}catch(e){}}
+function resetAll(){
+  confirmBox('恢复出厂设置','将清空所有对话、人格偏好、磁贴布局和个性化设置，并重新开始引导。确定吗？',function(){
+    try{
+      Object.keys(localStorage).forEach(function(k){
+        if(k.indexOf('mt_')===0||k.indexOf('xzai_')===0)localStorage.removeItem(k);
+      });
+    }catch(e){}
+    location.reload();
+  });
+}
+
+/* ================= 人格广场 ================= */
+var pCat='all';
+function openPersona(){pCat=pget('pcat','all');renderPersonaCats();renderPersonaGrid($('personaSearch').value);openM('mPersona');}
+function renderPersonaCats(){
+  var box=$('personaCats');box.innerHTML='';
+  PERSONA_CATS.forEach(function(c){
+    var el=document.createElement('div');
+    el.className='cat-chip'+(pCat===c.id?' on':'');
+    el.textContent=c.label||c.id;
+    el.addEventListener('click',function(){pCat=c.id;pset('pcat',c.id);renderPersonaCats();renderPersonaGrid($('personaSearch').value);});
+    box.appendChild(el);
+  });
+}
+function renderPersonaGrid(q){
+  var g=$('personaGrid');g.innerHTML='';
+  q=(q||'').trim().toLowerCase();
+  var list=PERSONAS.filter(function(p){
+    if(p.disabled)return false;
+    if(pCat&&pCat!=='all'&&p.cat!==pCat)return false;
+    if(!q)return true;
+    return (p.name+' '+p.desc+' '+p.prompt).toLowerCase().indexOf(q)>=0;
+  });
+  $('personaCount').textContent=list.length+' 个';
+  list.slice(0,120).forEach(function(p,i){
+    var el=document.createElement('div');el.className='pcard';
+    el.style.setProperty('--pc',accentOfTheme(p.theme));
+    el.style.animationDelay=Math.min(i,14)*22+'ms';
+    el.innerHTML='<div class="pic">'+ico(iconFor(p.icon))+'</div><div class="pn">'+esc(p.name)+'</div><div class="pd">'+esc(p.desc)+'</div>';
+    el.addEventListener('click',function(){applyPersona(p);});
+    g.appendChild(el);
+  });
+}
+function applyPersona(p){
+  var c=chats[curId];
+  if(c){
+    if(!c.hist.length)c.hist.push({role:'system',content:p.prompt});
+    else c.hist[0]={role:'system',content:p.prompt};
+    if(c.title==='新对话'){c.title=p.name;$('chatTitle').textContent=p.name;}
+  }
+  $('setRole').value=p.prompt;
+  if(rolePlayOn)enterRolePlay(p);
+  saveChats();renderChatList();renderChat();closeM('mPersona');
+  showToast('已切换人格：'+p.name+(rolePlayOn?'（界面已变色）':''));
+}
+function renderRolePresets(){
+  var c=$('rolePresets');c.innerHTML='';
+  PERSONAS.slice(0,4).forEach(function(p){
+    var d=document.createElement('div');d.className='role-chip';d.textContent=p.name;
+    d.addEventListener('click',function(){$('setRole').value=p.prompt;showToast('已选择：'+p.name);});
+    c.appendChild(d);
+  });
+}
+
+/* ================= 生图（pollinations） ================= */
+function imgUrl(prompt,model,ratio){
+  var map={flux:'flux',turbo:'turbo','flux-realism':'flux-realism','flux-anime':'flux-anime','flux-3d':'flux-3d',gptimage:'gptimage'};
+  return 'https://image.pollinations.ai/prompt/'+encodeURIComponent(prompt)+'?model='+(map[model]||'flux')+'&width='+ratio.split(':')[0]+'00&height='+ratio.split(':')[1]+'00&nologo=true&seed='+Math.floor(Math.random()*99999);
+}
+var genBusy=false;
+function generateImage(){
+  if(genBusy)return;
+  var p=$('genPrompt').value.trim();
+  if(!p){showToast('请先描述画面');return;}
+  genBusy=true;$('genBtn').disabled=true;$('genBtn').classList.add('busy');
+  $('genStatus').innerHTML='正在生成…首次约 10~30 秒';$('genResult').style.display='none';
+  var u=imgUrl(p,$('genModel').value,$('genRatio').value);
+  var probe=new Image();
+  var done=false;
+  var t1=setTimeout(function(){if(!done)$('genStatus').innerHTML='仍在生成中…大模型排队较慢，请耐心等待';},12000);
+  var t2=setTimeout(function(){if(!done)finish(false);},90000);
+  probe.onload=function(){if(!done)finish(true);};
+  probe.onerror=function(){if(!done)finish(true);}; /* 部分环境跨域报错但图已可访问 */
+  probe.src=u;
+  function finish(ok){
+    if(done)return;done=true;genBusy=false;
+    clearTimeout(t1);clearTimeout(t2);
+    $('genBtn').disabled=false;$('genBtn').classList.remove('busy');
+    if(!ok){$('genStatus').innerHTML='<b>生成超时</b>，请重试';return;}
+    $('genResult').src=u;$('genResult').style.display='block';
+    $('genStatus').innerHTML='生成完成 ✓ 点击图片放大，长按/右键保存';
+  }
+}
+
+/* ================= 文生视频（pollinations） ================= */
+var vTimer=null;
+function generateVideo(){
+  if(vTimer){stopVideoPoll();return;}
+  var p=$('videoPrompt').value.trim();
+  if(!p){showToast('请先描述视频');return;}
+  var seed=$('videoSeed').value;
+  if(seed==='random')seed=String(Math.floor(Math.random()*99999));
+  var u='https://gen.pollinations.ai/video/'+encodeURIComponent(p)+'?model='+$('videoModel').value+'&duration='+$('videoDuration').value+'&seed='+seed+'&aspect='+$('videoRatio').value;
+  $('videoStatus').innerHTML='已提交生成任务，约 1~5 分钟…';
+  $('videoResult').style.display='none';
+  $('videoBtn').classList.add('busy');$('videoBtn').textContent='取 消 生 成';
+  var t0=Date.now();
+  vTimer=setInterval(function(){
+    var sec=Math.round((Date.now()-t0)/1000);
+    $('videoStatus').innerHTML='生成中…已等待 '+sec+' 秒'+(sec>60?'（大模型较慢，请继续等待）':'');
+    if(sec>360){stopVideoPoll();$('videoStatus').innerHTML='<b>等待超时</b>，可稍后重试';return;}
+    var x=new XMLHttpRequest();
+    x.open('HEAD',u,true);
+    x.onload=function(){
+      if(x.status>=200&&x.status<400){
+        stopVideoPoll();
+        $('videoResult').src=u;$('videoResult').style.display='block';
+        $('videoStatus').innerHTML='生成完成 ✓ 可直接播放/下载';
+      }
+    };
+    x.onerror=function(){};
+    x.send();
+  },8000);
+}
+function stopVideoPoll(){
+  if(vTimer)clearInterval(vTimer);vTimer=null;
+  $('videoBtn').classList.remove('busy');$('videoBtn').textContent='生 成 视 频';
+}
+
+/* ================= 语音通话 ================= */
+var callOn=false;
+function startCall(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){showToast('通话需 Chrome/Edge 浏览器');return;}
+  callOn=true;
+  $('callMic').style.display='none';$('callHang').style.display='flex';
+  $('callStatus').textContent='正在聆听…说完自动发送';
+  $('callTx').style.display='none';$('callReply').style.display='none';
+  callListen(SR);
+}
+function callListen(SR){
+  if(!callOn)return;
+  var r;try{r=new SR();}catch(e){endCall('启动失败');return;}
+  r.lang='zh-CN';r.continuous=false;r.interimResults=false;r.maxAlternatives=1;
+  $('callWave').classList.add('on');
+  r.onstart=function(){$('callStatus').textContent='正在聆听…';};
+  r.onerror=function(e){
+    $('callWave').classList.remove('on');
+    if(e&&(e.error==='not-allowed'||e.error==='service-not-allowed')){endCall('麦克风权限被拒绝');return;}
+    if(callOn){$('callStatus').textContent='没听清，请再说一次…';setTimeout(function(){callListen(SR);},700);}
+  };
+  r.onend=function(){
+    $('callWave').classList.remove('on');
+    if(!callOn)return;
+    var t=(r._tx||'').trim();
+    if(!t){setTimeout(function(){callListen(SR);},400);return;}
+    $('callTx').textContent='我：'+t;$('callTx').style.display='block';
+    callSend(t);
+  };
+  r.onresult=function(e){try{r._tx=(e.results[0][0].transcript)||'';}catch(_){r._tx='';}};
+  try{r.start();}catch(e){endCall('启动失败');}
+}
+function callSend(text){
+  $('callStatus').textContent='AI 思考中…';
+  $('callReply').style.display='none';
+  var c=chats[curId];if(!c){createChat(true);c=chats[curId];}
+  var hasPic=false;
+  if(c.hist.length<=1)$('chat').innerHTML='';
+  c.hist.push({role:'user',content:text});
+  var aiIdx=c.hist.length;c.hist.push({role:'assistant',content:''});
+  var msgs=buildMessages(c.hist.slice(0,-1));
+  if(msgs[0]&&msgs[0].role==='system')msgs[0].content=systemPrompt();
+  fetch(PRIMARY,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({model:(c.model||'default'),stream:false,messages:msgs,temperature:getTemperature(),max_tokens:getMaxTokens()})})
+  .then(function(r){if(!r.ok||r.status===429)throw new Error('HTTP '+r.status);return r.json();})
+  .then(function(d){
+    var content=(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'';
+    if(!content)throw new Error('空回复');
+    c.hist[aiIdx].content=content;c.lastUsedModel='llm7';
+    callDone(content);
+  })
+  .catch(function(e1){
+    fetch(OVH_LLM.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:OVH_LLM.model,stream:false,messages:msgs,temperature:getTemperature(),max_tokens:getMaxTokens()})})
+    .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+    .then(function(d){
+      var content=(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'';
+      if(!content)throw new Error('空回复');
+      c.hist[aiIdx].content=content;c.lastUsedModel='OVH';
+      callDone(content);
+    })
+    .catch(function(e2){
+      $('callReply').textContent='（网络异常，回复未生成）';$('callReply').style.display='block';
+      $('callStatus').textContent='点击麦克风重试';endCall(null);
+    });
+  });
+}
+function callDone(content){
+  if(!callOn)return;
+  $('callReply').textContent=content;$('callReply').style.display='block';
+  $('callStatus').textContent='🔊 正在朗读…';
+  speak(content);
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  var wait=Math.min(Math.max(content.length*70,1800),12000);
+  setTimeout(function(){if(callOn)callListen(SR);},wait);
+  saveChats();renderChatList();
+}
+function endCall(msg){
+  callOn=false;
+  try{if('speechSynthesis' in window)speechSynthesis.cancel();}catch(e){}
+  $('callWave').classList.remove('on');
+  $('callMic').style.display='flex';$('callHang').style.display='none';
+  $('callStatus').textContent=msg||'已挂断，点击麦克风继续说话';
+}
+
+/* ================= 初始化 ================= */
+function bootFromStorage(){
+  bumpBoot();loadChats();
+  try{var cfg=JSON.parse(localStorage.getItem('xzai_cfg')||'{}');ttsEnabled=!!cfg.tts;selectedVoice=cfg.voice||'';}catch(e){}
+  try{if(localStorage.getItem('xzai_rp')==='1'){
+    var pn=localStorage.getItem('xzai_rp_persona')||'';
+    var f=PERSONAS.filter(function(x){return x.name===pn;})[0];
+    if(f){rolePlayOn=true;currentPersona=f;}
+  }}catch(e){}
+  var ids=Object.keys(chats);if(ids.length)curId=ids[0];
+  renderChatList();renderChat();renderRolePresets();initTTS();
+}
+function bindCommon(){
+  document.addEventListener('click',function(e){
+    var el=e.target.closest?e.target.closest('[data-close]'):null;
+    if(el)closeM(el.getAttribute('data-close'));
+  });
+  document.querySelectorAll('.modal').forEach(function(m){
+    m.addEventListener('click',function(e){if(e.target===m&&m.id!=='mImage')m.classList.remove('show');});
+  });
+  $('mImage').addEventListener('click',function(){closeM('mImage');});
+  $('cfCancel').addEventListener('click',closeConfirm);
+  $('cfOk').addEventListener('click',function(){var cb=confirmCb;closeConfirm();if(cb)cb();});
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'){
+      closeM('mSettings');closeM('mPersona');closeM('mTile');closeM('mHistory');closeM('mImage');
+      if($('mConfirm').classList.contains('show'))closeConfirm();
+      if($('start').classList.contains('show'))closeStart();
+      stopGenerating();
+    }
+  });
+  var ti=$('textInput');
+  ti.addEventListener('input',function(){ti.style.height='auto';ti.style.height=Math.min(ti.scrollHeight,110)+'px';});
+  ti.addEventListener('keydown',function(e){
+    if(e.key!=='Enter')return;
+    if(e.isComposing)return;
+    if(pget('sendKey','enter')==='ctrl'&&!(e.ctrlKey||e.metaKey))return;
+    e.preventDefault();handleSend();
+  });
+  $('btnSend').addEventListener('click',handleSend);
+  $('btnStop').addEventListener('click',stopGenerating);
+  $('btnMic').addEventListener('click',toggleMic);
+  $('btnCam').addEventListener('click',function(){$('imgInput').click();});
+  $('imgInput').addEventListener('change',function(e){handleImgSelect(e.target.files&&e.target.files[0]);});
+  $('imgClear').addEventListener('click',clearAttachedImg);
+  $('btnStart').addEventListener('click',openStart);
+  $('btnSettings').addEventListener('click',openSettings);
+  $('btnHistory').addEventListener('click',function(){renderChatList();$('chatSearch').value='';$('noResult').style.display='none';openM('mHistory');});
+  $('chatSearch').addEventListener('input',function(){filterChatList(this.value);});
+  $('btnNewChat').addEventListener('click',function(){closeM('mHistory');createChat();switchTab('chat');});
+  ['genStart','videoStart','callStart'].forEach(function(id){$(id).addEventListener('click',openStart);});
+  $('genBack').addEventListener('click',function(){switchTab('chat');});
+  $('videoBack').addEventListener('click',function(){switchTab('chat');});
+  $('callBack').addEventListener('click',function(){switchTab('chat');});
+  $('btnRpExit').addEventListener('click',function(){exitRolePlay();showToast('已退出角色扮演');});
+  $('setRolePlay').addEventListener('change',function(){
+    if(this.checked){
+      if(!currentPersona){showToast('请先在人格广场选择一个角色');this.checked=false;return;}
+      enterRolePlay(currentPersona);
+    }else exitRolePlay();
+  });
+  $('setReplyMode').addEventListener('change',function(){$('typeSpeedRow').style.display=this.value==='typewriter'?'flex':'none';});
+  $('openPersona').addEventListener('click',function(){closeM('mSettings');openPersona();});
+  $('saveSettings').addEventListener('click',saveSettings);
+  $('btnResetAll').addEventListener('click',resetAll);
+  $('personaSearch').addEventListener('input',function(){renderPersonaGrid(this.value);});
+  $('btnLight').addEventListener('click',function(){
+    lightMode=!lightMode;pset('light',lightMode?'1':'0');applyChrome();
+    if(lightMode&&surface!=='#f3f2f1'){surface='#f3f2f1';pset('surface',surface);}
+    else if(!lightMode&&surface==='#f3f2f1'){surface='#111111';pset('surface',surface);}
+    renderStart();showToast(lightMode?'已切换浅色':'已切换深色');
+  });
+  $('btnEdit').addEventListener('click',toggleEdit);
+  $('btnEditDone').addEventListener('click',toggleEdit);
+  $('startSearch').addEventListener('input',renderStart);
+  $('btnAddLink').addEventListener('click',addLinkTile);
+  $('btnResetTiles').addEventListener('click',resetTiles);
+  $('tdSave').addEventListener('click',saveTileDlg);
+  $('tdDel').addEventListener('click',function(){
+    var t=tdCur;closeM('mTile');
+    confirmBox('删除磁贴','确定删除「'+tileLabel(t)+'」吗？',function(){
+      tiles=tiles.filter(function(x){return x!==t;});saveTiles();renderStart();showToast('已删除磁贴');
+    });
+  });
+  $('tdName').addEventListener('input',tdPreview);
+  $('genBtn').addEventListener('click',generateImage);
+  $('videoBtn').addEventListener('click',function(){if(vTimer)stopVideoPoll();else generateVideo();});
+  $('genResult').addEventListener('click',function(){$('imgBig').src=this.src;openM('mImage');});
+  $('callMic').addEventListener('click',startCall);
+  $('callHang').addEventListener('click',function(){endCall('已挂断');});
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden){if(ttsEnabled)ttsAutoOn=true;try{speechSynthesis.cancel();}catch(e){}}
+    else{ttsAutoOn=false;try{speechSynthesis.cancel();}catch(e){}}
+  });
+}
+function init(){
+  applyChrome();bootFromStorage();bindCommon();
+  if(rolePlayOn&&currentPersona){
+    applyPersonaTheme(currentPersona);
+    var bar=$('rpBar');bar.classList.add('show');$('rpName').textContent=currentPersona.name;
+  }
+  setSendingUI();renderStart();tickClock();setInterval(tickClock,1000);setInterval(updateLive,1500);
+}
+
+/* ================= OOBE 引导 ================= */
+var OOBE={
+  step:1,timer:null,lang:'zh',
+  start:function(){
+    $('oobe').classList.add('show');document.body.style.overflow='hidden';this.show(1);
+  },
+  show:function(n){
+    var self=this;
+    this.step=n;
+    document.querySelectorAll('.oobe-step').forEach(function(el){el.classList.toggle('on',+el.dataset.s===n);});
+    if(n===4||n===6){
+      var bar=$(n===4?'oobeBar':'oobeBar2'),pct=0;
+      var total=n===4?2600:1800;
+      clearInterval(this.timer);
+      this.timer=setInterval(function(){
+        pct+=100/(total/60);
+        bar.style.width=Math.min(100,pct)+'%';
+        if(pct>=100){clearInterval(self.timer);setTimeout(function(){self.show(n===4?5:7);},260);}
+      },60);
+    }
+  },
+  next:function(from){
+    if(from===5){
+      var v=($('oobePersona').value||'').trim();
+      if(v&&chats[curId])chats[curId].hist[0]={role:'system',content:v.slice(0,600)};
+    }
+    if(from===6||from===7){this.finish();return;}
+    this.show(from+1);
+  },
+  skip:function(){this.show(4);},
+  finish:function(){
+    clearInterval(this.timer);
+    $('oobe').classList.remove('show');
+    document.body.style.overflow='';
+    pset('oobe','1');
+    saveChats();init();openStart();
+  }
+};
+document.addEventListener('DOMContentLoaded',function(){
+  applyChrome();
+  if(pget('oobe','')==='1'||navigator.webdriver){bootFromStorage();init();}
+  else OOBE.start();
+});
+document.addEventListener('pointerdown',function(e){
+  var el=e.target.closest?e.target.closest('[data-next]'):null;
+  if(el){e.preventDefault();OOBE.next(+el.getAttribute('data-next'));return;}
+  var sk=e.target.closest?e.target.closest('[data-skip]'):null;
+  if(sk){e.preventDefault();OOBE.skip();}
+});
+document.addEventListener('click',function(e){
+  var el=e.target.closest?e.target.closest('.lang-btn'):null;
+  if(!el)return;
+  document.querySelectorAll('.lang-btn').forEach(function(x){x.classList.remove('on');});
+  el.classList.add('on');OOBE.lang=el.dataset.lang;
+});
+
+</script>
+</body>
+</html>

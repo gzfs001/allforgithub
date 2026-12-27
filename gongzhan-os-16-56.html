@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Gongzhan OS 16</title>
+<style>
+html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI";background:#0a192f;color:#fff;user-select:none;-webkit-user-select:none;}
+#root{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.time{font-size:72px;font-weight:100;letter-spacing:-2px;}
+.date{font-size:18px;opacity:.7;margin-top:6px;}
+.hint{font-size:14px;opacity:.4;margin-top:60px;}
+.btn{margin-top:30px;padding:12px 28px;border-radius:24px;border:none;background:rgba(255,255,255,.12);color:#fff;font-size:15px;cursor:pointer;}
+iframe{width:100%;height:100%;border:none;}
+</style>
+</head>
+<body>
+
+<div id="root"></div>
+
+<script>
+/* ===== 状态机 ===== */
+const STATE = { BOOT:0, LOCK:1, DESKTOP:2, APP:3 };
+let cur = STATE.BOOT;
+let raf;
+
+/* ===== 时间（永不 NaN） ===== */
+function clock(){
+  const n=new Date(),h=String(n.getHours()).padStart(2,'0'),
+        m=String(n.getMinutes()).padStart(2,'0'),
+        s=String(n.getSeconds()).padStart(2,'0'),
+        y=n.getFullYear(),mo=String(n.getMonth()+1).padStart(2,'0'),
+        d=String(n.getDate()).padStart(2,'0'),
+        w=['日','一','二','三','四','五','六'][n.getDay()];
+  return {t:`${h}:${m}:${s}`,d:`${y}年${mo}月${d}日 星期${w}`};
+}
+
+/* ===== 渲染 ===== */
+function render(){
+  const r=document.getElementById('root');
+  r.innerHTML='';
+  const c=clock();
+
+  if(cur===STATE.BOOT){
+    r.innerHTML=`<div style="font-size:28px;letter-spacing:6px;opacity:.9">Gongzhan OS 16</div>`;
+    setTimeout(()=>set(STATE.LOCK),2000);
+  }
+
+  if(cur===STATE.LOCK){
+    r.innerHTML=`
+      <div class="time">${c.t}</div>
+      <div class="date">${c.d}</div>
+      <div class="hint">点击解锁</div>
+      <button class="btn" onclick="enter()">解锁</button>
+    `;
+  }
+
+  if(cur===STATE.DESKTOP){
+    r.innerHTML=`
+      <div class="time">${c.t}</div>
+      <div class="date">${c.d}</div>
+      <button class="btn" onclick="openApp()">打开抖音</button>
+      <button class="btn" onclick="set(STATE.LOCK)">锁屏</button>
+    `;
+  }
+
+  if(cur===STATE.APP){
+    r.innerHTML=`<iframe src="https://www.douyin.com"></iframe>`;
+  }
+}
+
+/* ===== 控制 ===== */
+function set(s){ cur=s; render(); }
+function enter(){
+  if(localStorage.getItem('pwd_off')==='1') set(STATE.DESKTOP);
+  else set(STATE.DESKTOP); // 以后可加 PIN
+}
+function openApp(){ set(STATE.APP); }
+
+/* ===== RAF（时间永活） ===== */
+function loop(){ render(); raf=requestAnimationFrame(loop); }
+loop();
+
+/* ===== 禁止多实例 ===== */
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) cancelAnimationFrame(raf);
+  else loop();
+});
+</script>
+</body>
+</html>

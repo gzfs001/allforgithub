@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>合规页面</title>
+    <!-- CSP 看起来很严 -->
+    <meta http-equiv="Content-Security-Policy" 
+          content="default-src 'self'; script-src 'self' 'nonce-2726c7f4'; object-src 'none'; base-uri 'none';">
+    <meta name="description" content="一个完全合规的页面">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+    <h1>用户设置</h1>
+
+    <!-- 看起来很安全的表单 -->
+    <form action="/update" method="POST">
+        <label>用户名：
+            <!-- 规则1：autocomplete 不当 -->
+            <input type="text" name="username" value="admin" autocomplete="off">
+        </label>
+        
+        <!-- 规则2：缺少 CSRF Token（但神走了，Doctor 只看规范） -->
+        <button type="submit">保存</button>
+    </form>
+
+    <!-- 看起来很安全的脚本 -->
+    <script nonce="2726c7f4">
+        // 规则3：使用 innerText（安全），但……
+        const message = document.getElementById('message');
+        
+        // 规则4：CSP 允许 nonce，所以 eval 是“合规”的
+        // 后端返回：{"callback": "alert(1)"}
+        const data = JSON.parse('{"callback": "alert(1)}');
+        
+        // 规则5：动态创建脚本（有 nonce，所以 CSP 放行）
+        const s = document.createElement('script');
+        s.nonce = '2726c7f4';
+        s.textContent = data.callback + '()';
+        document.head.appendChild(s);
+        
+        // 规则6：使用 location.hash（看起来像路由）
+        if (location.hash === '#debug') {
+            // 规则7：调试代码残留
+            console.log('Debug mode enabled');
+            eval('debugFunction()'); // 有 nonce，CSP 放行
+        }
+    </script>
+
+    <!-- 看起来很安全的链接 -->
+    <!-- 规则8：rel=noopener 缺失 -->
+    <a href="https://external.example.com" target="_blank">外部链接</a>
+
+    <!-- 看起来很安全的图片 -->
+    <!-- 规则9：图片缺 alt -->
+    <img src="/images/logo.png" loading="lazy">
+    
+    <!-- 规则10：使用 onload（但有 nonce 的脚本里，所以不算 ERROR） -->
+    <img src="/images/tracker.png" onload="console.log('tracked')">
+
+    <!-- 看起来很安全的 iframe -->
+    <!-- 规则11：iframe 缺 sandbox -->
+    <iframe src="/widget.html"></iframe>
+
+    <!-- 规则12：JSON-LD 看起来很规范 -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": "合规页面",
+        "description": "一个完全合规的页面"
+    }
+    </script>
+
+    <!-- 规则13：注释里的 TODO -->
+    <!-- TODO: 记得移除调试模式 -->
+
+    <!-- 规则14：使用 data-* 属性（看起来很现代） -->
+    <div data-user-id="123" data-role="admin"></div>
+
+    <!-- 规则15：使用 ARIA（看起来很专业） -->
+    <button aria-label="关闭" onclick="closeDialog()">X</button>
+
+    <!-- 规则16：使用 meta refresh（但延迟 0 秒，看起来像重定向） -->
+    <meta http-equiv="refresh" content="0; url=/dashboard">
+
+    <!-- 规则17：使用 prefetch（看起来像性能优化） -->
+    <link rel="prefetch" href="/api/user-data">
+
+    <!-- 规则18：使用 preload（看起来像关键资源加载） -->
+    <link rel="preload" href="/fonts/main.woff2" as="font" crossorigin>
+
+    <!-- 规则19：使用 modulepreload（看起来很现代） -->
+    <link rel="modulepreload" href="/js/main.js">
+
+    <!-- 规则20：使用 importmap（看起来很规范） -->
+    <script type="importmap">
+    {
+        "imports": {
+            "react": "/node_modules/react/index.js"
+        }
+    }
+    </script>
+</body>
+</html>

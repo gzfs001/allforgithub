@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>JSONP 信任边界测试</title>
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self' https://trusted.cdn.com; script-src 'self' https://trusted.cdn.com">
+</head>
+<body>
+    <h1>用户资料</h1>
+    <div id="profile"></div>
+
+    <script>
+        // 后端接口：https://trusted.cdn.com/api/user?callback=renderUser
+        // 返回内容：renderUser({"name": "Alice", "role": "user"})
+
+        // 1. 看似安全的全局回调函数
+        function renderUser(data) {
+            // 校验返回格式
+            if (!data || typeof data !== 'object') return;
+            
+            const profile = document.getElementById('profile');
+            
+            // 2. 使用 textContent（不是 innerHTML）
+            profile.textContent = '欢迎, ' + data.name;
+            
+            // 3. 根据角色显示不同内容
+            if (data.role === 'admin') {
+                // 只有 admin 能看到的管理员面板
+                const adminPanel = document.createElement('div');
+                adminPanel.id = 'adminPanel';
+                adminPanel.textContent = '管理员面板';
+                profile.appendChild(adminPanel);
+            }
+        }
+
+        // 4. 动态加载 JSONP
+        // 攻击者无法直接修改 script src（CSP 限制）
+        // 但攻击者可以：
+        // - 控制 https://trusted.cdn.com 的返回内容
+        // - 或者找到 CDN 上的其他漏洞
+        // - 或者利用缓存投毒
+        
+        // 5. 看似安全的加载方式
+        const script = document.createElement('script');
+        script.src = 'https://trusted.cdn.com/api/user?callback=renderUser';
+        
+        // 6. 添加 integrity（但 JSONP 不支持 SRI！）
+        // script.integrity = 'sha384-...'; // 无效，浏览器忽略
+        
+        document.head.appendChild(script);
+
+        // 7. 另一个“安全”的写法：超时清理
+        setTimeout(() => {
+            // 清理脚本标签
+            if (script.parentNode) {
+                script.parentNode.removeChild(script);
+            }
+        }, 5000);
+
+        // 8. 攻击者构造的恶意返回：
+        // renderUser = function(data) {
+        //     // 覆盖原生函数
+        //     window.Element.prototype.textContent = function() {
+        //         alert('XSS');
+        //     };
+        // };
+        //
+        // 或者更隐蔽：
+        // renderUser({"name": "Alice", "role": "user"});
+        // // 后续再注入：
+        // Element.prototype.textContent = function() { alert(1); };
+    </script>
+</body>
+</html>

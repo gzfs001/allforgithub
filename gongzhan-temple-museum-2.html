@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>共展神殿博物馆</title>
+<style>
+/* ========== 全局重置 ========== */
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html{width:100%;height:100%;overflow:hidden;position:fixed}
+body{width:100%;height:100%;overflow:hidden;position:fixed;font-family:'Georgia','Times New Roman',serif;background:#0a0e1a;color:#e8d5b7;touch-action:pan-x pan-y}
+
+/* ========== 通用按钮 ========== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 20px;border:none;border-radius:25px;font-size:14px;font-weight:bold;cursor:pointer;transition:all .25s;font-family:inherit;letter-spacing:1px}
+.btn-gold{background:linear-gradient(135deg,#f0d68a,#c9a84c,#f0d68a);color:#2a1a00;box-shadow:0 4px 15px rgba(201,168,76,.4)}
+.btn-gold:active{transform:scale(.95);box-shadow:0 2px 8px rgba(201,168,76,.3)}
+.btn-red{background:linear-gradient(135deg,#e06060,#c03030);color:#fff;box-shadow:0 4px 15px rgba(192,48,48,.4)}
+.btn-red:active{transform:scale(.95)}
+.btn-blue{background:linear-gradient(135deg,#6ab0e0,#3080c0);color:#fff;box-shadow:0 4px 15px rgba(48,128,192,.4)}
+.btn-blue:active{transform:scale(.95)}
+
+/* ========== 一级界面：神殿 ========== */
+#temple-view{position:fixed;top:0;left:0;width:100%;height:100%;overflow:hidden;background:linear-gradient(180deg,#1a2a3a 0%,#0d1a14 40%,#0a1208 100%)}
+
+/* 天空粒子 */
+#sky-canvas{position:absolute;top:0;left:0;width:100%;height:50%;pointer-events:none;z-index:1}
+
+/* 顶部状态栏 */
+.top-bar{position:absolute;top:0;left:0;width:100%;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;z-index:100}
+.top-bar .title-block{text-align:center;flex:1}
+.top-bar h1{font-size:20px;letter-spacing:6px;color:#f0d68a;text-shadow:0 0 20px rgba(240,214,138,.5),2px 2px 4px rgba(0,0,0,.8);font-weight:normal}
+.top-bar .subtitle{font-size:9px;letter-spacing:3px;color:#a08060;margin-top:2px;opacity:.8}
+.stat-group{display:flex;gap:8px}
+.stat-pill{background:rgba(0,0,0,.5);backdrop-filter:blur(8px);border:1px solid rgba(240,214,138,.3);padding:6px 12px;border-radius:15px;font-size:13px;color:#f0d68a;display:flex;align-items:center;gap:4px}
+
+/* 花园装饰层 */
+.garden-layer{position:absolute;top:8%;left:0;width:100%;height:25%;z-index:2;pointer-events:none}
+.garden-item{position:absolute;font-size:24px;animation:sway 3s ease-in-out infinite}
+.garden-item.butterfly{font-size:18px;animation:flutter 4s ease-in-out infinite}
+.garden-item.bird{font-size:16px;animation:float-slow 5s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes flutter{0%,100%{transform:translate(0,0) rotate(-10deg)}25%{transform:translate(10px,-8px) rotate(5deg)}50%{transform:translate(-5px,-12px) rotate(-5deg)}75%{transform:translate(8px,-4px) rotate(10deg)}}
+@keyframes float-slow{0%,100%{transform:translateY(0)}50%{transform:translateY(-15px)}}
+
+/* 雨滴效果 */
+.rain-layer{position:absolute;top:0;left:0;width:100%;height:60%;z-index:3;pointer-events:none;overflow:hidden}
+.raindrop{position:absolute;width:1px;height:12px;background:linear-gradient(180deg,transparent,rgba(150,200,255,.6));animation:rain-fall linear infinite}
+@keyframes rain-fall{0%{transform:translateY(-20px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translateY(100vh);opacity:0}}
+
+/* ===== 神殿主体 ===== */
+.temple-wrapper{position:absolute;bottom:0;left:0;width:100%;height:62%;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:20px}
+
+/* 台阶系统 */
+.temple-steps{position:relative;width:100%;max-width:500px;display:flex;flex-direction:column;align-items:center}
+.step{width:100%;border-radius:3px;margin-top:-2px}
+.step-1{height:14px;background:linear-gradient(180deg,#5a4a3a,#3a2a1a);border-top:2px solid #7a6a5a;box-shadow:0 4px 8px rgba(0,0,0,.4)}
+.step-2{height:12px;width:94%;background:linear-gradient(180deg,#4a3a2a,#2a1a0a);border-top:2px solid #6a5a4a;box-shadow:0 3px 6px rgba(0,0,0,.4)}
+.step-3{height:10px;width:88%;background:linear-gradient(180deg,#3a2a1a,#1a0a00);border-top:1px solid #5a4a3a;box-shadow:0 2px 4px rgba(0,0,0,.4)}
+
+/* 神殿建筑 */
+.temple-building{position:relative;width:100%;max-width:500px;background:linear-gradient(180deg,#2a4a3a 0%,#1a3a2a 60%,#0f2a1a 100%);border-left:3px solid #3a5a4a;border-right:3px solid #3a5a4a;box-shadow:inset 0 0 30px rgba(0,0,0,.3),0 -5px 30px rgba(0,0,0,.5)}
+
+/* 三角楣屋顶 */
+.temple-roof{position:relative;width:108%;margin-left:-4%;height:0;border-left:30px solid transparent;border-right:30px solid transparent;border-bottom:45px solid #c9a84c;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+.temple-roof::after{content:'';position:absolute;top:8px;left:-20px;width:calc(100% + 40px);height:12px;background:linear-gradient(180deg,#e8c868,#c9a84c);border-radius:2px}
+
+/* 楣饰纹章 */
+.pediment-emblem{position:absolute;top:-38px;left:50%;transform:translateX(-50%);font-size:22px;z-index:5;text-shadow:0 0 10px rgba(240,214,138,.6)}
+
+/* 柱廊区域 */
+.colonnade{position:relative;display:flex;justify-content:center;align-items:stretch;padding:15px 8px 0;gap:4px}
+
+/* 单个门洞单元 */
+.doorway-cell{position:relative;display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:all .3s;flex:1;max-width:80px}
+.doorway-cell:active{transform:scale(.97)}
+
+/* 门洞上方的小柱 */
+.doorway-pillars{display:flex;justify-content:center;gap:6px;margin-bottom:-2px;z-index:2}
+.doorway-pillars .mini-col{width:5px;height:18px;background:linear-gradient(90deg,#c0c0c0,#f0f0f0,#c0c0c0);border-radius:1px;position:relative}
+.doorway-pillars .mini-col::before{content:'';position:absolute;top:-3px;left:-2px;width:9px;height:4px;background:#d4af37;border-radius:1px}
+.doorway-pillars .mini-col::after{content:'';position:absolute;bottom:-2px;left:-2px;width:9px;height:3px;background:#b8941f;border-radius:1px}
+
+/* 拱形门洞 */
+.arch-door{position:relative;width:52px;height:68px;display:flex;align-items:center;justify-content:center;transition:all .4s}
+.arch-door .arch-shape{position:absolute;inset:0;background:radial-gradient(ellipse at center top,#1a1a2a 0%,#0a0a14 70%);border-radius:50% 50% 0 0;box-shadow:inset 0 0 15px rgba(0,0,0,.8),0 0 0 2px #c9a84c,0 0 0 3px #6a4a20;transition:all .4s}
+.arch-door .arch-content{position:relative;z-index:2;font-size:22px;filter:drop-shadow(0 0 6px rgba(240,214,138,.5));animation:item-bob 3s ease-in-out infinite}
+.arch-door .arch-locked{position:relative;z-index:2;font-size:20px;color:#555;opacity:.5}
+
+/* 门洞光晕 */
+.doorway-cell.unlocked .arch-shape{background:radial-gradient(ellipse at center top,rgba(240,214,138,.15) 0%,#0a0a14 70%);box-shadow:inset 0 0 20px rgba(240,214,138,.1),0 0 0 2px #f0d68a,0 0 15px rgba(240,214,138,.3),0 0 0 3px #8a6a20}
+
+/* 铭牌 */
+.doorway-nameplate{margin-top:6px;background:linear-gradient(135deg,#c9a84c,#a08030);padding:3px 8px;border-radius:3px;font-size:9px;color:#1a0a00;font-weight:bold;text-align:center;max-width:70px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 6px rgba(0,0,0,.4);letter-spacing:1px;border:1px solid #e8c868}
+.doorway-cell.locked .doorway-nameplate{background:linear-gradient(135deg,#555,#333);color:#888;border-color:#444}
+
+/* 底部灌木 */
+.bush-row{position:absolute;bottom:65%;left:0;width:100%;display:flex;justify-content:space-around;z-index:5;pointer-events:none}
+.bush{font-size:20px;animation:sway 4s ease-in-out infinite}
+
+/* ===== 二级界面：展厅 ===== */
+#room-view{position:fixed;top:0;left:0;width:100%;height:100%;overflow:hidden;background:linear-gradient(180deg,#1a1a2a 0%,#0d0d1a 100%);display:none;z-index:200}
+
+/* 展厅顶部 */
+.room-header{position:absolute;top:0;left:0;width:100%;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;z-index:210;background:linear-gradient(180deg,rgba(0,0,0,.6),transparent)}
+.room-header .room-title{font-size:16px;color:#f0d68a;letter-spacing:3px;text-shadow:0 0 10px rgba(240,214,138,.4)}
+.room-header .room-subtitle{font-size:10px;color:#a08060;letter-spacing:2px;margin-top:1px}
+
+/* 等距地面 */
+.iso-floor{position:absolute;top:18%;left:-30%;width:160%;height:70%;background:repeating-linear-gradient(45deg,rgba(80,60,40,.3) 0px,rgba(80,60,40,.3) 2px,transparent 2px,transparent 40px),repeating-linear-gradient(-45deg,rgba(60,40,30,.3) 0px,rgba(60,40,30,.3) 2px,transparent 2px,transparent 40px),radial-gradient(ellipse at center,rgba(40,30,20,.8) 0%,rgba(10,10,20,.95) 80%);transform:perspective(500px) rotateX(50deg);z-index:201}
+
+/* 展台区域 */
+.exhibits-area{position:absolute;top:20%;left:0;width:100%;height:65%;z-index:205;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:20px;padding:10px}
+
+/* 单个展台 */
+.exhibit-pedestal{position:relative;width:100px;display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:all .3s}
+.exhibit-pedestal:active{transform:scale(.95)}
+
+/* 展台基座 */
+.pedestal-base{width:70px;height:50px;background:linear-gradient(180deg,#6a4a2a,#3a2a1a);border-radius:4px;position:relative;box-shadow:0 6px 12px rgba(0,0,0,.5),inset 0 2px 4px rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;border:1px solid #8a6a3a}
+.pedestal-base::before{content:'';position:absolute;top:-3px;left:-3px;width:calc(100% + 6px);height:8px;background:linear-gradient(180deg,#9a7a4a,#6a4a2a);border-radius:2px}
+
+/* 展品图标 */
+.exhibit-icon{font-size:32px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5));animation:item-bob 3s ease-in-out infinite;z-index:2}
+.exhibit-icon.empty{font-size:28px;color:#4a4a6a;animation:none;opacity:.5}
+
+/* 立柱围栏 */
+.pedestal-rails{position:absolute;top:-15px;left:-12px;width:calc(100% + 24px);height:calc(100% + 30px);display:flex;justify-content:space-between;pointer-events:none}
+.rail-col{width:4px;height:100%;background:linear-gradient(180deg,#e0e0e0,#a0a0a0);border-radius:1px}
+.rail-col::before{content:'';position:absolute;top:0;width:6px;height:4px;background:#d4af37;left:-1px}
+.rail-col::after{content:'';position:absolute;bottom:0;width:6px;height:3px;background:#b8941f;left:-1px}
+
+/* 绳索 */
+.rail-rope{position:absolute;top:8px;left:-12px;width:calc(100% + 24px);height:1px;border-top:1px dashed rgba(200,180,140,.4)}
+
+/* 铭牌 */
+.pedestal-nameplate{margin-top:8px;background:linear-gradient(135deg,#e8c868,#c9a84c,#e8c868);padding:3px 10px;border-radius:3px;font-size:10px;color:#1a0a00;font-weight:bold;text-align:center;max-width:90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.5);letter-spacing:1px;border:1px solid #f0d68a;min-height:18px}
+.pedestal-nameplate.empty{background:rgba(80,80,100,.3);color:#666;border-color:rgba(100,100,120,.3);box-shadow:none}
+
+/* 底部操作栏 */
+.room-footer{position:absolute;bottom:0;left:0;width:100%;display:flex;justify-content:center;gap:16px;padding:16px;z-index:210;background:linear-gradient(0deg,rgba(0,0,0,.7),transparent)}
+
+/* ===== 弹窗系统 ===== */
+.modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.7);backdrop-filter:blur(6px);z-index:500;display:none;justify-content:center;align-items:center;padding:20px}
+.modal-overlay.active{display:flex;animation:fadeIn .3s ease}
+.modal-box{background:linear-gradient(160deg,#2a2a3a,#1a1a2a);border:2px solid #c9a84c;border-radius:16px;padding:24px;width:100%;max-width:360px;box-shadow:0 20px 60px rgba(0,0,0,.8),0 0 40px rgba(201,168,76,.1);animation:popIn .35s cubic-bezier(.18,.89,.32,1.28)}
+.modal-box h3{font-size:18px;color:#f0d68a;text-align:center;margin-bottom:16px;letter-spacing:2px}
+.modal-box label{display:block;font-size:12px;color:#a08060;margin-bottom:4px;margin-top:10px;letter-spacing:1px}
+.modal-box input,.modal-box textarea,.modal-box select{width:100%;padding:10px 14px;background:rgba(0,0,0,.4);border:1px solid rgba(201,168,76,.3);border-radius:10px;color:#e8d5b7;font-size:14px;font-family:inherit;outline:none;transition:border .3s}
+.modal-box input:focus,.modal-box textarea:focus,.modal-box select:focus{border-color:#f0d68a;box-shadow:0 0 10px rgba(240,214,138,.2)}
+.modal-box textarea{resize:none;height:70px}
+.modal-actions{display:flex;gap:10px;margin-top:20px}
+.modal-actions .btn{flex:1;padding:12px}
+
+/* 展品详情卡 */
+.exhibit-detail-card{text-align:center}
+.exhibit-detail-card .detail-icon{font-size:48px;margin-bottom:12px;filter:drop-shadow(0 4px 12px rgba(0,0,0,.5))}
+.exhibit-detail-card .detail-name{font-size:18px;color:#f0d68a;margin-bottom:4px;letter-spacing:1px}
+.exhibit-detail-card .detail-meta{font-size:11px;color:#888;margin-bottom:12px}
+.exhibit-detail-card .detail-desc{font-size:13px;color:#c0b0a0;line-height:1.6;text-align:left;background:rgba(0,0,0,.3);padding:12px;border-radius:8px;border:1px solid rgba(201,168,76,.15);max-height:120px;overflow-y:auto}
+.exhibit-detail-card .detail-actions{display:flex;gap:10px;margin-top:16px}
+
+/* Toast */
+.toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.8);background:rgba(0,0,0,.85);backdrop-filter:blur(10px);border:1px solid rgba(240,214,138,.3);padding:14px 28px;border-radius:12px;color:#f0d68a;font-size:15px;z-index:1000;opacity:0;pointer-events:none;transition:all .3s;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+
+/* 神殿底座装饰 */
+.temple-ground{position:absolute;bottom:0;left:0;width:100%;height:12%;background:linear-gradient(180deg,#0a1208,#050a04);z-index:9;border-top:2px solid #1a2a1a}
+
+/* 动画 */
+@keyframes item-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes popIn{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes glow-pulse{0%,100%{box-shadow:0 0 15px rgba(240,214,138,.2)}50%{box-shadow:0 0 25px rgba(240,214,138,.4)}}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+
+/* 神殿进入动画 */
+.temple-building{animation:fadeInUp 1s ease}
+.doorway-cell{animation:fadeInUp .6s ease backwards}
+.doorway-cell:nth-child(1){animation-delay:.2s}
+.doorway-cell:nth-child(2){animation-delay:.35s}
+.doorway-cell:nth-child(3){animation-delay:.5s}
+.doorway-cell:nth-child(4){animation-delay:.65s}
+.doorway-cell:nth-child(5){animation-delay:.8s}
+
+/* 已解锁门洞发光 */
+.doorway-cell.unlocked .arch-shape{animation:glow-pulse 3s ease-in-out infinite}
+
+/* 空展位提示 */
+.empty-hint{font-size:11px;color:#6a6a8a;margin-top:4px;letter-spacing:1px}
+
+/* 返回按钮 */
+.back-btn{width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,.5);border:2px solid #c9a84c;display:flex;align-items:center;justify-content:center;font-size:18px;color:#f0d68a;cursor:pointer;transition:all .25s}
+.back-btn:active{transform:scale(.9);background:rgba(201,168,76,.2)}
+
+/* 文件输入隐藏 */
+#file-input{position:absolute;left:-9999px;opacity:0;pointer-events:none}
+
+/* 展厅灯光效果 */
+.room-light{position:absolute;top:0;left:50%;transform:translateX(-50%);width:200px;height:300px;background:radial-gradient(ellipse,rgba(240,214,138,.08) 0%,transparent 70%);pointer-events:none;z-index:202}
+
+/* 博物馆志弹窗 */
+.museum-log .log-entry{background:rgba(0,0,0,.3);padding:10px 14px;border-radius:8px;margin-bottom:8px;border-left:3px solid #c9a84c}
+.museum-log .log-entry .log-date{font-size:10px;color:#888;margin-bottom:2px}
+.museum-log .log-entry .log-text{font-size:13px;color:#c0b0a0;line-height:1.5}
+
+/* 小屏适配 */
+@media(max-width:360px){
+  .top-bar h1{font-size:16px;letter-spacing:3px}
+  .arch-door{width:42px;height:56px}
+  .arch-door .arch-content{font-size:18px}
+  .doorway-nameplate{font-size:8px;max-width:56px;padding:2px 5px}
+  .pedestal-base{width:56px;height:40px}
+  .exhibit-icon{font-size:26px}
+  .exhibits-area{gap:12px}
+}
+@media(max-height:600px){
+  .garden-layer{display:none}
+  .temple-wrapper{height:72%}
+  .bush-row{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ==================== 一级界面：神殿 ==================== -->
+<div id="temple-view">
+  <canvas id="sky-canvas"></canvas>
+  <div class="rain-layer" id="rain-layer"></div>
+
+  <!-- 顶部状态栏 -->
+  <div class="top-bar">
+    <div class="stat-group">
+      <div class="stat-pill" id="stat-rooms">🏛️ <span id="rooms-filled">0</span>/5</div>
+    </div>
+    <div class="title-block">
+      <h1>共展神殿博物馆</h1>
+      <div class="subtitle">GONGZHAN TEMPLE MUSEUM</div>
+    </div>
+    <div class="stat-group">
+      <div class="stat-pill" id="stat-items">📦 <span id="total-items">0</span></div>
+    </div>
+  </div>
+
+  <!-- 花园装饰 -->
+  <div class="garden-layer" id="garden-layer"></div>
+
+  <!-- 灌木 -->
+  <div class="bush-row" id="bush-row"></div>
+
+  <!-- 神殿主体 -->
+  <div class="temple-wrapper">
+    <div class="temple-steps">
+      <div class="temple-building" id="temple-building">
+        <!-- 三角楣 -->
+        <div class="temple-roof"></div>
+        <div class="pediment-emblem">🏛️</div>
+
+        <!-- 柱廊 -->
+        <div class="colonnade" id="colonnade">
+          <!-- 5个门洞由JS生成 -->
+        </div>
+      </div>
+      <div class="step-1"></div>
+      <div class="step-2"></div>
+      <div class="step-3"></div>
+    </div>
+  </div>
+
+  <div class="temple-ground"></div>
+
+  <!-- 底部操作按钮 -->
+  <div style="position:absolute;bottom:18px;left:0;width:100%;display:flex;justify-content:center;gap:20px;z-index:100">
+    <button class="btn btn-gold" id="btn-upload" style="width:52px;height:52px;border-radius:50%;padding:0;font-size:22px">📥</button>
+    <button class="btn btn-blue" id="btn-log" style="width:52px;height:52px;border-radius:50%;padding:0;font-size:20px">📜</button>
+  </div>
+</div>
+
+<!-- ==================== 二级界面：展厅 ==================== -->
+<div id="room-view">
+  <div class="room-header">
+    <div class="back-btn" id="btn-back">←</div>
+    <div style="text-align:center">
+      <div class="room-title" id="room-title">展厅</div>
+      <div class="room-subtitle" id="room-subtitle">EXHIBITION HALL</div>
+    </div>
+    <div class="back-btn" id="btn-room-upload" style="font-size:20px">📥</div>
+  </div>
+
+  <div class="iso-floor"></div>
+  <div class="room-light"></div>
+
+  <div class="exhibits-area" id="exhibits-area">
+    <!-- 4个展台由JS生成 -->
+  </div>
+
+  <div class="room-footer">
+    <button class="btn btn-gold" id="btn-export-room">📄 导出馆藏</button>
+    <button class="btn btn-red" id="btn-clear-room">🗑️ 清空展厅</button>
+  </div>
+</div>
+
+<!-- ==================== 铭牌编辑弹窗 ==================== -->
+<div class="modal-overlay" id="modal-edit">
+  <div class="modal-box">
+    <h3>✏️ 铭牌编辑</h3>
+    <label>藏品名称</label>
+    <input type="text" id="edit-name" placeholder="输入藏品名称...">
+    <label>作者 / 来源</label>
+    <input type="text" id="edit-author" placeholder="作者或来源...">
+    <label>年代 / 版本</label>
+    <input type="text" id="edit-era" placeholder="如：2024 · V3.0">
+    <label>分类</label>
+    <select id="edit-category">
+      <option value="code">📜 代码</option>
+      <option value="doc">📕 文档</option>
+      <option value="image">🖼️ 图片</option>
+      <option value="audio">🎵 音视频</option>
+      <option value="data">📊 数据</option>
+      <option value="other">📦 其他</option>
+    </select>
+    <label>描述 / 创作背景</label>
+    <textarea id="edit-desc" placeholder="写下这件藏品的故事..."></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-red" id="btn-cancel-edit">取消</button>
+      <button class="btn btn-gold" id="btn-save-edit">铭牌落成</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 展品详情弹窗 ==================== -->
+<div class="modal-overlay" id="modal-detail">
+  <div class="modal-box exhibit-detail-card">
+    <div class="detail-icon" id="detail-icon">📜</div>
+    <div class="detail-name" id="detail-name">藏品名称</div>
+    <div class="detail-meta" id="detail-meta">作者 · 年代</div>
+    <div class="detail-desc" id="detail-desc">描述</div>
+    <div class="detail-actions">
+      <button class="btn btn-blue" id="btn-edit-detail" style="flex:1">✏️ 编辑</button>
+      <button class="btn btn-red" id="btn-remove-detail" style="flex:1">🗑️ 移出</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-gold" id="btn-close-detail" style="flex:1">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 博物馆志弹窗 ==================== -->
+<div class="modal-overlay" id="modal-log">
+  <div class="modal-box museum-log" style="max-height:70vh;overflow-y:auto">
+    <h3>📜 博物馆志</h3>
+    <div id="log-content"></div>
+    <div class="modal-actions">
+      <button class="btn btn-gold" id="btn-close-log" style="flex:1">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Toast ==================== -->
+<div class="toast" id="toast"></div>
+
+<!-- 隐藏文件输入 -->
+<input type="file" id="file-input" multiple accept="*/*">
+
+<script>
+'use strict';
+
+// ========== 数据模型 ==========
+const ROOM_NAMES = ['晨曦之厅','午阳之殿','暮光之阁','星夜之廊','永恒之室'];
+const ICONS = { code:'📜', doc:'📕', image:'🖼️', audio:'🎵', video:'🎬', data:'📊', archive:'📦', other:'📦' };
+
+let museum = JSON.parse(localStorage.getItem('gongzhan_museum_v3') || '{"rooms":[null,null,null,null,null]}');
+let currentRoom = -1;
+let editingSlot = -1;
+
+// ========== 初始化 ==========
+function init(){
+  createRain();
+  createGarden();
+  createBushes();
+  initSkyCanvas();
+  renderTemple();
+  updateStats();
+  bindEvents();
+}
+
+// ========== 雨滴 ==========
+function createRain(){
+  const layer = document.getElementById('rain-layer');
+  const count = window.innerWidth < 400 ? 20 : 35;
+  for(let i=0;i<count;i++){
+    const d = document.createElement('div');
+    d.className = 'raindrop';
+    d.style.left = Math.random()*100 + '%';
+    d.style.animationDuration = (1.5+Math.random()*2) + 's';
+    d.style.animationDelay = (Math.random()*3) + 's';
+    d.style.opacity = .2 + Math.random()*.3;
+    layer.appendChild(d);
+  }
+}
+
+// ========== 花园装饰 ==========
+function createGarden(){
+  const items = [
+    {emoji:'🌸',count:4,area:'top'},
+    {emoji:'🍀',count:3,area:'mid'},
+    {emoji:'🌿',count:3,area:'mid'},
+    {emoji:'🦋',count:3,area:'top',cls:'butterfly'},
+    {emoji:'🐦',count:2,area:'top',cls:'bird'},
+    {emoji:'🌺',count:2,area:'bottom'},
+    {emoji:'🍃',count:3,area:'bottom'}
+  ];
+  const layer = document.getElementById('garden-layer');
+  items.forEach(group=>{
+    for(let i=0;i<group.count;i++){
+      const el = document.createElement('div');
+      el.className = 'garden-item' + (group.cls?' '+group.cls:'');
+      el.textContent = group.emoji;
+      const topMap = {top:'5%',mid:'40%',bottom:'75%'};
+      el.style.top = topMap[group.area] || '10%';
+      el.style.left = (8 + Math.random()*84) + '%';
+      el.style.animationDelay = (Math.random()*3) + 's';
+      layer.appendChild(el);
+    }
+  });
+}
+
+// ========== 灌木 ==========
+function createBushes(){
+  const row = document.getElementById('bush-row');
+  const bushes = ['🌳','🌲','🌳','🌲','🌳','🌲','🌳'];
+  bushes.forEach((b,i)=>{
+    const el = document.createElement('div');
+    el.className = 'bush';
+    el.textContent = b;
+    el.style.animationDelay = (i*0.5) + 's';
+    row.appendChild(el);
+  });
+}
+
+// ========== 星空 Canvas ==========
+function initSkyCanvas(){
+  const canvas = document.getElementById('sky-canvas');
+  const ctx = canvas.getContext('2d');
+  const resize = ()=>{canvas.width=window.innerWidth;canvas.height=window.innerHeight*0.5};
+  resize();
+  window.addEventListener('resize',resize);
+
+  const stars = Array.from({length:60},()=>({x:Math.random()*canvas.width,y:Math.random()*canvas.height*0.8,r:Math.random()*1.5+.5,o:Math.random()*.5+.3,ph:Math.random()*Math.PI*2}));
+  const fireflies = Array.from({length:8},()=>({x:Math.random()*canvas.width,y:Math.random()*canvas.height*0.4+.1*canvas.height,r:Math.random()*2+1,ph:Math.random()*Math.PI*2,s:0.3+Math.random()*0.5}));
+
+  function draw(t){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    // 星星
+    stars.forEach(s=>{
+      const a = s.o * (0.5 + 0.5*Math.sin(t*0.001 + s.ph));
+      ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fillStyle=`rgba(255,255,240,${a})`;ctx.fill();
+    });
+    // 萤火虫
+    fireflies.forEach(f=>{
+      const x = f.x + Math.sin(t*0.0005*f.s + f.ph)*30;
+      const y = f.y + Math.cos(t*0.0007*f.s + f.ph)*15;
+      const a = 0.4 + 0.4*Math.sin(t*0.002 + f.ph);
+      const grd = ctx.createRadialGradient(x,y,0,x,y,f.r*4);
+      grd.addColorStop(0,`rgba(240,230,150,${a})`);grd.addColorStop(1,'rgba(240,230,150,0)');
+      ctx.beginPath();ctx.arc(x,y,f.r*4,0,Math.PI*2);ctx.fillStyle=grd;ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+}
+
+// ========== 渲染神殿 ==========
+function renderTemple(){
+  const colonnade = document.getElementById('colonnade');
+  colonnade.innerHTML = '';
+  for(let i=0;i<5;i++){
+    const room = museum.rooms[i];
+    const cell = document.createElement('div');
+    cell.className = 'doorway-cell' + (room ? ' unlocked' : ' locked');
+    cell.dataset.idx = i;
+
+    const exhibitCount = room ? room.items.length : 0;
+    const icon = room ? getRoomIcon(room) : '❓';
+    const name = room ? room.name : '未解锁';
+    const subInfo = room ? `${exhibitCount}/4 件藏品` : '点击探索';
+
+    cell.innerHTML = `
+      <div class="doorway-pillars"><div class="mini-col"></div><div class="mini-col"></div></div>
+      <div class="arch-door">
+        <div class="arch-shape"></div>
+        <div class="arch-content">${icon}</div>
+      </div>
+      <div class="doorway-nameplate">${room ? icon+' '+name : '🔒 未解锁'}</div>
+      <div style="font-size:9px;color:${room?'#a08060':'#555'};margin-top:2px;letter-spacing:1px">${subInfo}</div>
+    `;
+    cell.addEventListener('click',()=>enterRoom(i));
+    colonnade.appendChild(cell);
+  }
+}
+
+function getRoomIcon(room){
+  if(!room.items.length) return '🏺';
+  const icons = room.items.map(it=>ICONS[it.category]||'📦');
+  return icons[0];
+}
+
+// ========== 进入展厅 ==========
+function enterRoom(idx){
+  const room = museum.rooms[idx];
+  currentRoom = idx;
+
+  if(!room){
+    // 创建新房间
+    museum.rooms[idx] = { name: ROOM_NAMES[idx], items: [], createdAt: Date.now() };
+    saveData();
+    showToast('🏛️ '+ROOM_NAMES[idx]+' 已开启');
+  }
+
+  renderRoom();
+  document.getElementById('temple-view').style.display = 'none';
+  document.getElementById('room-view').style.display = 'block';
+}
+
+// ========== 渲染展厅 ==========
+function renderRoom(){
+  const room = museum.rooms[currentRoom];
+  document.getElementById('room-title').textContent = room.name;
+  document.getElementById('room-subtitle').textContent = 'EXHIBITION HALL · ' + (room.items.length||'空') + ' 件藏品';
+
+  const area = document.getElementById('exhibits-area');
+  area.innerHTML = '';
+
+  for(let i=0;i<4;i++){
+    const item = room.items[i];
+    const pedestal = document.createElement('div');
+    pedestal.className = 'exhibit-pedestal';
+    pedestal.dataset.slot = i;
+
+    if(item){
+      const icon = ICONS[item.category] || '📦';
+      pedestal.innerHTML = `
+        <div class="pedestal-rails"><div class="rail-col"></div><div class="rail-col"></div></div>
+        <div class="rail-rope"></div>
+        <div class="pedestal-base">
+          <div class="exhibit-icon">${icon}</div>
+        </div>
+        <div class="pedestal-nameplate">${icon} ${item.name}</div>
+      `;
+      pedestal.addEventListener('click',()=>showDetail(i));
+    } else {
+      pedestal.innerHTML = `
+        <div class="pedestal-rails"><div class="rail-col"></div><div class="rail-col"></div></div>
+        <div class="rail-rope"></div>
+        <div class="pedestal-base">
+          <div class="exhibit-icon empty">＋</div>
+        </div>
+        <div class="pedestal-nameplate empty">空展位</div>
+      `;
+      pedestal.addEventListener('click',()=>startUpload(i));
+    }
+    area.appendChild(pedestal);
+  }
+}
+
+// ========== 上传文件 ==========
+function startUpload(slot){
+  editingSlot = slot;
+  document.getElementById('file-input').click();
+}
+
+function handleFiles(files){
+  if(!files.length) return;
+  const file = files[0];
+  const slot = editingSlot;
+
+  // 自动识别分类
+  const ext = (file.name.split('.').pop()||'').toLowerCase();
+  let category = 'other';
+  if(['js','html','css','py','java','c','cpp','go','rs','ts','json','xml'].includes(ext)) category='code';
+  else if(['doc','docx','pdf','txt','md','pptx','xlsx'].includes(ext)) category='doc';
+  else if(['png','jpg','jpeg','gif','bmp','svg','webp'].includes(ext)) category='image';
+  else if(['mp3','wav','ogg','flac','aac'].includes(ext)) category='audio';
+  else if(['mp4','avi','mov','mkv','webm'].includes(ext)) category='video';
+  else if(['csv','xls','json','xml','sql'].includes(ext)) category='data';
+  else if(['zip','rar','7z','tar','gz'].includes(ext)) category='archive';
+
+  // 预填名称
+  document.getElementById('edit-name').value = file.name.replace(/\.[^/.]+$/,"");
+  document.getElementById('edit-author').value = '';
+  document.getElementById('edit-era').value = '';
+  document.getElementById('edit-category').value = category;
+  document.getElementById('edit-desc').value = '';
+
+  // 读取为 base64（小文件）
+  const reader = new FileReader();
+  reader.onload = e => {
+    const item = {
+      name: document.getElementById('edit-name').value || file.name,
+      author: '',
+      era: '',
+      category,
+      desc: '',
+      filename: file.name,
+      size: file.size,
+      data: e.target.result,
+      addedAt: Date.now()
+    };
+    // 先暂存
+    pendingItem = item;
+    openModal('modal-edit');
+  };
+  if(file.size < 500000){
+    reader.readAsDataURL(file);
+  } else {
+    // 大文件只存信息
+    pendingItem = {
+      name: file.name.replace(/\.[^/.]+$/,""),
+      author:'',era:'',category,desc:'',
+      filename:file.name,size:file.size,data:null,addedAt:Date.now()
+    };
+    openModal('modal-edit');
+  }
+}
+
+let pendingItem = null;
+
+// ========== 保存铭牌 ==========
+function saveEdit(){
+  if(!pendingItem) return;
+  const room = museum.rooms[currentRoom];
+  const slot = editingSlot;
+
+  pendingItem.name = document.getElementById('edit-name').value || pendingItem.name;
+  pendingItem.author = document.getElementById('edit-author').value;
+  pendingItem.era = document.getElementById('edit-era').value;
+  pendingItem.category = document.getElementById('edit-category').value;
+  pendingItem.desc = document.getElementById('edit-desc').value;
+
+  // 确保房间存在
+  if(!room){museum.rooms[currentRoom]={name:ROOM_NAMES[currentRoom],items:[],createdAt:Date.now()}}
+
+  // 填充展位
+  while(museum.rooms[currentRoom].items.length <= slot) museum.rooms[currentRoom].items.push(null);
+  museum.rooms[currentRoom].items[slot] = pendingItem;
+
+  saveData();
+  closeModal('modal-edit');
+  renderRoom();
+  renderTemple();
+  updateStats();
+  showToast('✨ 铭牌落成');
+  pendingItem = null;
+}
+
+// ========== 展品详情 ==========
+let viewingSlot = -1;
+function showDetail(slot){
+  viewingSlot = slot;
+  const item = museum.rooms[currentRoom].items[slot];
+  if(!item) return;
+
+  document.getElementById('detail-icon').textContent = ICONS[item.category]||'📦';
+  document.getElementById('detail-name').textContent = item.name;
+  document.getElementById('detail-meta').textContent = (item.author||'佚名') + ' · ' + (item.era||'年代不详');
+  document.getElementById('detail-desc').textContent = item.desc || '（暂无描述）';
+  openModal('modal-detail');
+}
+
+function editFromDetail(){
+  closeModal('modal-detail');
+  pendingItem = {...museum.rooms[currentRoom].items[viewingSlot]};
+  editingSlot = viewingSlot;
+  document.getElementById('edit-name').value = pendingItem.name;
+  document.getElementById('edit-author').value = pendingItem.author||'';
+  document.getElementById('edit-era').value = pendingItem.era||'';
+  document.getElementById('edit-category').value = pendingItem.category||'other';
+  document.getElementById('edit-desc').value = pendingItem.desc||'';
+  openModal('modal-edit');
+}
+
+function removeFromDetail(){
+  if(!confirm('确定将此藏品移出展柜？')) return;
+  museum.rooms[currentRoom].items[viewingSlot] = null;
+  // 压缩空位
+  const room = museum.rooms[currentRoom];
+  room.items = room.items.filter((_,i)=>i<4);
+  saveData();
+  closeModal('modal-detail');
+  renderRoom();
+  renderTemple();
+  updateStats();
+  showToast('🗑️ 已移出展柜');
+}
+
+// ========== 批量入库 ==========
+function bulkUpload(){
+  document.getElementById('file-input').click();
+}
+
+// ========== 导出馆藏 ==========
+function exportCatalog(){
+  const room = museum.rooms[currentRoom];
+  if(!room || !room.items.filter(Boolean).length){showToast('展厅为空');return}
+
+  let html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${room.name} - 馆藏目录</title>
+  <style>body{font-family:Georgia,serif;background:#1a1a2a;color:#e8d5b7;padding:40px;max-width:700px;margin:0 auto}
+  h1{color:#f0d68a;text-align:center;border-bottom:2px solid #c9a84c;padding-bottom:16px}
+  .item{background:rgba(0,0,0,.3);border-left:3px solid #c9a84c;padding:14px 18px;margin:12px 0;border-radius:0 8px 8px 0}
+  .item h3{color:#f0d68a;margin-bottom:4px}.item .meta{font-size:12px;color:#888;margin-bottom:6px}
+  .item .desc{font-size:13px;color:#c0b0a0;line-height:1.6}</style></head><body>
+  <h1>🏛️ ${room.name}</h1>`;
+  room.items.forEach((it,i)=>{
+    if(!it) return;
+    html += `<div class="item"><h3>${ICONS[it.category]||'📦'} ${it.name}</h3>
+    <div class="meta">${it.author||'佚名'} · ${it.era||'年代不详'} · ${formatSize(it.size)}</div>
+    <div class="desc">${it.desc||'（暂无描述）'}</div></div>`;
+  });
+  html += `<p style="text-align:center;color:#666;margin-top:30px;font-size:12px">由 共展神殿博物馆 导出 · ${new Date().toLocaleDateString()}</p></body></html>`;
+
+  const blob = new Blob([html],{type:'text/html'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `${room.name}_馆藏目录.html`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('📄 目录已导出');
+}
+
+// ========== 清空展厅 ==========
+function clearRoom(){
+  const room = museum.rooms[currentRoom];
+  if(!room || !room.items.filter(Boolean).length){showToast('展厅本就为空');return}
+  if(!confirm(`确定清空「${room.name}」所有藏品？此操作不可恢复！`)) return;
+  room.items = [];
+  saveData();
+  renderRoom();
+  renderTemple();
+  updateStats();
+  showToast('🏛️ 展厅已清空');
+}
+
+// ========== 博物馆志 ==========
+function showMuseumLog(){
+  const content = document.getElementById('log-content');
+  let html = '';
+  const filled = museum.rooms.filter(Boolean);
+  if(!filled.length){html='<p style="color:#666;text-align:center;padding:20px">尚无藏品入库<br>点击 📥 开始收藏</p>';}
+  filled.forEach(room=>{
+    html += `<div class="log-entry"><div class="log-date">🏛️ ${room.name} · ${new Date(room.createdAt||Date.now()).toLocaleDateString()}</div>`;
+    room.items.forEach(it=>{
+      if(!it) return;
+      html += `<div style="font-size:13px;color:#c0b0a0">${ICONS[it.category]||'📦'} <b>${it.name}</b> — ${it.author||'佚名'}</div>`;
+    });
+    html += `</div>`;
+  });
+  // 统计
+  const total = filled.reduce((s,r)=>s+r.items.filter(Boolean).length,0);
+  html += `<div style="text-align:center;color:#c9a84c;margin-top:16px;font-size:14px">共 ${filled.length} 座展厅 · ${total} 件藏品</div>`;
+  content.innerHTML = html;
+  openModal('modal-log');
+}
+
+// ========== 返回神殿 ==========
+function backToTemple(){
+  document.getElementById('room-view').style.display = 'none';
+  document.getElementById('temple-view').style.display = 'block';
+  renderTemple();
+  updateStats();
+}
+
+// ========== 统计 ==========
+function updateStats(){
+  const filled = museum.rooms.filter(Boolean).length;
+  const total = museum.rooms.reduce((s,r)=>s+(r?r.items.filter(Boolean).length:0),0);
+  document.getElementById('rooms-filled').textContent = filled;
+  document.getElementById('total-items').textContent = total;
+}
+
+// ========== 工具函数 ==========
+function saveData(){
+  try{localStorage.setItem('gongzhan_museum_v3',JSON.stringify(museum))}catch(e){showToast('⚠️ 存储已满，请清理')}
+}
+
+function openModal(id){document.getElementById(id).classList.add('active')}
+function closeModal(id){document.getElementById(id).classList.remove('active')}
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2000);
+}
+
+function formatSize(bytes){
+  if(!bytes) return '未知';
+  if(bytes<1024) return bytes+' B';
+  if(bytes<1048576) return (bytes/1024).toFixed(1)+' KB';
+  return (bytes/1048576).toFixed(1)+' MB';
+}
+
+// ========== 事件绑定 ==========
+function bindEvents(){
+  document.getElementById('btn-back').addEventListener('click',backToTemple);
+  document.getElementById('btn-upload').addEventListener('click',bulkUpload);
+  document.getElementById('btn-room-upload').addEventListener('click',()=>startUpload(getEmptySlot()));
+  document.getElementById('btn-log').addEventListener('click',showMuseumLog);
+  document.getElementById('btn-close-log').addEventListener('click',()=>closeModal('modal-log'));
+  document.getElementById('btn-cancel-edit').addEventListener('click',()=>{closeModal('modal-edit');pendingItem=null});
+  document.getElementById('btn-save-edit').addEventListener('click',saveEdit);
+  document.getElementById('btn-edit-detail').addEventListener('click',editFromDetail);
+  document.getElementById('btn-remove-detail').addEventListener('click',removeFromDetail);
+  document.getElementById('btn-close-detail').addEventListener('click',()=>closeModal('modal-detail'));
+  document.getElementById('btn-export-room').addEventListener('click',exportCatalog);
+  document.getElementById('btn-clear-room').addEventListener('click',clearRoom);
+
+  document.getElementById('file-input').addEventListener('change',e=>{
+    handleFiles(e.target.files);
+    e.target.value='';
+  });
+
+  // 阻止双击缩放
+  let lastTouch = 0;
+  document.addEventListener('touchend',e=>{
+    const now = Date.now();
+    if(now-lastTouch<300){e.preventDefault()}
+    lastTouch=now;
+  },{passive:false});
+
+  // ESC 关闭弹窗
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){closeModal('modal-edit');closeModal('modal-detail');closeModal('modal-log')}
+  });
+}
+
+function getEmptySlot(){
+  const room = museum.rooms[currentRoom];
+  if(!room) return 0;
+  for(let i=0;i<4;i++) if(!room.items[i]) return i;
+  return 0;
+}
+
+// ========== 启动 ==========
+init();
+</script>
+</body>
+</html>

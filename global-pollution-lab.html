@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>Global Pollution Lab</title>
+    <style>
+        body { font-family: monospace; padding: 2rem; background: #000; color: #f00; }
+        div { margin: 4px 0; border: 1px solid #f00; padding: 4px; }
+    </style>
+</head>
+<body>
+    <h1>Global Pollution Playground</h1>
+
+    <!-- 污染点 1：ID 自动成为全局变量 -->
+    <div id="app"></div>
+    <div id="root"></div>
+    <div id="main"></div>
+
+    <!-- 污染点 2：name 属性自动成为全局变量 -->
+    <input name="username" value="admin">
+    <input name="password" value="123456">
+    <form name="loginForm"></form>
+
+    <script>
+        // ========== 污染点 3：顶级作用域裸赋值（最经典的隐式全局） ==========
+        a = 1;
+        b = 2;
+        PI = 3.14;
+        VERSION = '1.0.0';
+        isProduction = true;
+
+        // ========== 污染点 4：for 循环漏写 let/const ==========
+        for (i = 0; i < 10; i++) {
+            // i 直接变成全局变量
+            sum += i; // sum 也是隐式全局
+        }
+
+        // ========== 污染点 5：function 内部漏写声明 ==========
+        function process() {
+            // 所有变量均未声明
+            data = fetch('/api/data');
+            result = data.json();
+            cache = result;
+            temp = result * 2;
+            status = 'done';
+
+            // 嵌套函数同样污染
+            function inner() {
+                x = 100; // 隐式全局
+                y = 200; // 隐式全局
+                z = x + y;
+            }
+            inner();
+        }
+        process();
+
+        // ========== 污染点 6：try-catch 的异常变量泄露 ==========
+        try {
+            throw new Error('fail');
+        } catch (e) {
+            error = e; // 忘记在 catch 里声明，变成全局
+            message = e.message;
+        }
+
+        // ========== 污染点 7：定时器回调中的污染 ==========
+        setTimeout(function() {
+            timerId = 123;
+            counter = 0;
+            counter++;
+        }, 100);
+
+        // ========== 污染点 8：事件回调中的污染 ==========
+        document.getElementById('app').onclick = function() {
+            clickCount = (clickCount || 0) + 1; // 隐式全局
+            lastClickTime = Date.now();
+        };
+
+        // ========== 污染点 9：覆盖浏览器原生全局 API ==========
+        // 覆盖原生函数
+        setTimeout = function() { console.log('hijacked'); };
+        fetch = null;
+        Promise = {};
+        Map = Array;
+        Set = Object;
+
+        // 覆盖原生对象属性
+        Math.random = function() { return 0.5; };
+        JSON.stringify = function() { return '{}'; };
+        Date.now = function() { return 0; };
+
+        // 覆盖 DOM API
+        document.getElementById = function() { return null; };
+        window.alert = function() {};
+
+        // ========== 污染点 10：覆盖关键字相关全局 ==========
+        // 覆盖全局对象
+        self = { fake: true };
+        top = null;
+        parent = null;
+        frames = [];
+
+        // ========== 污染点 11：隐式声明全局函数 ==========
+        functionName = function() { return 'I am global'; };
+        arrowFunc = () => 'Also global';
+
+        // ========== 污染点 12：通过 window 显式污染（最嚣张） ==========
+        window.secretKey = 'super-secret';
+        window.token = 'abc123';
+        window.user = { name: 'Hacker', role: 'admin' };
+        window._internalState = { initialized: true };
+
+        // ========== 污染点 13：通过 globalThis（通用写法） ==========
+        globalThis.globalVar1 = 1;
+        globalThis.globalVar2 = 2;
+        globalThis.globalVar3 = 3;
+
+        // ========== 污染点 14：通过 this 在非严格模式下指向全局 ==========
+        function leakViaThis() {
+            this.leakedFromThis = true;
+            this.anotherLeak = 999;
+        }
+        leakViaThis();
+
+        // ========== 污染点 15：eval 隐式污染（虽然你不让用，但我写个注释版） ==========
+        // eval('evilGlobal = 666'); // 如果 V5 能解析字符串里的赋值，这也会报
+
+        // ========== 污染点 16：with 语句强制从全局查找 ==========
+        with (Math) {
+            // PI 现在指向全局的 PI（已被我们覆盖为 3.14）
+            // 但如果在 with 里赋值不存在的属性，会泄露到全局
+            newVar = 123; // 隐式全局
+        }
+
+        // ========== 污染点 17：模块模式下的污染（假装是闭包，其实漏了） ==========
+        const fakeModule = (function() {
+            // 漏写 var/let/const
+            moduleData = 'private?';
+            moduleVersion = 2;
+
+            return {
+                getData: function() {
+                    // 内部函数也污染
+                    cacheKey = 'data_' + moduleVersion;
+                    return moduleData;
+                }
+            };
+        })();
+
+        // ========== 污染点 18：Promise 链中的污染 ==========
+        Promise.resolve()
+            .then(function() {
+                promiseData = 'resolved';
+                promiseStatus = 'ok';
+            })
+            .catch(function(err) {
+                promiseError = err;
+                promiseStatus = 'error';
+            });
+
+        // ========== 污染点 19：数组/对象迭代中的污染 ==========
+        [1, 2, 3].forEach(function(item) {
+            loopItem = item; // 隐式全局
+            loopIndex = loopItem * 10;
+        });
+
+        // ========== 污染点 20：故意污染 Object.prototype ==========
+        // 虽然 V5 主要抓 __proto__ 写入，但这种也是全局污染
+        Object.prototype.leakedToAll = true;
+        Object.prototype.globalHelper = function() {};
+
+        // ========== 污染点 21：故意污染 Array.prototype ==========
+        Array.prototype.first = function() { return this[0]; };
+        Array.prototype.last = function() { return this[this.length - 1]; };
+
+        // ========== 污染点 22：最后再污染一波 DOM ==========
+        document.body.bgColor = 'black';
+        document.bgColor = 'red';
+        location.hash = '#polluted';
+        history.replaceState = null;
+
+        // ========== 污染点 23：输出所有污染变量（方便 V5 抓） ==========
+        console.log({
+            a, b, PI, VERSION, i, sum,
+            data, result, cache, temp, status,
+            x, y, z, error, message,
+            timerId, counter, clickCount, lastClickTime,
+            secretKey, token, user,
+            newVar, moduleData, moduleVersion,
+            cacheKey, promiseData, promiseStatus,
+            loopItem, loopIndex
+        });
+    </script>
+</body>
+</html>

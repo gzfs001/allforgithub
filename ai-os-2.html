@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>AI OS</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body { font-family:system-ui,-apple-system,'Segoe UI',sans-serif; background:#0f172a; color:#fff; overflow:hidden; user-select:none; }
+#bootScreen { position:fixed; inset:0; background:linear-gradient(135deg,#1e3a8a,#7c3aed); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:9999; transition:opacity .5s; }
+#bootScreen.hide { opacity:0; pointer-events:none; }
+#bootLogo { width:80px; height:80px; background:rgba(255,255,255,0.2); border-radius:20px; backdrop-filter:blur(10px); display:flex; align-items:center; justify-content:center; font-size:40px; margin-bottom:20px; }
+#bootText { font-size:16px; opacity:0.9; }
+#desktop { position:relative; width:100vw; height:100vh; background:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1440"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="%233b82f6"/><stop offset="1" stop-color="%238b5cf6"/></linearGradient></defs><rect width="800" height="1440" fill="url(%23a)"/></svg>') center/cover; overflow:hidden; }
+#taskbar { position:absolute; bottom:0; left:0; right:0; height:48px; background:rgba(0,0,0,0.4); backdrop-filter:blur(20px); display:flex; align-items:center; padding:0 12px; gap:8px; z-index:100; }
+.taskbar-btn { width:40px; height:40px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:20px; background:rgba(255,255,255,0.1); cursor:pointer; }
+#dock { position:absolute; bottom:60px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.3); backdrop-filter:blur(20px); border-radius:20px; padding:8px 16px; display:flex; gap:16px; z-index:99; transition:all .3s; }
+.dock-icon { width:56px; height:56px; border-radius:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:24px; cursor:pointer; transition:transform .2s; }
+.dock-icon:hover { transform:scale(1.1); }
+#gestureBar { position:absolute; bottom:0; left:0; right:0; height:8px; background:rgba(255,255,255,0.2); backdrop-filter:blur(10px); z-index:101; cursor:pointer; }
+#lockScreen { position:absolute; inset:0; background:rgba(0,0,0,0.7); backdrop-filter:blur(20px); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:200; transition:all .3s; }
+#lockScreen.hidden { opacity:0; pointer-events:none; }
+#time { font-size:64px; font-weight:300; margin-bottom:8px; }
+#date { font-size:18px; opacity:0.8; margin-bottom:32px; }
+#unlockBtn { padding:12px 32px; background:rgba(255,255,255,0.2); border:none; border-radius:24px; color:#fff; font-size:16px; cursor:pointer; backdrop-filter:blur(10px); }
+#pinPanel { position:absolute; inset:0; background:rgba(0,0,0,0.8); backdrop-filter:blur(20px); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:201; opacity:0; pointer-events:none; transition:opacity .3s; }
+#pinPanel.show { opacity:1; pointer-events:auto; }
+#pinInput { display:flex; gap:12px; margin-bottom:20px; }
+.pin-dot { width:16px; height:16px; border:2px solid rgba(255,255,255,0.5); border-radius:50%; transition:all .2s; }
+.pin-dot.filled { background:#fff; border-color:#fff; }
+#pinSubmit { padding:8px 24px; background:rgba(255,255,255,0.2); border:none; border-radius:20px; color:#fff; cursor:pointer; }
+#appGrid { position:absolute; top:80px; left:20px; right:20px; display:grid; grid-template-columns:repeat(auto-fill,minmax(72px,1fr)); gap:20px; padding:16px; z-index:10; }
+.desktop-icon { display:flex; flex-direction:column; align-items:center; cursor:pointer; transition:transform .2s; }
+.desktop-icon:hover { transform:scale(1.05); }
+.icon-wrap { width:56px; height:56px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:28px; background:rgba(255,255,255,0.15); backdrop-filter:blur(10px); margin-bottom:8px; }
+.icon-name { font-size:12px; text-align:center; max-width:64px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:rgba(255,255,255,0.9); }
+#window { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:min(90vw,600px); height:min(80vh,500px); background:rgba(255,255,255,0.1); backdrop-filter:blur(20px); border-radius:16px; border:1px solid rgba(255,255,255,0.2); display:flex; flex-direction:column; z-index:50; opacity:0; pointer-events:none; transition:all .3s; }
+#window.active { opacity:1; pointer-events:auto; }
+#winHeader { height:40px; background:rgba(0,0,0,0.2); backdrop-filter:blur(10px); border-bottom:1px solid rgba(255,255,255,0.1); display:flex; align-items:center; padding:0 12px; border-radius:16px 16px 0 0; cursor:move; }
+#winTitle { flex:1; font-size:14px; font-weight:500; }
+#winClose { width:24px; height:24px; border-radius:6px; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:16px; opacity:0.7; }
+#winClose:hover { background:rgba(255,255,255,0.1); opacity:1; }
+#winContent { flex:1; padding:16px; overflow:auto; color:#fff; }
+#toast { position:fixed; top:20px; left:50%; transform:translateX(-50%) translateY(-100px); background:rgba(0,0,0,0.8); backdrop-filter:blur(10px); padding:12px 24px; border-radius:24px; font-size:14px; z-index:999; transition:transform .3s; }
+#toast.show { transform:translateX(-50%) translateY(0); }
+#multitask { position:absolute; inset:0; background:rgba(0,0,0,0.7); backdrop-filter:blur(20px); z-index:300; display:flex; flex-direction:column; align-items:center; justify-content:center; opacity:0; pointer-events:none; transition:opacity .3s; }
+#multitask.show { opacity:1; pointer-events:auto; }
+#multitaskCards { display:flex; flex-wrap:wrap; gap:16px; justify-content:center; padding:20px; max-width:800px; }
+.multitask-card { width:140px; height:160px; background:rgba(255,255,255,0.1); backdrop-filter:blur(10px); border-radius:12px; border:1px solid rgba(255,255,255,0.2); display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer; position:relative; transition:transform .2s; }
+.multitask-card:hover { transform:scale(1.05); }
+.card-close { position:absolute; top:8px; right:8px; width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.5); font-size:12px; cursor:pointer; opacity:0; transition:opacity .2s; }
+.multitask-card:hover .card-close { opacity:1; }
+.card-icon { font-size:32px; margin-bottom:8px; }
+.card-name { font-size:12px; text-align:center; }
+#multitaskEmpty { color:rgba(255,255,255,0.5); font-size:14px; }
+#settingsPanel { position:absolute; inset:0; background:rgba(0,0,0,0.7); backdrop-filter:blur(20px); z-index:400; display:flex; flex-direction:column; padding:20px; opacity:0; pointer-events:none; transition:opacity .3s; }
+#settingsPanel.active { opacity:1; pointer-events:auto; }
+.settings-group { background:rgba(255,255,255,0.1); backdrop-filter:blur(10px); border-radius:12px; padding:16px; margin-bottom:16px; }
+.settings-title { font-size:16px; font-weight:600; margin-bottom:12px; }
+.settings-item { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid rgba(255,255,255,0.1); }
+.settings-item:last-child { border-bottom:none; }
+.slider { width:120px; accent-color:#fff; }
+#appStore { position:absolute; inset:0; background:rgba(0,0,0,0.7); backdrop-filter:blur(20px); z-index:400; display:flex; flex-direction:column; padding:20px; opacity:0; pointer-events:none; transition:opacity .3s; }
+#appStore.active { opacity:1; pointer-events:auto; }
+#appStoreGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(88px,1fr)); gap:16px; padding:16px; overflow:auto; flex:1; }
+.app-store-item { background:rgba(255,255,255,0.1); backdrop-filter:blur(10px); border-radius:12px; padding:16px; display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer; transition:transform .2s; }
+.app-store-item:hover { transform:scale(1.05); }
+.app-store-icon { font-size:32px; margin-bottom:8px; }
+.app-store-name { font-size:12px; text-align:center; }
+#paintCanvas { width:100%; height:100%; background:#fff; border-radius:8px; cursor:crosshair; touch-action:none; }
+#calculator { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; height:100%; padding:8px; }
+.calc-btn { border:none; border-radius:8px; font-size:20px; background:rgba(255,255,255,0.1); color:#fff; cursor:pointer; transition:background .2s; }
+.calc-btn:hover { background:rgba(255,255,255,0.2); }
+.calc-display { grid-column:1/-1; background:rgba(0,0,0,0.3); border-radius:8px; padding:12px; font-size:24px; text-align:right; margin-bottom:8px; overflow:hidden; }
+#weatherInfo { display:flex; flex-direction:column; align-items:center; gap:8px; }
+.weather-temp { font-size:48px; font-weight:300; }
+.weather-desc { font-size:16px; opacity:0.8; }
+#stopwatch { display:flex; flex-direction:column; align-items:center; gap:16px; }
+#stopwatchTime { font-size:48px; font-weight:300; }
+.stopwatch-controls { display:flex; gap:16px; }
+.stopwatch-btn { padding:8px 16px; border:none; border-radius:8px; background:rgba(255,255,255,0.1); color:#fff; cursor:pointer; }
+#douyinFrame { width:100%; height:100%; border:none; border-radius:8px; }
+#appManage { position:absolute; inset:0; background:rgba(0,0,0,0.7); backdrop-filter:blur(20px); z-index:400; display:flex; flex-direction:column; padding:20px; opacity:0; pointer-events:none; transition:opacity .3s; }
+#appManage.active { opacity:1; pointer-events:auto; }
+#appManageList { flex:1; overflow:auto; padding:16px; }
+.app-manage-item { display:flex; align-items:center; padding:12px; background:rgba(255,255,255,0.1); backdrop-filter:blur(10px); border-radius:8px; margin-bottom:8px; cursor:pointer; }
+.app-manage-item:hover { background:rgba(255,255,255,0.15); }
+.ami-icon { font-size:24px; margin-right:12px; }
+.ami-info { flex:1; }
+.ami-name { font-size:14px; font-weight:500; }
+.ami-type { font-size:12px; opacity:0.7; }
+.ami-del { padding:6px 12px; border:none; border-radius:6px; background:rgba(239,68,68,0.2); color:#ef4444; font-size:12px; cursor:pointer; }
+.ami-del:hover { background:rgba(239,68,68,0.3); }
+.ami-sys { padding:4px 8px; background:rgba(156,163,175,0.2); border-radius:4px; font-size:11px; }
+#securityPanel { position:absolute; inset:0; background:rgba(0,0,0,0.7); backdrop-filter:blur(20px); z-index:400; display:flex; flex-direction:column; padding:20px; opacity:0; pointer-events:none; transition:opacity .3s; }
+#securityPanel.active { opacity:1; pointer-events:auto; }
+.security-item { display:flex; justify-content:space-between; align-items:center; padding:16px; background:rgba(255,255,255,0.1); backdrop-filter:blur(10px); border-radius:12px; margin-bottom:16px; }
+.security-status { padding:6px 12px; border-radius:20px; font-size:12px; }
+.security-on { background:rgba(34,197,94,0.2); color:#22c55e; }
+.security-off { background:rgba(239,68,68,0.2); color:#ef4444; }
+.security-btn { padding:8px 16px; border:none; border-radius:8px; background:rgba(255,255,255,0.1); color:#fff; cursor:pointer; }
+#brightnessSlider { width:100%; }
+#fontSizeSlider { width:100%; }
+</style>
+</head>
+<body>
+<div id="bootScreen">
+  <div id="bootLogo">🤖</div>
+  <div id="bootText">AI OS Booting...</div>
+</div>
+
+<div id="desktop">
+  <div id="appGrid"></div>
+  
+  <div id="dock">
+    <div class="dock-icon" onclick="openApp('settings')">⚙️</div>
+    <div class="dock-icon" onclick="openApp('stopwatch')">⏱️</div>
+    <div class="dock-icon" onclick="openApp('paint')">🎨</div>
+    <div class="dock-icon" onclick="openApp('douyin')">🎵</div>
+    <div class="dock-icon" onclick="openApp('weather')">🌤️</div>
+    <div class="dock-icon" onclick="openApp('appstore')">🛒</div>
+    <div class="dock-icon" onclick="openApp('calculator')">🧮</div>
+  </div>
+  
+  <div id="gestureBar"></div>
+  <div id="taskbar">
+    <div class="taskbar-btn" onclick="goHome()">🏠</div>
+    <div class="taskbar-btn" onclick="showMT()">📊</div>
+    <div class="taskbar-btn" onclick="openApp('settings')">⚙️</div>
+  </div>
+</div>
+
+<div id="lockScreen" class="hidden">
+  <div id="time">12:00</div>
+  <div id="date">周一, 1月1日</div>
+  <button id="unlockBtn" onclick="unlock()">解锁</button>
+</div>
+
+<div id="pinPanel">
+  <div id="pinInput">
+    <div class="pin-dot" data-i="0"></div>
+    <div class="pin-dot" data-i="1"></div>
+    <div class="pin-dot" data-i="2"></div>
+    <div class="pin-dot" data-i="3"></div>
+    <div class="pin-dot" data-i="4"></div>
+    <div class="pin-dot" data-i="5"></div>
+  </div>
+  <button id="pinSubmit" onclick="checkPin()">确认</button>
+</div>
+
+<div id="window">
+  <div id="winHeader">
+    <div id="winTitle">应用</div>
+    <div id="winClose" onclick="closeApp()">✕</div>
+  </div>
+  <div id="winContent"></div>
+</div>
+
+<div id="toast"></div>
+
+<div id="multitask">
+  <div id="multitaskCards"></div>
+  <div id="multitaskEmpty">暂无打开的应用</div>
+</div>
+
+<div id="settingsPanel">
+  <div class="settings-group">
+    <div class="settings-title">显示</div>
+    <div class="settings-item">
+      <span>亮度</span>
+      <input type="range" class="slider" id="brightnessSlider" min="0" max="100" value="70">
+    </div>
+    <div class="settings-item">
+      <span>字体大小</span>
+      <input type="range" class="slider" id="fontSizeSlider" min="12" max="24" value="16">
+    </div>
+  </div>
+  <div class="settings-group">
+    <div class="settings-title">应用</div>
+    <div class="settings-item" onclick="renderAppManage(document.getElementById('appBody'))">
+      <span>应用管理</span>
+      <span>➡️</span>
+    </div>
+  </div>
+  <div class="settings-group">
+    <div class="settings-title">安全</div>
+    <div class="settings-item" onclick="openSecurity()">
+      <span>密码设置</span>
+      <span>➡️</span>
+    </div>
+  </div>
+  <div class="settings-group">
+    <div class="settings-title">关于</div>
+    <div class="settings-item">
+      <span>版本</span>
+      <span>AI OS 1.0</span>
+    </div>
+  </div>
+  <div class="settings-item" style="margin-top:20px; justify-content:center;" onclick="closeSettings()">
+    <button style="padding:8px 24px; background:rgba(255,255,255,0.2); border:none; border-radius:20px; color:#fff; cursor:pointer;">关闭</button>
+  </div>
+</div>
+
+<div id="appStore">
+  <div class="settings-title" style="margin-bottom:16px;">应用商店</div>
+  <div id="appStoreGrid"></div>
+  <div class="settings-item" style="margin-top:20px; justify-content:center;" onclick="closeAppStore()">
+    <button style="padding:8px 24px; background:rgba(255,255,255,0.2); border:none; border-radius:20px; color:#fff; cursor:pointer;">关闭</button>
+  </div>
+</div>
+
+<div id="paintCanvas" style="display:none; position:absolute; top:0; left:0;"></div>
+
+<div id="appManage">
+  <div class="settings-title" style="margin-bottom:16px;">应用管理</div>
+  <div id="appManageList"></div>
+  <div class="settings-item" style="margin-top:20px; justify-content:center;" onclick="closeAppManage()">
+    <button style="padding:8px 24px; background:rgba(255,255,255,0.2); border:none; border-radius:20px; color:#fff; cursor:pointer;">关闭</button>
+  </div>
+</div>
+
+<div id="securityPanel">
+  <div class="settings-title" style="margin-bottom:16px;">安全设置</div>
+  <div class="security-item">
+    <span>当前密码状态</span>
+    <span class="security-status security-on" id="securityStatus">已开启</span>
+  </div>
+  <div class="security-item">
+    <span>修改密码</span>
+    <button class="security-btn" onclick="changePin()">修改</button>
+  </div>
+  <div class="security-item">
+    <span>关闭密码</span>
+    <button class="security-btn" onclick="disablePin()">关闭</button>
+  </div>
+  <div class="settings-item" style="margin-top:20px; justify-content:center;" onclick="closeSecurity()">
+    <button style="padding:8px 24px; background:rgba(255,255,255,0.2); border:none; border-radius:20px; color:#fff; cursor:pointer;">关闭</button>
+  </div>
+</div>
+
+<script>
+// ===== 初始化 =====
+let isLocked=true, pin='123456', pinInput='', currentApp=null, isSwiping=false, language='zh', brightness=70, fontSize=16, installedApps={}, touchStartTime=0;
+const zh=true; // 简化语言判断
+
+// 内置壁纸（7张图片转base64简化版，实际项目中建议用图片URL）
+const wallpapers=[
+  'linear-gradient(135deg,#3b82f6,#8b5cf6)', // 原蓝紫
+  'linear-gradient(135deg,#f8fafc,#f1f5f9)', // 白灰
+  'linear-gradient(135deg,#a78bfa,#60a5fa)', // 紫蓝
+  'linear-gradient(135deg,#86efac,#22d3ee)', // 绿青
+  'linear-gradient(135deg,#fbbf24,#f59e0b)', // 橙黄
+  'linear-gradient(135deg,#60a5fa,#3b82f6)', // 浅蓝
+  'linear-gradient(135deg,#ec4899,#f97316)'  // 粉橙
+];
+let currentWallpaper=0;
+
+// 系统应用
+const SYS=['settings','stopwatch','paint','douyin','weather','appstore','calculator'];
+const systemApps={
+  settings:{name:'设置',icon:'⚙️',type:'system'},
+  stopwatch:{name:'秒表',icon:'⏱️',type:'system'},
+  paint:{name:'画板',icon:'🎨',type:'system'},
+  douyin:{name:'抖音',icon:'🎵',type:'system'},
+  weather:{name:'天气',icon:'🌤️',type:'system'},
+  appstore:{name:'应用商店',icon:'🛒',type:'system'},
+  calculator:{name:'计算器',icon:'🧮',type:'system'}
+};
+
+// 用户安装的应用（示例）
+installedApps['mc']={name:'我的世界',icon:'🌲',type:'game'};
+installedApps['2048']={name:'2048',icon:'🔢',type:'game'};
+installedApps['slither']={name:'贪吃蛇',icon:'🐍',type:'game'};
+installedApps['agar']={name:'球球大作战',icon:'🟢',type:'game'};
+installedApps['krunker']={name:'Krunker',icon:'🔫',type:'game'};
+installedApps['paper']={name:'Paper.io',icon:'⭕',type:'game'};
+installedApps['flappy']={name:'Flappy Bird',icon:'🐦',type:'game'};
+installedApps['run3']={name:'Run 3',icon:'🏃',type:'game'};
+installedApps['among']={name:'Among Us',icon:'👨‍🚀',type:'game'};
+installedApps['shell']={name:'Shell Shockers',icon:'🥚',type:'game'};
+installedApps['chess']={name:'国际象棋',icon:'♟️',type:'game'};
+installedApps['tetris']={name:'俄罗斯方块',icon:'🧱',type:'game'};
+installedApps['snake']={name:'经典贪吃蛇',icon:'⬛',type:'game'};
+installedApps['pong']={name:'乒乓球',icon:'🏓',type:'game'};
+installedApps['memory']={name:'记忆翻牌',icon:'🃏',type:'game'};
+installedApps['whack']={name:'打地鼠',icon:'🔨',type:'game'};
+installedApps['puzzle']={name:'拼图',icon:'🧩',type:'game'};
+installedApps['math']={name:'数学挑战',icon:'🧮',type:'game'};
+installedApps['word']={name:'单词消消乐',icon:'🔤',type:'game'};
+installedApps['color']={name:'颜色匹配',icon:'🎨',type:'game'};
+installedApps['shape']={name:'形状识别',icon:'🔷',type:'game'};
+installedApps['sound']={name:'声音迷宫',icon:'🔊',type:'game'};
+installedApps['light']={name:'光影追踪',icon:'💡',type:'game'};
+installedApps['gravity']={name:'重力感应',icon:'🌍',type:'game'};
+installedApps['particle']={name:'粒子效果',icon:'✨',type:'game'};
+installedApps['wave']={name:'波浪模拟',icon:'🌊',type:'game'};
+installedApps['fractal']={name:'分形艺术',icon:'🌀',type:'game'};
+installedApps['noise']={name:'噪声生成器',icon:'🔊',type:'game'};
+installedApps['code']={name:'代码编辑器',icon:'💻',type:'tool'};
+installedApps['note']={name:'便签',icon:'📝',type:'tool'};
+installedApps['calendar']={name:'日历',icon:'📅',type:'tool'};
+installedApps['clock']={name:'时钟',icon:'🕐',type:'tool'};
+installedApps['timer']={name:'定时器',icon:'⏰',type:'tool'};
+installedApps['alarm']={name:'闹钟',icon:'⏰',type:'tool'};
+installedApps['calculator']={name:'计算器',icon:'🧮',type:'tool'};
+installedApps['converter']={name:'单位转换',icon:'🔄',type:'tool'};
+installedApps['translator']={name:'翻译器',icon:'🌐',type:'tool'};
+installedApps['weather']={name:'天气',icon:'🌤️',type:'tool'};
+installedApps['news']={name:'新闻',icon:'📰',type:'tool'};
+installedApps['music']={name:'音乐播放器',icon:'🎵',type:'tool'};
+installedApps['video']={name:'视频播放器',icon:'🎬',type:'tool'};
+installedApps['photo']={name:'相册',icon:'🖼️',type:'tool'};
+installedApps['camera']={name:'相机',icon:'📷',type:'tool'};
+installedApps['file']={name:'文件管理器',icon:'📁',type:'tool'};
+installedApps['terminal']={name:'终端',icon:'💻',type:'tool'};
+installedApps['browser']={name:'浏览器',icon:'🌐',type:'tool'};
+installedApps['mail']={name:'邮件',icon:'✉️',type:'tool'};
+installedApps['chat']={name:'聊天',icon:'💬',type:'tool'};
+installedApps['map']={name:'地图',icon:'🗺️',type:'tool'};
+installedApps['book']={name:'电子书',icon:'📚',type:'tool'};
+installedApps['game']={name:'游戏中心',icon:'🎮',type:'tool'};
+installedApps['shop']={name:'购物',icon:'🛒',type:'tool'};
+installedApps['food']={name:'美食',icon:'🍔',type:'tool'};
+installedApps['travel']={name:'旅行',icon:'✈️',type:'tool'};
+installedApps['health']={name:'健康',icon:'❤️',type:'tool'};
+installedApps['fitness']={name:'健身',icon:'🏃',type:'tool'};
+installedApps['meditation']={name:'冥想',icon:'🧘',type:'tool'};
+installedApps['sleep']={name:'睡眠监测',icon:'😴',type:'tool'};
+installedApps['diet']={name:'饮食记录',icon:'🥗',type:'tool'};
+installedApps['water']={name:'饮水提醒',icon:'💧',type:'tool'};
+installedApps['step']={name:'步数统计',icon:'👣',type:'tool'};
+installedApps['heart']={name:'心率监测',icon:'❤️',type:'tool'};
+installedApps['blood']={name:'血压记录',icon:'🩸',type:'tool'};
+installedApps['oxygen']={name:'血氧监测',icon:'💨',type:'tool'};
+installedApps['temperature']={name:'体温记录',icon:'🌡️',type:'tool'};
+installedApps['weight']={name:'体重记录',icon:'⚖️',type:'tool'};
+installedApps['height']={name:'身高记录',icon:'📏',type:'tool'};
+installedApps['bmi']={name:'BMI计算',icon:'📊',type:'tool'};
+installedApps['calorie']={name:'卡路里计算',icon:'🔥',type:'tool'};
+installedApps['recipe']={name:'食谱推荐',icon:'🍳',type:'tool'};
+installedApps['nutrition']={name:'营养分析',icon:'🥗',type:'tool'};
+installedApps['exercise']={name:'运动计划',icon:'🏋️',type:'tool'};
+installedApps['workout']={name:'训练记录',icon:'📋',type:'tool'};
+installedApps['progress']={name:'进度追踪',icon:'📈',type:'tool'};
+installedApps['goal']={name:'目标设定',icon:'🎯',type:'tool'};
+installedApps['reward']={name:'奖励机制',icon:'🏆',type:'tool'};
+installedApps['challenge']={name:'挑战模式',icon:'⚡',type:'tool'};
+installedApps['leaderboard']={name:'排行榜',icon:'🏅',type:'tool'};
+installedApps['social']={name:'社交分享',icon:'👥',type:'tool'};
+installedApps['friend']={name:'好友系统',icon:'👫',type:'tool'};
+installedApps['message']={name:'消息中心',icon:'💌',type:'tool'};
+installedApps['notification']={name:'通知管理',icon:'🔔',type:'tool'};
+installedApps['setting']={name:'系统设置',icon:'⚙️',type:'tool'};
+installedApps['update']={name:'系统更新',icon:'⬆️',type:'tool'};
+installedApps['backup']={name:'数据备份',icon:'💾',type:'tool'};
+installedApps['restore']={name:'数据恢复',icon:'🔄',type:'tool'};
+installedApps['reset']={name:'恢复出厂',icon:'🔄',type:'tool'};
+installedApps['about']={name:'关于系统',icon:'ℹ️',type:'tool'};
+installedApps['help']={name:'帮助中心',icon:'❓',type:'tool'};
+installedApps['feedback']={name:'意见反馈',icon:'💬',type:'tool'};
+installedApps['support']={name:'技术支持',icon:'🛠️',type:'tool'};
+installedApps['community']={name:'社区论坛',icon:'👥',type:'tool'};
+installedApps['blog']={name:'官方博客',icon:'📝',type:'tool'};
+installedApps['newsletter']={name:'新闻简报',icon:'📰',type:'tool'};
+installedApps['event']={name:'活动日历',icon:'📅',type:'tool'};
+installedApps['promo']={name:'优惠活动',icon:'🎉',type:'tool'};
+installedApps['gift']={name:'礼品中心',icon:'🎁',type:'tool'};
+installedApps['vip']={name:'会员服务',icon:'👑',type:'tool'};
+installedApps['subscription']={name:'订阅管理',icon:'📋',type:'tool'};
+installedApps['payment']={name:'支付中心',icon:'💳',type:'tool'};
+installedApps['order']={name:'订单管理',icon:'📦',type:'tool'};
+installedApps['shipping']={name:'物流追踪',icon:'🚚',type:'tool'};
+installedApps['return']={name:'退换货',icon:'🔄',type:'tool'};
+installedApps['refund']={name:'退款申请',icon:'💰',type:'tool'};
+installedApps['review']={name:'商品评价',icon:'⭐',type:'tool'};
+installedApps['rating']={name:'评分系统',icon:'⭐',type:'tool'};
+installedApps['comment']={name:'

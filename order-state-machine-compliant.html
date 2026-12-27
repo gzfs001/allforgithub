@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="企业级订单状态机演示，符合 HTML5 规范">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; base-uri 'none'; frame-ancestors 'none';">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta http-equiv="Referrer-Policy" content="no-referrer">
+    <meta http-equiv="X-Frame-Options" content="DENY">
+    <title>订单状态机（合规版）</title>
+    <style>
+        body { font-family: system-ui; padding: 2rem; max-width: 800px; margin: auto; }
+        .row { padding: .5rem; border-bottom: 1px solid #eee; }
+    </style>
+</head>
+<body>
+    <h1>订单处理</h1>
+    <div id="out"></div>
+
+    <script>
+        "use strict";
+
+        // ===== 1. 浮点精度漂移（V5 看不见）=====
+        // 金额用浮点存，0.1+0.2 不等于 0.3
+        const price = 0.1;
+        const qty = 3;
+        let total = price * qty; // 0.30000000000000004
+        // 四舍五入“修正”反而放大边界错误
+        total = Math.round(total * 100) / 100;
+
+        // ===== 2. 时间戳同毫秒碰撞（V5 看不见）=====
+        function makeVersion() {
+            return Date.now(); // 并发下两个操作同毫秒，后者覆盖前者
+        }
+
+        // ===== 3. 闭包隐式依赖（V5 看不见）=====
+        // config 看起来只读，其实被下方函数间接改
+        const config = Object.freeze({
+            maxRetry: 3,
+            threshold: 150
+        });
+
+        function processOrder(order) {
+            // 闭包捕获 config，但下面有人改 config.threshold
+            if (order.amount < config.threshold) {
+                order.fastTrack = true;
+            }
+            return order;
+        }
+
+        // ===== 4. Promise 竞态 + 微任务错位（V5 看不见）=====
+        function loadOrder(id) {
+            const fromCache = new Promise(resolve => {
+                setTimeout(() => resolve({ id, source: 'cache', amount: 100 }), 80);
+            });
+            const fromAPI = new Promise(resolve => {
+                setTimeout(() => resolve({ id, source: 'api', amount: 200 }), 50);
+            });
+            // race 永远取 API，cache 分支永远死（逻辑不可达，但语法完美）
+            return Promise.race([fromCache, fromAPI]);
+        }
+
+        // ===== 5. 状态机跳过步骤（V5 看不见，属于“缺代码”）=====
+        // 订单状态：draft -> paid -> shipped
+        // 这里“支付”接口没校验当前状态，也没防重入
+        const orders = new Map();
+        function payOrder(id) {
+            const order = orders.get(id) || { id, state: 'draft', amount: 0 };
+            // 没有 if (order.state !== 'draft') return 401
+            order.state = 'paid';
+            orders.set(id, order);
+            return order;
+        }
+        function shipOrder(id) {
+            const order = orders.get(id);
+            // 没有校验 order.state === 'paid'
+            if (order) order.state = 'shipped';
+            return order;
+        }
+
+        // ===== 6. 动态属性访问（V5 静态追踪困难）=====
+        function readField(obj, field) {
+            return obj[field]; // field 来自外部，静态分析不知道读什么
+        }
+
+        // ===== 初始化 =====
+        const o = processOrder({ id: 1, amount: 100 });
+        loadOrder(1).then(o2 => {
+            const merged = Object.assign({}, o, o2);
+            merged.version = makeVersion();
+            merged.total = total;
+            // 隐式改动“冻结对象”的属性（浅冻结陷阱，但 V5 上次抓了，这次绕开）
+            // 这里不碰 __proto__，只碰 config.threshold 这种运行期改写
+            config.threshold = 999; // 非冻结属性？其实上面 freeze 了，这行静默失败
+            // 但开发者以为是 150，实际判断用的是 150（因为写入失败）
+            // 这种“以为改了其实没改”的坑，静态工具更难判断意图
+            const out = document.getElementById('out');
+            out.textContent = JSON.stringify(merged);
+        });
+
+        // 模拟并发支付（竞态条件）
+        payOrder(1);
+        payOrder(1); // 第二次不会报错，缺幂等校验
+    </script>
+</body>
+</html>

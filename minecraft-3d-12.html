@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Minecraft 3D</title>
+<style>
+*{margin:0;padding:0;overflow:hidden;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+body{background:#000;touch-action:none}
+canvas{display:block}
+
+/* ---- HUD ---- */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:8px;height:8px;border:2px solid rgba(255,255,255,.85);border-radius:50%}
+
+/* 血条 */
+#health-bar{position:absolute;top:12px;left:50%;transform:translateX(-50%);
+  width:200px;height:18px;background:rgba(0,0,0,.55);border:2px solid #fff;border-radius:4px;overflow:hidden}
+#health-fill{width:100%;height:100%;background:linear-gradient(90deg,#f44,#e22);transition:width .3s}
+#health-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font:bold 12px monospace;color:#fff;text-shadow:0 0 3px #000}
+
+/* 饥饿条 */
+#hunger-bar{position:absolute;top:34px;left:50%;transform:translateX(-50%);
+  width:200px;height:10px;background:rgba(0,0,0,.55);border:1px solid #fff;border-radius:3px;overflow:hidden}
+#hunger-fill{width:100%;height:100%;background:linear-gradient(90deg,#f80,#e60);transition:width .3s}
+
+/* 时间指示 */
+#time-indicator{position:absolute;top:50px;left:50%;transform:translateX(-50%);
+  font:12px monospace;color:#fff;text-shadow:0 0 4px #000;opacity:.8}
+
+/* 调试信息 */
+#debug{position:absolute;bottom:80px;left:6px;font:11px monospace;color:#0f0;text-shadow:0 0 2px #000}
+
+/* 快捷栏 */
+#hotbar{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);
+  display:flex;gap:2px;background:rgba(0,0,0,.6);padding:3px 4px;border-radius:5px;pointer-events:auto}
+.slot{width:38px;height:38px;border:2px solid #555;box-sizing:border-box;
+  display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;
+  position:relative;pointer-events:auto}
+.slot.sel{border-color:#fff;border-width:2.5px}
+.slot .count{
+  position:absolute;bottom:1px;right:2px;font:bold 10px monospace;color:#fff;
+  text-shadow:0 0 2px #000;
+}
+
+/* 背包面板 */
+#inventory-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);
+  display:none;align-items:center;justify-content:center;z-index:20;pointer-events:auto}
+#inventory-panel{
+  background:rgba(30,30,30,.95);border:3px solid #555;border-radius:8px;
+  padding:16px;color:#fff;width:min(90vw,380px);
+}
+#inventory-panel h2{text-align:center;margin-bottom:10px;font:16px monospace}
+#inv-grid{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;margin-bottom:8px}
+.inv-slot{width:100%;aspect-ratio:1;border:2px solid #666;box-sizing:border-box;
+  display:flex;align-items:center;justify-content:center;font-size:10px;
+  position:relative;background:rgba(0,0,0,.4);cursor:pointer}
+.inv-slot:hover{border-color:#aaa}
+.inv-slot .count{
+  position:absolute;bottom:1px;right:2px;font:bold 9px monospace;color:#fff;
+  text-shadow:0 0 2px #000;
+}
+#inv-hint{text-align:center;font:11px monospace;color:#aaa}
+
+/* ---- 固定摇杆 ---- */
+#joystick-area{position:fixed;bottom:20px;left:20px;z-index:10;pointer-events:auto}
+#joystick-base{width:130px;height:130px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,255,.3) 0%,rgba(255,255,255,.1) 65%,transparent 66%);
+  border:3px solid rgba(255,255,255,.4);position:relative}
+#joystick-thumb{position:absolute;width:50px;height:50px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,255,.7) 0%,rgba(255,255,255,.35) 100%);
+  border:2px solid rgba(255,255,255,.6);top:50%;left:50%;transform:translate(-50%,-50%)}
+
+/* ---- 右侧按钮 ---- */
+#right-panel{position:fixed;bottom:20px;right:20px;z-index:10;pointer-events:none;
+  display:grid;grid-template-columns:72px 72px;grid-template-rows:72px 72px 56px 44px;
+  gap:10px;align-items:start;justify-items:center}
+.action-btn{
+  border-radius:50%;border:3px solid rgba(255,255,255,.5);
+  display:flex;align-items:center;justify-content:center;font-size:22px;
+  pointer-events:auto;-webkit-tap-highlight-color:transparent;
+}
+#btn-mine{
+  width:72px;height:72px;grid-row:1;grid-column:1;
+  background:radial-gradient(circle,rgba(220,60,40,.75),rgba(180,40,20,.55));
+}
+#btn-place{
+  width:72px;height:72px;grid-row:1;grid-column:2;
+  background:radial-gradient(circle,rgba(60,120,240,.75),rgba(40,80,200,.55));
+}
+#btn-jump{
+  width:64px;height:64px;grid-row:2;grid-column:1;
+  background:radial-gradient(circle,rgba(255,255,255,.4),rgba(200,200,200,.25));
+  font-size:18px;
+}
+#btn-sneak{
+  width:52px;height:52px;grid-row:2;grid-column:2;
+  background:radial-gradient(circle,rgba(255,255,255,.25),rgba(200,200,200,.15));
+  font-size:14px;
+}
+#btn-inv{
+  width:44px;height:44px;grid-row:3;grid-column:1;
+  background:radial-gradient(circle,rgba(255,255,255,.3),rgba(200,200,200,.18));
+  font-size:16px;
+}
+.action-btn:active{filter:brightness(1.5)}
+.action-btn.pressed{filter:brightness(1.5);box-shadow:0 0 12px rgba(255,255,255,.4)}
+
+/* 挖掘进度环 */
+#mine-progress{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:36px;height:36px;z-index:15;pointer-events:none;display:none}
+#mine-progress canvas{width:100%;height:100%}
+
+/* 提示 */
+#tip{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  font:14px monospace;color:#fff;text-shadow:0 0 6px #000;z-index:15;
+  pointer-events:none;display:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="crosshair"></div>
+  <div id="health-bar"><div id="health-fill"></div><div id="health-text">❤ 20/20</div></div>
+  <div id="hunger-bar"><div id="hunger-fill"></div></div>
+  <div id="time-indicator"></div>
+  <div id="debug"></div>
+  <div id="hotbar"></div>
+</div>
+
+<div id="mine-progress"><canvas id="mine-canvas" width="64" height="64"></canvas></div>
+<div id="tip"></div>
+
+<!-- 背包 -->
+<div id="inventory-overlay">
+  <div id="inventory-panel">
+    <h2>🎒 背包</h2>
+    <div id="inv-grid"></div>
+    <div id="inv-hint">点击物品拖到快捷栏 · 点击空白处关闭</div>
+  </div>
+</div>
+
+<!-- 固定虚拟摇杆 -->
+<div id="joystick-area">
+  <div id="joystick-base">
+    <div id="joystick-thumb"></div>
+  </div>
+</div>
+
+<!-- 右侧按钮 -->
+<div id="right-panel">
+  <div id="btn-mine" class="action-btn" title="挖掘">⛏️</div>
+  <div id="btn-place" class="action-btn" title="放置">🧱</div>
+  <div id="btn-jump" class="action-btn" title="跳跃">↑</div>
+  <div id="btn-sneak" class="action-btn" title="潜行">↓</div>
+  <div id="btn-inv" class="action-btn" title="背包">🎒</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ============================================================
+//  Minecraft 3D — 第一人称 Voxel 游戏
+//  功能：无限地形 / 背包 / 血条 / 昼夜循环 / 挖掘延迟 / 触屏适配
+// ============================================================
+
+// ---- 常量 ----
+var BLOCK_SIZE = 1, GRAVITY = -22, JUMP_V = 8.5, MOVE_SPD = 4.5, SNEAK_SPD = 2.2;
+var EYE_H = 1.6, P_W = 0.4, P_D = 0.4, P_H = 1.7;
+var CHUNK_R = 2, SAVE_KEY = 'mc_world_v5', SAVE_INT = 300; // 减小渲染距离提升流畅度
+
+// ---- 方块定义 ----
+var BLOCK_DEFS = [
+  {name:'草方块', color:0x4CAF50, hardness:0.6, drop:0},
+  {name:'泥土',   color:0x8B6914, hardness:0.5, drop:1},
+  {name:'石头',   color:0x888888, hardness:1.5, drop:2},
+  {name:'木头',   color:0x8B5A2B, hardness:0.8, drop:3},
+  {name:'树叶',   color:0x2E8B57, hardness:0.2, drop:4},
+  {name:'沙子',   color:0xC2B280, hardness:0.4, drop:5},
+  {name:'水',     color:0x4488CC, hardness:0.4, drop:-1, transparent:true},
+  {name:'砖块',   color:0xB0443A, hardness:2.0, drop:6},
+  {name:'玻璃',   color:0x88CCFF, hardness:0.3, drop:7, transparent:true},
+];
+
+// ---- 玩家数据 ----
+var health = 20, maxHealth = 20, hunger = 20, maxHunger = 20;
+var selectedSlot = 0;
+
+// 背包：36格
+var inventory = [];
+for(var i=0;i<36;i++) inventory.push(null);
+inventory[0] = {id:0, count:64};
+inventory[1] = {id:1, count:64};
+inventory[2] = {id:2, count:64};
+inventory[3] = {id:3, count:32};
+inventory[4] = {id:5, count:32};
+inventory[5] = {id:6, count:16};
+inventory[6] = {id:7, count:16};
+inventory[7] = {id:8, count:16};
+
+function hotbarItem(i){ return inventory[i]; }
+function setHotbarItem(i, item){ inventory[i] = item; }
+
+// ---- Three.js 场景 ----
+var scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87CEEB);
+scene.fog = new THREE.Fog(0x87CEEB, 30, 80);
+
+var camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 150);
+var renderer = new THREE.WebGLRenderer({antialias:false, alpha:false});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.BasicShadowMap; // 更快
+document.body.appendChild(renderer.domElement);
+
+// 灯光
+var ambientLight = new THREE.AmbientLight(0x404040, 0.5);
+scene.add(ambientLight);
+var sunLight = new THREE.DirectionalLight(0xffffff, 1.0);
+sunLight.position.set(30, 50, 20);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(512,512);
+sunLight.shadow.camera.near = 1;
+sunLight.shadow.camera.far = 80;
+sunLight.shadow.camera.left = -30;
+sunLight.shadow.camera.right = 30;
+sunLight.shadow.camera.top = 30;
+sunLight.shadow.camera.bottom = -30;
+scene.add(sunLight);
+
+var hemiLight = new THREE.HemisphereLight(0x87CEEB, 0x556B2F, 0.3);
+scene.add(hemiLight);
+
+// ---- 指针锁定控制（PC） ----
+var pitch = new THREE.Object3D();
+pitch.add(camera);
+var yaw = new THREE.Object3D();
+yaw.add(pitch);
+scene.add(yaw);
+
+yaw.position.set(0, 5 + EYE_H, 5);
+
+var pointerLocked = false;
+document.addEventListener('click', function(){ if(!pointerLocked) renderer.domElement.requestPointerLock(); });
+document.addEventListener('pointerlockchange', function(){
+  pointerLocked = !!document.pointerLockElement;
+});
+
+// ---- 世界数据 ----
+var blockSet = {}; // "x,y,z" -> {type}
+var chunks = {};   // "cx,cz" -> {mesh, solids}
+var CHUNK_SIZE = 16;
+
+function bKey(x,y,z){ return x+','+y+','+z; }
+
+// 柏林噪声
+function fade(t){ return t*t*t*(t*(t*6-15)+10); }
+function lerp(a,b,t){ return a+(b-a)*t; }
+function grad(hash,x,y){ var h=hash&3; return (h&1?-x:x)+(h&2?-y:y); }
+function Perlin2D(seed){
+  this.p=new Uint8Array(512);
+  var s=seed||42, self=this;
+  for(var i=0;i<256;i++) this.p[i]=i;
+  for(var i=255;i>0;i--){var j=(Math.sin(s+i)*43758.5453)%256|0&255; var tmp=self.p[i];self.p[i]=self.p[j];self.p[j]=tmp;}
+  for(var i=0;i<256;i++) this.p[256+i]=this.p[i];
+}
+Perlin2D.prototype.noise=function(x,y){
+  var xi=Math.floor(x)&255,yi=Math.floor(y)&255;
+  var xf=x-Math.floor(x),yf=y-Math.floor(y);
+  var u=fade(xf),v=fade(yf),p=this.p;
+  return lerp(lerp(grad(p[p[xi]+yi],xf,yf),grad(p[p[xi+1]+yi],xf-1,yf),u),
+              lerp(grad(p[p[xi]+yi+1],xf,yf-1),grad(p[p[xi+1]+yi+1],xf-1,yf-1),u),v);
+};
+Perlin2D.prototype.fbm=function(x,y,oct){
+  oct=oct||4; var v=0,a=1,max=0;
+  for(var i=0;i<oct;i++){v+=a*this.noise(x,y);max+=a;x*=2;y*=2;a*=0.5;}
+  return v/max;
+};
+var perlin = new Perlin2D(42);
+
+function getHeight(gx,gz){
+  return Math.floor(perlin.fbm(gx*0.06, gz*0.06, 4)*6+2);
+}
+
+// ---- 区块生成 ----
+function generateChunk(cx, cz){
+  var key = cx+','+cz;
+  if(chunks[key]) return;
+
+  var group = new THREE.Group();
+  var solids = [];
+  var matCache = {};
+
+  for(var lx=0;lx<CHUNK_SIZE;lx++) for(var lz=0;lz<CHUNK_SIZE;lz++){
+    var gx = cx*CHUNK_SIZE+lx, gz = cz*CHUNK_SIZE+lz;
+    var h = getHeight(gx, gz);
+
+    for(var y=-3;y<=h;y++){
+      var type;
+      if(y===h) type = (Math.random()<0.3 && gz%7===0)? 5 : 0;
+      else if(y>h-2) type=1;
+      else type=2;
+
+      var k = bKey(gx,y,gz);
+      if(blockSet[k]!==undefined && blockSet[k].type!==undefined) type=blockSet[k].type;
+
+      var def = BLOCK_DEFS[type];
+      var mat;
+      if(def.transparent){
+        mat = new THREE.MeshLambertMaterial({color:def.color, transparent:true, opacity:0.55, side:THREE.DoubleSide});
+      } else {
+        if(!matCache[type]) matCache[type]=new THREE.MeshLambertMaterial({color:def.color});
+        mat = matCache[type];
+      }
+      var mesh = new THREE.Mesh(new THREE.BoxGeometry(BLOCK_SIZE,BLOCK_SIZE,BLOCK_SIZE), mat);
+      mesh.position.set(gx*BLOCK_SIZE, y*BLOCK_SIZE, gz*BLOCK_SIZE);
+      mesh.userData = {gx:gx,gy:y,gz:gz,type:type};
+      if(y===h) mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+      if(!def.transparent) solids.push(mesh);
+    }
+
+    // 树木
+    if(Math.random()<0.03 && gx*gz%5!==0){
+      var th=getHeight(gx,gz);
+      // 树干
+      for(var ty=th+1;ty<=th+3;ty++){
+        var tk=bKey(gx,ty,gz);
+        if(blockSet[tk]!==undefined && blockSet[tk].type!==undefined) continue;
+        blockSet[tk]={type:3};
+        var m=new THREE.Mesh(new THREE.BoxGeometry(0.8,1,0.8),
+          new THREE.MeshLambertMaterial({color:0x8B5A2B}));
+        m.position.set(gx*BLOCK_SIZE,ty*BLOCK_SIZE,gz*BLOCK_SIZE);
+        m.userData={gx:gx,gy:ty,gz:gz,type:3};
+        group.add(m); solids.push(m);
+      }
+      // 树叶
+      for(var dx=-1;dx<=1;dx++) for(var dz=-1;dz<=1;dz++) for(var dy=0;dy<=1;dy++){
+        var lx2=gx+dx, ly=th+4+dy, lz=gz+dz;
+        if(dx===0&&dz===0&&dy===0) continue;
+        var lk=bKey(lx2,ly,lz);
+        if(blockSet[lk]!==undefined && blockSet[lk].type!==undefined) continue;
+        blockSet[lk]={type:4};
+        var lm=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),
+          new THREE.MeshLambertMaterial({color:0x2E8B57}));
+        lm.position.set(lx2*BLOCK_SIZE,ly*BLOCK_SIZE,lz*BLOCK_SIZE);
+        lm.userData={gx:lx2,gy:ly,gz:lz,type:4};
+        group.add(lm);
+      }
+    }
+  }
+
+  group.userData = {cx:cx,cz:cz};
+  scene.add(group);
+  chunks[key] = {mesh:group, solids:solids};
+}
+
+function removeChunk(cx,cz){
+  var key=cx+','+cz;
+  if(!chunks[key]) return;
+  scene.remove(chunks[key].mesh);
+  // 清理方块数据
+  var keys = Object.keys(blockSet);
+  for(var i=0;i<keys.length;i++){
+    var k=keys[i];
+    var parts=k.split(',');
+    var bx=parseInt(parts[0]), bz=parseInt(parts[2]);
+    if(Math.floor(bx/CHUNK_SIZE)===cx && Math.floor(bz/CHUNK_SIZE)===cz) delete blockSet[k];
+  }
+  delete chunks[key];
+}
+
+// ---- 区块管理 ----
+var lastChunkX=NaN, lastChunkZ=NaN;
+function updateChunks(){
+  var px = Math.round(yaw.position.x), pz = Math.round(yaw.position.z);
+  var cx = Math.floor(px/CHUNK_SIZE), cz = Math.floor(pz/CHUNK_SIZE);
+  if(cx===lastChunkX && cz===lastChunkZ) return;
+  lastChunkX=cx; lastChunkZ=cz;
+
+  var toLoad = [];
+  for(var dx=-CHUNK_R;dx<=CHUNK_R;dx++) for(var dz=-CHUNK_R;dz<=CHUNK_R;dz++){
+    toLoad.push([cx+dx, cz+dz]);
+  }
+
+  // 卸载远处区块
+  var chunkKeys = Object.keys(chunks);
+  for(var i=0;i<chunkKeys.length;i++){
+    var ck=chunkKeys[i];
+    var parts=ck.split(',');
+    var ccx=parseInt(parts[0]), ccz=parseInt(parts[1]);
+    if(Math.abs(ccx-cx)>CHUNK_R+1 || Math.abs(ccz-cz)>CHUNK_R+1) removeChunk(ccx,ccz);
+  }
+  // 加载新区块
+  for(var i=0;i<toLoad.length;i++){
+    generateChunk(toLoad[i][0],toLoad[i][1]);
+  }
+}
+
+// ---- 射线检测 ----
+var raycaster = new THREE.Raycaster();
+function rayBlock(maxDist){
+  raycaster.setFromCamera(new THREE.Vector2(0,0), camera);
+  var allMeshes = [];
+  var chunkKeys = Object.keys(chunks);
+  for(var i=0;i<chunkKeys.length;i++){
+    var children = chunks[chunkKeys[i]].mesh.children;
+    for(var j=0;j<children.length;j++) allMeshes.push(children[j]);
+  }
+  var hits = raycaster.intersectObjects(allMeshes, false);
+  if(hits.length && hits[0].distance <= maxDist) return hits[0];
+  return null;
+}
+
+function getAdjacentPos(hit){
+  var n = hit.face.normal.clone().applyQuaternion(hit.object.quaternion).round();
+  return {
+    x: hit.object.userData.gx + n.x,
+    y: hit.object.userData.gy + n.y,
+    z: hit.object.userData.gz + n.z
+  };
+}
+
+// ---- AABB 碰撞 ----
+// py = 玩家脚底 y 坐标
+function aabbOverlap(px,py,pz, bx,by,bz){
+  var hw=P_W/2, hd=P_D/2;
+  return px+hw>bx && px-hw<bx+1 &&
+         py>by && py-P_H<by+1 &&
+         pz+hd>bz && pz-hd<bz+1;
+}
+
+// ---- 掉落物系统 ----
+var dropMeshes = [];
+function spawnDrop(x,y,z, type){
+  var def = BLOCK_DEFS[type];
+  var mat = new THREE.MeshLambertMaterial({color:def.color, transparent:!!def.transparent, opacity:def.transparent?0.7:1});
+  var mesh = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.3,0.3), mat);
+  mesh.position.set(x*BLOCK_SIZE, y*BLOCK_SIZE+0.5, z*BLOCK_SIZE);
+  mesh.userData = {vy:3, life:0, type:type};
+  scene.add(mesh);
+  dropMeshes.push(mesh);
+}
+
+function updateDrops(dt){
+  for(var i=dropMeshes.length-1;i>=0;i--){
+    var d=dropMeshes[i];
+    d.userData.vy += GRAVITY*dt*0.5;
+    d.position.y += d.userData.vy*dt;
+    d.rotation.y += dt*3;
+    d.rotation.x += dt*2;
+    d.userData.life += dt;
+    if(d.position.y<0 || d.userData.life>8){
+      scene.remove(d); d.geometry.dispose(); d.material.dispose();
+      dropMeshes.splice(i,1);
+    }
+  }
+}
+
+// ---- 方块放置/破坏 ----
+function removeBlock(gx,gy,gz){
+  var k=bKey(gx,gy,gz);
+  if(!blockSet[k]) return;
+  var type = blockSet[k].type;
+  delete blockSet[k];
+
+  var chunkKeys = Object.keys(chunks);
+  for(var i=0;i<chunkKeys.length;i++){
+    var chunk=chunks[chunkKeys[i]];
+    for(var j=chunk.mesh.children.length-1;j>=0;j--){
+      var m=chunk.mesh.children[j];
+      if(m.userData.gx===gx&&m.userData.gy===gy&&m.userData.gz===gz){
+        chunk.mesh.remove(m);
+        var si=chunk.solids.indexOf(m); if(si>=0) chunk.solids.splice(si,1);
+        m.geometry.dispose(); m.material.dispose();
+        break;
+      }
+    }
+  }
+  spawnDrop(gx,gy,gz,type);
+}
+
+function addBlock(gx,gy,gz, type){
+  var k=bKey(gx,gy,gz);
+  if(blockSet[k]) return false;
+  blockSet[k]={type:type};
+
+  var def = BLOCK_DEFS[type];
+  var mat;
+  if(def.transparent){
+    mat=new THREE.MeshLambertMaterial({color:def.color,transparent:true,opacity:0.55,side:THREE.DoubleSide});
+  } else {
+    mat=new THREE.MeshLambertMaterial({color:def.color});
+  }
+  var mesh=new THREE.Mesh(new THREE.BoxGeometry(1,1,1), mat);
+  mesh.position.set(gx,gy,gz);
+  mesh.userData={gx:gx,gy:gy,gz:gz,type:type};
+  mesh.receiveShadow=true;
+
+  var ccx=Math.floor(gx/CHUNK_SIZE), ccz=Math.floor(gz/CHUNK_SIZE);
+  var ck=ccx+','+ccz;
+  if(!chunks[ck]) generateChunk(ccx,ccz);
+  chunks[ck].mesh.add(mesh);
+  if(!def.transparent) chunks[ck].solids.push(mesh);
+  return true;
+}
+
+// ---- 挖掘系统 ----
+var mining = false, mineTarget = null, mineTimer = 0, mineDuration = 0;
+var mineProgEl = document.getElementById('mine-progress');
+var mineCanvas = document.getElementById('mine-canvas');
+var mineCtx = mineCanvas.getContext('2d');
+
+function startMining(hit){
+  if(!hit) return;
+  var def = BLOCK_DEFS[hit.object.userData.type];
+  mining = true;
+  mineTarget = hit;
+  mineDuration = def.hardness;
+  mineTimer = 0;
+  mineProgEl.style.display='block';
+}
+function stopMining(){
+  mining=false; mineTarget=null; mineTimer=0;
+  mineProgEl.style.display='none';
+}
+function updateMining(dt){
+  if(!mining) return;
+  mineTimer+=dt;
+  var pct = Math.min(mineTimer/mineDuration, 1);
+  mineCtx.clearRect(0,0,64,64);
+  mineCtx.beginPath();
+  mineCtx.arc(32,32,28,0,Math.PI*2);
+  mineCtx.strokeStyle='rgba(255,255,255,0.2)'; mineCtx.lineWidth=5; mineCtx.stroke();
+  mineCtx.beginPath();
+  mineCtx.arc(32,32,28,-Math.PI/2, -Math.PI/2+pct*Math.PI*2);
+  mineCtx.strokeStyle='#fff'; mineCtx.lineWidth=5; mineCtx.lineCap='round'; mineCtx.stroke();
+  if(pct>=1){
+    var h = mineTarget;
+    if(h && h.object){
+      var gx=h.object.userData.gx, gy=h.object.userData.gy, gz=h.object.userData.gz;
+      var type = h.object.userData.type;
+      var item = hotbarItem(selectedSlot);
+      if(item && item.id===type && item.count<64) item.count++;
+      else if(!item) setHotbarItem(selectedSlot, {id:type, count:1});
+      removeBlock(gx,gy,gz);
+    }
+    stopMining();
+  }
+}
+
+// ---- 输入 ----
+var keys = {};
+var mouseDown = {left:false, right:false};
+document.addEventListener('keydown', function(e){
+  keys[e.code]=true;
+  if(e.key>='1'&&e.key<='9') selectSlot(parseInt(e.key)-1);
+  if(e.key==='0') selectSlot(9);
+  if(e.code==='KeyE') toggleInventory();
+});
+document.addEventListener('keyup', function(e){ keys[e.code]=false; });
+document.addEventListener('mousedown', function(e){
+  if(e.button===0) mouseDown.left=true;
+  if(e.button===2) mouseDown.right=true;
+});
+document.addEventListener('mouseup', function(e){
+  if(e.button===0) mouseDown.left=false;
+  if(e.button===2) mouseDown.right=false;
+  stopMining();
+});
+document.addEventListener('contextmenu', function(e){e.preventDefault();});
+
+// ---- 触屏摇杆（固定位置） ----
+var joyBase=document.getElementById('joystick-base');
+var joyThumb=document.getElementById('joystick-thumb');
+var joyActive=false, joyTouchId=null;
+var joyCenterX=0, joyCenterY=0;
+var joyVec={x:0,z:0};
+
+document.addEventListener('touchstart', function(e){
+  e.preventDefault();
+  for(var i=0;i<e.changedTouches.length;i++){
+    var t=e.changedTouches[i];
+    // 判断是否在左侧摇杆区域
+    if(t.clientX < innerWidth*0.45 && t.clientY > innerHeight*0.35){
+      if(!joyActive){
+        joyActive=true; joyTouchId=t.identifier;
+        var rect=joyBase.getBoundingClientRect();
+        joyCenterX=rect.left+rect.width/2;
+        joyCenterY=rect.top+rect.height/2;
+      }
+    }
+  }
+},{passive:false});
+
+document.addEventListener('touchmove', function(e){
+  e.preventDefault();
+  for(var i=0;i<e.changedTouches.length;i++){
+    var t=e.changedTouches[i];
+    if(t.identifier===joyTouchId){
+      var dx=t.clientX-joyCenterX, dy=t.clientY-joyCenterY;
+      var dist=Math.hypot(dx,dy);
+      var maxR=40;
+      var clamp=dist>maxR?(maxR/dist):1;
+      var tx=joyCenterX+dx*clamp, ty=joyCenterY+dy*clamp;
+      joyThumb.style.left=tx+'px'; joyThumb.style.top=ty+'px';
+      joyVec={x:dx*clamp/maxR, z:dy*clamp/maxR};
+    }
+  }
+},{passive:false});
+
+document.addEventListener('touchend', function(e){
+  e.preventDefault();
+  for(var i=0;i<e.changedTouches.length;i++){
+    var t=e.changedTouches[i];
+    if(t.identifier===joyTouchId){
+      joyActive=false; joyTouchId=null;
+      joyThumb.style.left=joyCenterX+'px'; joyThumb.style.top=joyCenterY+'px';
+      joyVec={x:0,z:0};
+    }
+  }
+},{passive:false});
+
+// 右侧触屏转向
+var rightTouchActive=false, rightTouchId=null, lastRightX=0, lastRightY=0;
+
+document.addEventListener('touchstart', function(e){
+  for(var i=0;i<e.changedTouches.length;i++){
+    var t=e.changedTouches[i];
+    if(t.clientX >= innerWidth*0.45 && t.clientX > innerWidth/2){
+      if(!rightTouchActive){
+        rightTouchActive=true; rightTouchId=t.identifier;
+        lastRightX=t.clientX; lastRightY=t.clientY;
+      }
+    }
+  }
+},{passive:true});
+
+document.addEventListener('touchmove', function(e){
+  for(var i=0;i<e.changedTouches.length;i++){
+    var t=e.changedTouches[i];
+    if(t.identifier===rightTouchId){
+      var dx=t.clientX-lastRightX, dy=t.clientY-lastRightY;
+      yaw.rotation.y -= dx*0.005;
+      pitch.rotation.x -= dy*0.005;
+      pitch.rotation.x = Math.max(-Math.PI/2, Math.min(Math.PI/2, pitch.rotation.x));
+      lastRightX=t.clientX; lastRightY=t.clientY;
+      e.preventDefault();
+    }
+  }
+},{passive:false});
+
+document.addEventListener('touchend', function(e){
+  for(var i=0;i<e.changedTouches.length;i++){
+    var t=e.changedTouches[i];
+    if(t.identifier===rightTouchId){
+      rightTouchActive=false; rightTouchId=null;
+    }
+  }
+},{passive:true});
+
+// ---- 按钮 ----
+var btnMine=document.getElementById('btn-mine');
+var btnPlace=document.getElementById('btn-place');
+var btnJump=document.getElementById('btn-jump');
+var btnSneak=document.getElementById('btn-sneak');
+var btnInv=document.getElementById('btn-inv');
+var btnMineActive=false, btnPlaceActive=false, btnSneakActive=false;
+
+function bindBtn(el, onStart, onEnd){
+  el.addEventListener('touchstart', function(e){e.preventDefault(); onStart();},{passive:false});
+  el.addEventListener('touchend', function(e){e.preventDefault(); onEnd();},{passive:false});
+  el.addEventListener('mousedown', onStart);
+  el.addEventListener('mouseup', onEnd);
+  el.addEventListener('mouseleave', onEnd);
+}
+bindBtn(btnMine, function(){ btnMineActive=true; btnMine.classList.add('pressed'); },
+  function(){ btnMineActive=false; btnMine.classList.remove('pressed'); });
+bindBtn(btnPlace, function(){ btnPlaceActive=true; btnPlace.classList.add('pressed'); },
+  function(){ btnPlaceActive=false; btnPlace.classList.remove('pressed'); });
+bindBtn(btnJump, function(){ keys['Space']=true; },
+  function(){ keys['Space']=false; });
+bindBtn(btnSneak, function(){ btnSneakActive=true; btnSneak.classList.add('pressed'); keys['ShiftLeft']=true; },
+  function(){ btnSneakActive=false; btnSneak.classList.remove('pressed'); keys['ShiftLeft']=false; });
+bindBtn(btnInv, function(){ toggleInventory(); }, function(){});
+
+// ---- 快捷栏 UI ----
+var hotbarEl = document.getElementById('hotbar');
+function renderHotbar(){
+  hotbarEl.innerHTML='';
+  for(var i=0;i<9;i++){
+    var slot=document.createElement('div');
+    slot.className='slot'+(i===selectedSlot?' sel':'');
+    var item=hotbarItem(i);
+    if(item!==null){
+      var def=BLOCK_DEFS[item.id];
+      slot.style.background=def.transparent?'rgba(100,180,255,0.3)':'rgba(100,100,100,0.5)';
+      slot.innerHTML='<div style="color:#fff;font-size:9px">'+def.name+'</div>'
+        +'<span class="count">'+item.count+'</span>';
+    }
+    (function(idx){
+      slot.addEventListener('click', function(){ selectSlot(idx); });
+    })(i);
+    hotbarEl.appendChild(slot);
+  }
+}
+function selectSlot(i){
+  selectedSlot=Math.max(0,Math.min(8,i));
+  renderHotbar();
+}
+
+// ---- 背包 UI ----
+var invOverlay=document.getElementById('inventory-overlay');
+var invGrid=document.getElementById('inv-grid');
+var invOpen=false;
+function toggleInventory(){
+  invOpen=!invOpen;
+  invOverlay.style.display=invOpen?'flex':'none';
+  if(invOpen) renderInventory();
+}
+function renderInventory(){
+  invGrid.innerHTML='';
+  for(var i=0;i<36;i++){
+    var slot=document.createElement('div');
+    slot.className='inv-slot';
+    var item=inventory[i];
+    if(item!==null){
+      var def=BLOCK_DEFS[item.id];
+      slot.style.background=def.transparent?'rgba(100,180,255,0.3)':'rgba(80,80,80,0.6)';
+      slot.innerHTML='<span class="count">'+def.name+' ×'+item.count+'</span>';
+    }
+    (function(idx){
+      slot.addEventListener('click', function(){ invSlotClick(idx); });
+    })(i);
+    invGrid.appendChild(slot);
+  }
+}
+function invSlotClick(i){
+  if(i<9) return;
+  var item=inventory[i];
+  if(item){
+    for(var s=0;s<9;s++){
+      if(!hotbarItem(s)){ setHotbarItem(s, item); inventory[i]=null; break; }
+    }
+    for(var s=0;s<9;s++){
+      var hs=hotbarItem(s);
+      if(hs&&hs.id===item.id&&hs.count<64){
+        var space=64-hs.count;
+        var take=Math.min(space,item.count);
+        hs.count+=take; item.count-=take;
+        if(item.count<=0) inventory[i]=null;
+        break;
+      }
+    }
+  }
+  renderInventory(); renderHotbar();
+}
+
+// ---- 保存/加载 ----
+function saveWorld(){
+  try {
+    var data = {
+      version:5, seed:42, time:worldTime,
+      player:{x:yaw.position.x,y:yaw.position.y,z:yaw.position.z,
+              yaw:yaw.rotation.y,pitch:pitch.rotation.x},
+      health:health,hunger:hunger,selectedSlot:selectedSlot,inventory:inventory,
+      blocks: blockSet
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch(e){}
+}
+function loadWorld(){
+  try {
+    var raw=localStorage.getItem(SAVE_KEY);
+    if(!raw) return false;
+    var data=JSON.parse(raw);
+    if(data.version!==5) return false;
+    yaw.position.set(data.player.x, data.player.y, data.player.z);
+    yaw.rotation.y=data.player.yaw; pitch.rotation.x=data.player.pitch;
+    health=data.health; hunger=data.hunger; selectedSlot=data.selectedSlot||0;
+    for(var i=0;i<36;i++) inventory[i]=data.inventory[i]||null;
+    var blockKeys = Object.keys(data.blocks);
+    for(var i=0;i<blockKeys.length;i++){
+      blockSet[blockKeys[i]]=data.blocks[blockKeys[i]];
+    }
+    return true;
+  } catch(e){ return false; }
+}
+function resetWorld(){
+  localStorage.removeItem(SAVE_KEY);
+  location.reload();
+}
+
+// ---- 昼夜循环 ----
+var worldTime = 0;
+var DAY_CYCLE = 180;
+
+function updateDayNight(dt){
+  worldTime = (worldTime + dt/DAY_CYCLE) % 1;
+  var sunAngle = worldTime * Math.PI * 2 - Math.PI/2;
+  sunLight.position.set(Math.cos(sunAngle)*60, Math.sin(sunAngle)*50+10, 20);
+
+  var t = Math.sin(worldTime*Math.PI);
+  var skyR = Math.floor(0x10 + (0x87-0x10)*t);
+  var skyG = Math.floor(0x10 + (0xCE-0x10)*t);
+  var skyB = Math.floor(0x30 + (0xEB-0x30)*t);
+  scene.background.setRGB(skyR/255, skyG/255, skyB/255);
+
+  var amb = 0.15 + 0.45*t;
+  ambientLight.intensity = amb;
+  sunLight.intensity = 0.2 + 0.8*t;
+
+  scene.fog.color.copy(scene.background);
+  scene.fog.far = 30 + 90*t;
+
+  var hour = Math.floor(worldTime*24);
+  var min = Math.floor((worldTime*24-hour)*60);
+  var timeStr = (hour<10?'0':'')+hour+':'+(min<10?'0':'')+min;
+  var phase = t>0.7?'☀ 白天':t>0.3?'🌅 黄昏':'🌙 夜晚';
+  document.getElementById('time-indicator').textContent = phase+' '+timeStr;
+}
+
+// ---- 主循环 ----
+var velY=0, onGround=false, prevTime=performance.now();
+var saveTimer=0;
+
+function animate(){
+  requestAnimationFrame(animate);
+  var now=performance.now();
+  var dt=Math.min((now-prevTime)/1000, 0.05);
+  prevTime=now;
+
+  updateDayNight(dt);
+
+  // 移动
+  var obj = yaw.position;
+  var fwd = new THREE.Vector3();
+  camera.getWorldDirection(fwd);
+  fwd.y=0; fwd.normalize();
+  var right = new THREE.Vector3().crossVectors(camera.up, fwd).normalize();
+
+  var mx=0, mz=0;
+  if(pointerLocked){
+    if(keys['KeyD']) mx+=1; if(keys['KeyA']) mx-=1;
+    if(keys['KeyW']) mz+=1; if(keys['KeyS']) mz-=1;
+  }
+  if(joyActive){
+    mx+=joyVec.x; mz+=joyVec.z;
+  }
+
+  var len=Math.hypot(mx,mz);
+  if(len>0){ mx/=len; mz/=len; }
+
+  var spd = keys['ShiftLeft']||btnSneakActive ? SNEAK_SPD : MOVE_SPD;
+  var dx = (fwd.x*mx + right.x*mz)*spd*dt;
+  var dz = (fwd.z*mx + right.z*mz)*spd*dt;
+
+  // 碰撞 X
+  var nx=obj.x+dx;
+  var hitX=false;
+  var chunkKeys = Object.keys(chunks);
+  for(var i=0;i<chunkKeys.length;i++){
+    var solids = chunks[chunkKeys[i]].solids;
+    for(var j=0;j<solids.length;j++){
+      if(aabbOverlap(nx, obj.y-EYE_H, obj.z, solids[j].userData.gx, solids[j].userData.gy, solids[j].userData.gz)){hitX=true;break;}
+    }
+    if(hitX) break;
+  }
+  if(!hitX) obj.x=nx;
+
+  // 碰撞 Z
+  var nz=obj.z+dz;
+  var hitZ=false;
+  for(var i=0;i<chunkKeys.length;i++){
+    var solids = chunks[chunkKeys[i]].solids;
+    for(var j=0;j<solids.length;j++){
+      if(aabbOverlap(obj.x, obj.y-EYE_H, nz, solids[j].userData.gx, solids[j].userData.gy, solids[j].userData.gz)){hitZ=true;break;}
+    }
+    if(hitZ) break;
+  }
+  if(!hitZ) obj.z=nz;
+
+  // 重力 & 地面检测
+  onGround=false;
+  for(var i=0;i<chunkKeys.length;i++){
+    var solids = chunks[chunkKeys[i]].solids;
+    for(var j=0;j<solids.length;j++){
+      if(aabbOverlap(obj.x, obj.y-EYE_H-0.08, obj.z, solids[j].userData.gx, solids[j].userData.gy, solids[j].userData.gz)){onGround=true;break;}
+    }
+    if(onGround) break;
+  }
+  if(onGround&&velY<0) velY=0;
+  else velY+=GRAVITY*dt;
+  if((keys['Space']===true)&&onGround) velY=JUMP_V;
+
+  var ny=obj.y+velY*dt;
+  var hitY=false;
+  for(var i=0;i<chunkKeys.length;i++){
+    var solids = chunks[chunkKeys[i]].solids;
+    for(var j=0;j<solids.length;j++){
+      if(aabbOverlap(obj.x, ny-EYE_H, obj.z, solids[j].userData.gx, solids[j].userData.gy, solids[j].userData.gz)){
+        hitY=true; if(velY<0) onGround=true; velY=0; break;
+      }
+    }
+    if(hitY) break;
+  }
+  if(!hitY) obj.y=ny;
+
+  // 挖掘
+  if(mouseDown.left || btnMineActive){
+    if(!mining){
+      var hit=rayBlock(6);
+      if(hit) startMining(hit);
+    }
+  } else {
+    stopMining();
+  }
+  updateMining(dt);
+
+  // 放置
+  if((mouseDown.right || btnPlaceActive) && !mining){
+    var hit=rayBlock(6);
+    if(hit){
+      var p=getAdjacentPos(hit);
+      var item=hotbarItem(selectedSlot);
+      if(item && item.count>0 && !aabbOverlap(obj.x,obj.y-EYE_H,obj.z,p.x,p.y,p.z)){
+        if(addBlock(p.x,p.y,p.z, item.id)){
+          item.count--;
+          if(item.count<=0) setHotbarItem(selectedSlot, null);
+          renderHotbar();
+        }
+      }
+    }
+    mouseDown.right=false; btnPlaceActive=false;
+  }
+
+  // 掉落物
+  updateDrops(dt);
+
+  // 区块
+  updateChunks();
+
+  // 自动存档（每 ~5 秒）
+  saveTimer+=dt;
+  if(saveTimer>=5){ saveTimer=0; saveWorld(); }
+
+  // 饥饿 & 生命
+  hunger = Math.max(0, hunger - dt*0.05);
+  if(hunger<=0 && health>0){
+    health = Math.max(0, health - dt*0.5);
+  }
+  if(health<=0){
+    health=20; hunger=20;
+    obj.x=0; obj.y=5+EYE_H; obj.z=5;
+    velY=0;
+  }
+
+  // HUD
+  document.getElementById('health-fill').style.width=(health/maxHealth*100)+'%';
+  document.getElementById('health-text').textContent='❤ '+Math.ceil(health)+'/'+maxHealth;
+  document.getElementById('hunger-fill').style.width=(hunger/maxHunger*100)+'%';
+
+  // 调试
+  var chunkCount=0; var ck2=Object.keys(chunks); for(var i=0;i<ck2.length;i++) chunkCount++;
+  var blockCount=0; var bk=Object.keys(blockSet); for(var i=0;i<bk.length;i++) blockCount++;
+  document.getElementById('debug').textContent=
+    'FPS:'+Math.round(1/dt)+' | 区块:'+chunkCount+' | 方块:'+blockCount+
+    ' | 坐标:'+Math.round(obj.x)+','+Math.round(obj.y-EYE_H)+','+Math.round(obj.z);
+
+  renderer.render(scene, camera);
+}
+
+// ---- 启动 ----
+var loaded = loadWorld();
+updateChunks();
+renderHotbar();
+
+// 如果没有存档，生成初始平台
+var hasAnyBlock=false;
+var bk2=Object.keys(blockSet);
+for(var i=0;i<bk2.length;i++){hasAnyBlock=true;break;}
+if(!hasAnyBlock){
+  for(var x=-3;x<=3;x++) for(var z=-3;z<=3;z++){
+    blockSet[bKey(x,0,z)]={type:0};
+    blockSet[bKey(x,-1,z)]={type:1};
+  }
+  for(var dx=-1;dx<=1;dx++) for(var dz=-1;dz<=1;dz++){
+    generateChunk(dx,dz);
+  }
+}
+
+if(!loaded){
+  yaw.position.set(0, 5+EYE_H, 5);
+}
+
+animate();
+
+showTip('🎮 WASD移动 | 鼠标转向 | 左键挖 右键放 | 1-9选方块 | E打开背包');
+function showTip(t){
+  var el=document.getElementById('tip');
+  el.textContent=t; el.style.display='block';
+  setTimeout(function(){el.style.display='none';}, 4000);
+}
+</script>
+</body>
+</html>

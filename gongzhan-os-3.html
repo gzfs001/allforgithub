@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiR29uZ3poYW4gT1MiLCJzaG9ydF9uYW1lIjoiR09TIiwiZGlzcGxheSI6InN0YW5kYWxvbmUiLCJiYWNrZ3JvdW5kX2NvbG9yIjoiIzBmMTcyYSJ9">
+<title>Gongzhan OS</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;font-family:'Segoe UI','Microsoft YaHei',sans-serif;background:#0a192f;color:#fff;font-size:16px}
+.lock-screen{position:fixed;inset:0;background:linear-gradient(180deg,#0f172a,#1e293b,#0f172a);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity .5s;padding:20px}
+.lock-screen.hidden{opacity:0;pointer-events:none}
+.lock-time{font-size:clamp(48px,14vw,88px);font-weight:100;letter-spacing:-3px;cursor:pointer;user-select:none;text-align:center}
+.lock-date{font-size:clamp(14px,4vw,20px);color:rgba(255,255,255,.7);margin-top:6px}
+.lock-hint{margin-top:30px;font-size:clamp(12px,3.5vw,14px);color:rgba(255,255,255,.45);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:.4}50%{opacity:.8}}
+.pin-panel{position:absolute;bottom:0;left:0;width:100%;background:rgba(15,23,42,.97);padding:20px 16px 28px;transform:translateY(100%);transition:transform .3s}
+.pin-panel.show{transform:translateY(0)}
+.pin-display{display:flex;justify-content:center;gap:10px;margin-bottom:14px}
+.pin-dot{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:transparent;transition:.12s}
+.pin-dot.filled{background:#3b82f6;border-color:#3b82f6}
+.pin-keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:300px;margin:0 auto}
+.pin-key{height:52px;border:none;border-radius:26px;background:rgba(255,255,255,.09);color:#fff;font-size:22px;cursor:pointer;transition:.1s;user-select:none;-webkit-user-select:none}
+.pin-key:active{background:rgba(255,255,255,.22);transform:scale(.93)}
+.pin-key.fn{font-size:13px;color:rgba(255,255,255,.5)}
+.pin-err{text-align:center;color:#ef4444;font-size:13px;min-height:18px}
+#desktop{position:fixed;inset:0;display:none;background:linear-gradient(135deg,#0060a8 0%,#1e1b4b 100%)}
+#desktop.active{display:block}
+.desk-icons{position:absolute;top:max(60px,env(safe-area-inset-top,20px));left:12px;display:flex;flex-direction:column;gap:6px;z-index:100}
+.desk-icon{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:8px;cursor:pointer;transition:.12s}
+.desk-icon:hover,.desk-icon:active{background:rgba(255,255,255,.13)}
+.desk-icon .di-img{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.desk-icon .di-label{font-size:11px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);white-space:nowrap}
+.taskbar{position:fixed;bottom:0;left:0;width:100%;height:46px;background:rgba(32,32,32,.88);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid rgba(255,255,255,.08);display:flex;align-items:center;padding:0 6px;gap:2px;z-index:500}
+.tb-btn{width:36px;height:36px;border:none;background:transparent;border-radius:8px;color:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.12s;flex-shrink:0}
+.tb-btn:hover{background:rgba(255,255,255,.1)}
+.tb-btn.start svg{width:20px;height:20px;pointer-events:none}
+.tb-search{flex:1;max-width:200px;margin:0 2px;height:28px;border-radius:6px;border:none;background:rgba(255,255,255,.08);color:#ccc;font-size:12px;padding:0 8px;outline:none;cursor:pointer;min-width:0}
+.tb-search::placeholder{color:#888;font-size:11px}
+.tb-sep{width:1px;height:20px;background:rgba(255,255,255,.1);margin:0 1px;flex-shrink:0}
+.tb-app{position:relative;font-size:14px;min-width:28px;justify-content:center}
+.tb-app::after{content:'';position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:14px;height:2px;background:transparent;border-radius:1px;transition:.15s}
+.tb-app.active::after{background:#60a5fa}
+.tb-tray{display:flex;align-items:center;gap:4px;margin-left:auto;font-size:11px;color:#ccc;padding-left:4px;flex-shrink:0}
+.tb-time{text-align:right;line-height:1.2;cursor:default}
+.tb-time .t{font-size:12px;font-weight:500}
+.tb-time .d{font-size:10px;opacity:.8}
+.start-menu{position:fixed;bottom:50px;left:50%;transform:translateX(-50%) scale(.92);opacity:0;pointer-events:none;transition:all .18s cubic-bezier(.4,0,.2,1);z-index:600;width:90%;max-width:440px}
+.start-menu.show{transform:translateX(-50%) scale(1);opacity:1;pointer-events:auto}
+.sm-box{width:100%;background:rgba(40,40,45,.95);backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);border-radius:14px;border:1px solid rgba(255,255,255,.08);padding:12px;color:#fff;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.sm-search{width:100%;padding:8px 12px;border-radius:8px;border:none;background:rgba(255,255,255,.08);color:#fff;font-size:14px;margin-bottom:10px;outline:none}
+.sm-search::placeholder{color:#888}
+.sm-section{font-size:10px;color:#999;margin:4px 0 6px;text-transform:uppercase;letter-spacing:.5px}
+.sm-apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:4px}
+.sm-app{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:8px;cursor:pointer;transition:.12s}
+.sm-app:hover,.sm-app:active{background:rgba(255,255,255,.1)}
+.sm-app .sa-img{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.sm-app .sa-label{font-size:10px;color:#ddd;text-align:center;max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-minimized{display:none;border-top:1px solid rgba(255,255,255,.06);padding-top:6px;margin-top:4px}
+.sm-minimized-title{font-size:10px;color:#888;margin-bottom:4px;padding:0 4px}
+.sm-min-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer;transition:.12s}
+.sm-min-item:hover,.sm-min-item:active{background:rgba(255,255,255,.1)}
+.sm-min-item .sm-min-icon{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.sm-min-item .sm-min-label{font-size:12px;color:#ddd;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-pinned{border-top:1px solid rgba(255,255,255,.06);padding-top:8px;margin-top:4px}
+.sm-recent{font-size:12px;color:#aaa;padding:4px 0}
+.sm-power{display:flex;justify-content:flex-end;margin-top:8px;gap:6px}
+.sm-power button{background:rgba(255,255,255,.06);border:none;color:#ccc;font-size:18px;width:32px;height:32px;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.12s}
+.sm-power button:hover{background:rgba(255,255,255,.14)}
+.search-panel{position:fixed;bottom:50px;left:50%;transform:translateX(-50%) scale(.95);opacity:0;pointer-events:none;transition:all .18s;z-index:590;width:90%;max-width:460px}
+.search-panel.show{transform:translateX(-50%) scale(1);opacity:1;pointer-events:auto}
+.sp-box{width:100%;background:rgba(40,40,45,.95);backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);border-radius:14px;padding:12px;border:1px solid rgba(255,255,255,.08);box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.sp-input{width:100%;padding:8px 12px;border-radius:8px;border:none;background:rgba(255,255,255,.08);color:#fff;font-size:14px;outline:none}
+.sp-input::placeholder{color:#888}
+.sp-res{margin-top:10px;max-height:200px;overflow-y:auto}
+.sp-item{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;cursor:pointer;transition:.12s}
+.sp-item:hover{background:rgba(255,255,255,.08)}
+.sp-item .si-img{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:16px;background:linear-gradient(135deg,#6366f1,#8b5cf6)}
+.sp-item .si-name{font-size:13px;color:#ddd}
+.win-window{position:fixed;top:0;left:0;width:100%;height:100%;background:#1e1e1e;border-radius:0;overflow:hidden;z-index:400;display:none;flex-direction:column}
+.win-window.show{display:flex}
+.win-window.maximized{top:0!important;left:0!important;width:100%!important;height:100%!important;border-radius:0!important}
+.win-titlebar{display:flex;align-items:center;background:#2d2d30;padding:0 10px;height:40px;gap:6px;cursor:grab;user-select:none;-webkit-user-select:none}
+.win-titlebar:active{cursor:grabbing}
+.win-ctrl{width:14px;height:14px;border-radius:50%;border:none;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;font-size:9px;transition:.12s}
+.win-ctrl.close{background:#e74c3c}
+.win-ctrl.min{background:#f1c40f}
+.win-ctrl.max{background:#2ecc71}
+.win-ctrl:hover{filter:brightness(1.2)}
+.win-title{flex:1;font-size:13px;color:#ccc;margin-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.win-body{display:flex;flex-direction:column;overflow:hidden;background:#f5f5f5;color:#212529;flex:1;min-height:0}
+.calc-display{background:#16213e;color:#fff;padding:14px;font-size:clamp(24px,8vw,30px);text-align:right;min-height:62px;display:flex;align-items:flex-end;justify-content:flex-end;flex-shrink:0}
+.calc-keys{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;flex:1;overflow:auto}
+.c-key{border:none;border-radius:6px;font-size:clamp(14px,5vw,18px);cursor:pointer;background:#0f3460;color:#fff;transition:.08s}
+.c-key:active{background:#e94560}
+.c-key.op{background:#e94560;font-weight:bold}
+.c-key.fn{background:#53354a}
+.c-key.zero{grid-column:span 2}
+.sw-body{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#212529;padding:20px}
+.sw-t{font-size:clamp(32px,10vw,42px);font-weight:200;letter-spacing:-1px;margin-bottom:14px}
+.sw-btns{display:flex;gap:12px}
+.sw-b{padding:8px 22px;border:none;border-radius:20px;font-size:14px;font-weight:600;cursor:pointer;transition:.12s}
+.sw-b.go{background:#3b82f6;color:#fff}.sw-b.rst{background:#e5e7eb;color:#333}
+.cal-box{padding:14px;height:100%;overflow:auto}
+.cal-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.cal-hd button{border:none;background:#eee;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:14px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.cal-grid .cd-head{font-size:11px;color:#888;padding:4px 0}
+.cal-grid .cd-day{padding:6px 0;border-radius:6px;cursor:pointer;font-size:13px;transition:.1s}
+.cal-grid .cd-day:hover{background:#e0e7ff}
+.cal-grid .cd-day.today{background:#3b82f6;color:#fff}
+.cal-grid .cd-day.other{color:#ccc}
+.browser-bar{display:flex;gap:4px;padding:6px 8px;background:#fff;border-bottom:1px solid #ddd;flex-shrink:0}
+.browser-bar input{flex:1;padding:5px 10px;border:1px solid #ddd;border-radius:6px;font-size:13px;outline:none;min-width:0}
+.browser-bar button{padding:5px 12px;border:none;border-radius:6px;background:#3b82f6;color:#fff;cursor:pointer;font-size:13px;flex-shrink:0}
+.browser-frame{flex:1;position:relative;min-height:0}
+.browser-frame iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:none}
+.rb-body{padding:20px;color:#666;text-align:center;font-size:14px}
+.settings-list{list-style:none;height:100%;overflow:auto;-webkit-overflow-scrolling:touch}
+.settings-group{margin-bottom:8px}
+.settings-group-title{padding:12px 16px 6px;font-size:13px;color:#868e96;font-weight:500}
+.settings-item{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#fff;border-bottom:1px solid #f1f3f5;cursor:pointer;transition:background .15s}
+.settings-item:active{background:#f8f9fa}
+.settings-item .item-left{display:flex;align-items:center;gap:12px}
+.settings-item .item-icon{font-size:20px;width:28px;text-align:center}
+.settings-item .item-text{font-size:15px;color:#212529}
+.settings-item .item-arrow{color:#adb5bd;font-size:14px}
+.settings-item .item-value{font-size:13px;color:#868e96}
+.settings-back{display:flex;align-items:center;gap:8px;padding:12px 16px;background:#fff;border-bottom:1px solid #e9ecef;cursor:pointer;font-size:15px;color:#3b82f6}
+.settings-content-area{padding:16px}
+.slider-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0}
+.slider-row label{font-size:14px;color:#495057}
+.slider-row input[type=range]{width:55%;-webkit-appearance:none;height:4px;border-radius:2px;background:#dee2e6;outline:none}
+.slider-row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#3b82f6;cursor:pointer}
+.storage-circle{width:140px;height:140px;border-radius:50%;margin:0 auto 12px;position:relative;display:flex;align-items:center;justify-content:center}
+.storage-circle canvas{position:absolute;top:0;left:0}
+.storage-info{position:relative;z-index:1;text-align:center}
+.storage-used{font-size:28px;font-weight:700;color:#212529}
+.storage-label{font-size:12px;color:#868e96}
+.storage-details{margin-top:16px}
+.storage-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f1f3f5;font-size:14px}
+.storage-row .dot{width:10px;height:10px;border-radius:50%;margin-right:8px;display:inline-block}
+.storage-clean-btn{width:100%;padding:12px;border:none;border-radius:12px;background:#3b82f6;color:#fff;font-size:15px;cursor:pointer;margin-top:16px;transition:.15s}
+.storage-clean-btn:active{background:#2563eb}
+.usage-timer{text-align:center;padding:30px 0}
+.usage-timer .big-time{font-size:48px;font-weight:200;color:#212529;letter-spacing:-2px}
+.usage-timer .since{font-size:14px;color:#868e96;margin-top:8px}
+.about-center{text-align:center;padding:30px 0}
+.about-icon{font-size:48px;margin-bottom:12px}
+.about-name{font-size:20px;font-weight:600;color:#212529}
+.about-version{font-size:14px;color:#868e96;margin-top:4px}
+/* ===== 滑动删除 ===== */
+.swipe-item{position:relative;overflow:hidden;border-radius:12px;margin-bottom:8px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.swipe-bg{position:absolute;right:0;top:0;height:100%;width:80px;background:#ef4444;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:600;z-index:1;transition:transform .25s cubic-bezier(.4,0,.2,1);transform:translateX(100%)}
+.swipe-content{position:relative;z-index:2;display:flex;align-items:center;padding:12px 16px;background:#fff;transition:transform .25s cubic-bezier(.4,0,.2,1);will-change:transform}
+.swipe-item.show-del .swipe-bg{transform:translateX(0)}
+.swipe-item.show-del .swipe-content{transform:translateX(-80px)}
+.swipe-content .ami-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;margin-right:12px;background:linear-gradient(135deg,#6366f1,#8b5cf6);flex-shrink:0}
+.swipe-content .ami-info{flex:1;min-width:0}
+.swipe-content .ami-name{font-size:15px;color:#212529}
+.swipe-content .ami-type{font-size:12px;color:#868e96}
+/* ===== 商店 ===== */
+.store-search{position:sticky;top:0;z-index:10;padding:10px 14px;background:#f8f9fa;border-bottom:1px solid #e9ecef}
+.store-search input{width:100%;padding:10px 14px;border:none;border-radius:12px;background:#e9ecef;font-size:14px;color:#212529;outline:none}
+.store-search input::placeholder{color:#adb5bd}
+.store-list{display:flex;flex-direction:column;padding:0 14px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch}
+.store-app{display:flex;align-items:center;padding:12px 0;border-bottom:1px solid #f1f3f5}
+.store-app .store-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;margin-right:12px;flex-shrink:0;background:linear-gradient(135deg,#6366f1,#8b5cf6)}
+.store-app .store-info{flex:1;min-width:0}
+.store-app .store-name{font-size:15px;font-weight:500;color:#212529}
+.store-app .store-desc{font-size:12px;color:#868e96;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.store-app .store-btn{padding:6px 16px;border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;transition:.15s;flex-shrink:0}
+.store-app .store-btn.download{background:#3b82f6;color:#fff}
+.store-app .store-btn.installed{background:#e9ecef;color:#adb5bd;cursor:default}
+/* ===== 弹窗 ===== */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;display:none;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.install-modal{width:85%;max-width:340px;background:#fff;border-radius:20px;padding:24px;display:flex;flex-direction:column;align-items:center;animation:modalIn .25s ease}
+@keyframes modalIn{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
+.install-icon{font-size:48px;margin-bottom:12px}
+.install-name{font-size:18px;font-weight:600;color:#212529;margin-bottom:4px}
+.install-text{font-size:14px;color:#868e96;margin-bottom:16px}
+.install-perms{width:100%;background:#f8f9fa;border-radius:12px;padding:12px;margin-bottom:16px}
+.install-perm{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;color:#495057}
+.install-perm .perm-icon{font-size:16px}
+.install-btns{display:flex;gap:10px;width:100%}
+.install-btns button{flex:1;padding:10px;border:none;border-radius:12px;font-size:15px;font-weight:500;cursor:pointer;transition:.15s}
+.install-btns button:active{transform:scale(.97)}
+.install-btns .btn-cancel{background:#f1f3f5;color:#495057}
+.install-btns .btn-install{background:#3b82f6;color:#fff}
+.progress-wrap{width:100%;height:6px;background:#e9ecef;border-radius:3px;margin:12px 0;overflow:hidden;display:none}
+.progress-wrap .progress-bar{height:100%;width:0%;background:#3b82f6;border-radius:3px;transition:width .1s}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-thumb{background:#555;border-radius:2px}
+.toast{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.78);color:#fff;padding:8px 18px;border-radius:8px;font-size:13px;z-index:9999;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+@media(max-width:600px){
+  .desk-icons{top:max(50px,env(safe-area-inset-top,16px));left:8px;gap:4px}
+  .desk-icon .di-img{width:32px;height:32px;font-size:16px}
+  .desk-icon .di-label{font-size:10px}
+  .taskbar{height:44px;padding:0 4px;gap:1px}
+  .tb-btn{width:32px;height:32px;font-size:14px}
+  .tb-search{height:26px;font-size:11px;padding:0 6px;max-width:140px}
+  .start-menu,.search-panel{bottom:48px;width:95%}
+  .win-titlebar{height:36px}
+  .win-ctrl{width:12px;height:12px}
+  .tb-time .t{font-size:11px}
+  .tb-time .d{font-size:9px}
+}
+@media(max-width:380px){
+  .desk-icon .di-label{display:none}
+  .desk-icon{width:36px;justify-content:center}
+  .tb-search,.tb-sep{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- 锁屏 -->
+<div class="lock-screen" id="lockScreen">
+  <div class="lock-time" id="lockTime">00:00:00</div>
+  <div class="lock-date" id="lockDate">----年--月--日</div>
+  <div class="lock-hint">点击时间 → 输入解锁密码（PIN：201312）</div>
+  <div class="pin-panel" id="pinPanel">
+    <div class="pin-display" id="pinDots"><div class="pin-dot" id="pd0"></div><div class="pin-dot" id="pd1"></div><div class="pin-dot" id="pd2"></div><div class="pin-dot" id="pd3"></div><div class="pin-dot" id="pd4"></div><div class="pin-dot" id="pd5"></div></div>
+    <div class="pin-keypad" id="pinKeypad"></div>
+    <div class="pin-err" id="pinErr"></div>
+  </div>
+</div>
+
+<!-- 桌面 -->
+<div id="desktop">
+  <div class="desk-icons" id="deskIcons"></div>
+  <div id="winContainer"></div>
+  <div class="taskbar">
+    <button class="tb-btn start" id="startBtn" title="开始菜单"><svg viewBox="0 0 88 88"><rect x="6" y="6" width="34" height="34" rx="4" fill="#61c33f"/><rect x="48" y="6" width="34" height="34" rx="4" fill="#f8c83f"/><rect x="6" y="48" width="34" height="34" rx="4" fill="#3bcaff"/><rect x="48" y="48" width="34" height="34" rx="4" fill="#f24d3d"/></svg></button>
+    <input class="tb-search" placeholder="🔍 搜索" id="tbSearch" readonly>
+    <div class="tb-sep"></div>
+    <div class="tb-tray"><div class="tb-time" id="tbTime"><div class="t" id="tbClock">00:00</div><div class="d" id="tbDate">----/--/--</div></div></div>
+  </div>
+  <div class="start-menu" id="startMenu">
+    <div class="sm-box">
+      <input class="sm-search" placeholder="🔍 键入以搜索" id="smSearchInput">
+      <div class="sm-section">已固定</div>
+      <div class="sm-apps" id="smPinned"></div>
+      <div class="sm-minimized" id="smMinimized" style="display:none"><div class="sm-minimized-title">已最小化</div><div id="smMinList"></div></div>
+      <div class="sm-pinned"><div class="sm-recent">最近使用 — Gongzhan OS 16</div></div>
+      <div class="sm-power"><button title="锁屏" onclick="doLock()">🔒</button></div>
+    </div>
+  </div>
+  <div class="search-panel" id="searchPanel"><div class="sp-box"><input class="sp-input" placeholder="🔍 搜索应用…" id="spInput"><div class="sp-res" id="spRes"></div></div></div>
+</div>
+
+<!-- 安装弹窗 -->
+<div class="modal-overlay" id="installModal"><div class="install-modal">
+  <div class="install-icon" id="installIcon">📦</div>
+  <div class="install-name" id="installName">应用名称</div>
+  <div class="install-text">要安装此软件吗？</div>
+  <div class="install-perms"><div class="install-perm"><span class="perm-icon">📷</span> 访问相机</div><div class="install-perm"><span class="perm-icon">📍</span> 访问位置</div><div class="install-perm"><span class="perm-icon">💾</span> 存储空间</div></div>
+  <div class="progress-wrap" id="installProgress"><div class="progress-bar" id="installProgressBar"></div></div>
+  <div class="install-btns" id="installBtns"><button class="btn-cancel" onclick="closeInstallModal()">取消</button><button class="btn-install" onclick="startInstall()">安装</button></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== 状态 ===== */
+let installedAppsData={};
+try{installedAppsData=JSON.parse(localStorage.getItem('gz_installed')||'{}')}catch(e){}
+let language='zh',brightness=80,fontSize=16,hasPassword=true,password='201312',currentTheme='#0f172a';
+try{language=localStorage.getItem('gz_language')||'zh'}catch(e){}
+try{currentTheme=localStorage.getItem('gz_theme')||'#0f172a'}catch(e){}
+try{brightness=parseInt(localStorage.getItem('gz_brightness'))||80}catch(e){}
+try{fontSize=parseInt(localStorage.getItem('gz_fontsize'))||16}catch(e){}
+try{hasPassword=localStorage.getItem('gz_has_password')!=='false'}catch(e){}
+let pinStr='',zIdx=500,wins={},minimizedWins={};
+
+/* ===== 锁屏 PIN ===== */
+buildPad();
+document.getElementById('lockTime').addEventListener('click',()=>{document.getElementById('pinPanel').classList.add('show');document.getElementById('pinErr').textContent=''});
+function buildPad(){const k=document.getElementById('pinKeypad');k.innerHTML='';[1,2,3,4,5,6,7,8,9,'⌫',0,'确定'].forEach(x=>{const b=document.createElement('button');b.className='pin-key'+(x==='⌫'||x==='确定'?' fn':'');b.textContent=x;b.onclick=()=>handleK(x);k.appendChild(b)})}
+function handleK(k){if(k==='⌫')pinStr=pinStr.slice(0,-1);else if(k==='确定'){if(pinStr==='201312')unlock();else{pinStr='';updDots();document.getElementById('pinErr').textContent='密码错误';setTimeout(()=>document.getElementById('pinErr').textContent='',1800);return}}else if(pinStr.length<6)pinStr+=k;updDots()}
+function updDots(){for(let i=0;i<6;i++){const e=document.getElementById('pd'+i);if(e)e.className='pin-dot'+(i<pinStr.length?' filled':'')}}
+function unlock(){document.getElementById('pinPanel').classList.remove('show');document.getElementById('lockScreen').classList.add('hidden');document.getElementById('desktop').classList.add('active');showToast('欢迎 — Gongzhan OS')}
+
+/* ===== 时钟 ===== */
+function updClock(){const n=new Date(),h=String(n.getHours()).padStart(2,'0'),m=String(n.getMinutes()).padStart(2,'0'),s=String(n.getSeconds()).padStart(2,'0'),y=n.getFullYear(),mo=String(n.getMonth()+1).padStart(2,'0'),d=String(n.getDate()).padStart(2,'0'),w=['日','一','二','三','四','五','六'];if(document.getElementById('lockTime'))document.getElementById('lockTime').textContent=h+':'+m+':'+s;if(document.getElementById('lockDate'))document.getElementById('lockDate').textContent=y+'年'+mo+'月'+d+'日 星期'+w[n.getDay()];if(document.getElementById('tbClock'))document.getElementById('tbClock').textContent=h+':'+m;if(document.getElementById('tbDate'))document.getElementById('tbDate').textContent=y+'/'+mo+'/'+d}
+setInterval(updClock,1000);updClock();
+
+/* ===== 开始菜单 / 搜索 ===== */
+const startBtn=document.getElementById('startBtn'),startMenu=document.getElementById('startMenu'),searchPanel=document.getElementById('searchPanel'),tbSearch=document.getElementById('tbSearch');
+startBtn.addEventListener('click',e=>{e.stopPropagation();closeSearch();startMenu.classList.toggle('show');if(startMenu.classList.contains('show'))document.getElementById('smSearchInput').focus()});
+document.addEventListener('click',e=>{if(startMenu.classList.contains('show')&&!startMenu.contains(e.target)&&!startBtn.contains(e.target))startMenu.classList.remove('show');if(searchPanel.classList.contains('show')&&!searchPanel.contains(e.target)&&!tbSearch.contains(e.target))searchPanel.classList.remove('show')});
+tbSearch.addEventListener('click',()=>{startMenu.classList.remove('show');searchPanel.classList.add('show');document.getElementById('spInput').focus()});
+function closeSearch(){searchPanel.classList.remove('show')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){startMenu.classList.remove('show');searchPanel.classList.remove('show')}});
+
+/* ===== 桌面图标初始化 ===== */
+function initDeskIcons(){
+  const icons=[
+    {id:'calc',icon:'🧮',label:'计算器'},
+    {id:'recycle',icon:'🗑️',label:'回收站'},
+    {id:'browser',icon:'🌐',label:'浏览器'},
+    {id:'stopwatch',icon:'⏱️',label:'秒表'},
+    {id:'calendar',icon:'📅',label:'日历'},
+    {id:'settings',icon:'⚙️',label:'设置'},
+    {id:'appstore',icon:'🛒',label:'商店'}
+  ];
+  const container=document.getElementById('deskIcons');
+  container.innerHTML='';
+  icons.forEach(a=>{
+    const d=document.createElement('div');
+    d.className='desk-icon';
+    d.onclick=()=>openWin(a.id);
+    d.innerHTML=`<div class="di-img" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">${a.icon}</div><div class="di-label">${a.label}</div>`;
+    container.appendChild(d);
+  });
+  Object.keys(installedAppsData).forEach(id=>{
+    const app=installedAppsData[id];
+    const d=document.createElement('div');
+    d.className='desk-icon';
+    d.setAttribute('data-app-id',id);
+    d.onclick=()=>openWin(id);
+    d.innerHTML=`<div class="di-img" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">${app.icon}</div><div class="di-label">${app.name}</div>`;
+    container.appendChild(d);
+  });
+}
+initDeskIcons();
+
+/* ===== 开始菜单固定项 ===== */
+function initStartMenu(){
+  const items=[
+    {id:'calc',icon:'🧮',label:'计算器'},
+    {id:'browser',icon:'🌐',label:'Edge'},
+    {id:'stopwatch',icon:'⏱️',label:'秒表'},
+    {id:'calendar',icon:'📅',label:'日历'},
+    {id:'recycle',icon:'🗑️',label:'回收站'},
+    {id:'settings',icon:'⚙️',label:'设置'},
+    {id:'appstore',icon:'🛒',label:'商店'}
+  ];
+  const c=document.getElementById('smPinned');
+  c.innerHTML=items.map(a=>`
+    <div class="sm-app" onclick="openWin('${a.id}');startMenu.classList.remove('show')">
+      <div class="sa-img" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">${a.icon}</div>
+      <div class="sa-label">${a.label}</div>
+    </div>`).join('');
+}
+initStartMenu();
+
+/* ===== 窗口系统（默认400×520，拖动，最大化↔还原，关闭） ===== */
+function openWin(id){
+  startMenu.classList.remove('show');closeSearch();
+  const w=document.getElementById('win-'+id);
+  if(w){
+    w.classList.remove('maximized');w.dataset.maximized='false';
+    w.style.left=w.dataset.origLeft||'60px';w.style.top=w.dataset.origTop||'80px';
+    w.style.width=w.dataset.origWidth||'400px';w.style.height=w.dataset.origHeight||'520px';
+    renderWinContent(id);w.classList.add('show');w.style.zIndex=++zIdx;return;
+  }
+  wins[id]=true;
+  const win=document.createElement('div');
+  win.className='win-window show';win.id='win-'+id;win.style.zIndex=++zIdx;
+  win.dataset.maximized='false';
+  win.style.left='60px';win.style.top='80px';win.style.width='400px';win.style.height='520px';
+  const titles={calc:'计算器',browser:'Microsoft Edge',stopwatch:'秒表',calendar:'日历',recycle:'回收站',settings:'设置',appstore:'应用商店'};
+  win.innerHTML=`
+    <div class="win-titlebar" data-drag="${id}">
+      <button class="win-ctrl close" onclick="closeWin('${id}')"></button>
+      <button class="win-ctrl min" onclick="minimizeWin('${id}')"></button>
+      <button class="win-ctrl max" onclick="toggleMaximize('${id}')">&#x26F6;</button>
+      <span class="win-title">${titles[id]||installedAppsData[id]?.name||id}</span>
+    </div>
+    <div class="win-body" id="wb-${id}"></div>`;
+  document.getElementById('winContainer').appendChild(win);
+  makeDrag(win.querySelector('.win-titlebar'),win);
+  renderWinContent(id);
+}
+function closeWin(id){const w=document.getElementById('win-'+id);if(w){w.classList.remove('show','maximized');w.dataset.maximized='false';}}
+function minimizeWin(id){closeWin(id);}
+function toggleMaximize(id){
+  const w=document.getElementById('win-'+id);if(!w)return;
+  if(w.dataset.maximized==='true'){
+    w.dataset.maximized='false';w.classList.remove('maximized');
+    w.style.left=w.dataset.origLeft||'60px';w.style.top=w.dataset.origTop||'80px';
+    w.style.width=w.dataset.origWidth||'400px';w.style.height=w.dataset.origHeight||'520px';
+  }else{
+    w.dataset.origLeft=w.style.left||'60px';w.dataset.origTop=w.style.top||'80px';
+    w.dataset.origWidth=w.style.width||'400px';w.dataset.origHeight=w.style.height||'520px';
+    w.dataset.maximized='true';w.classList.add('maximized');
+  }
+}
+function makeDrag(bar,win){
+  let dx,dy,d=false;
+  bar.addEventListener('mousedown',e=>{if(win.dataset.maximized==='true')return;d=true;dx=e.clientX-win.offsetLeft;dy=e.clientY-win.offsetTop;win.style.zIndex=++zIdx;e.preventDefault();});
+  document.addEventListener('mousemove',e=>{if(d){win.style.left=(e.clientX-dx)+'px';win.style.top=(e.clientY-dy)+'px';}});
+  document.addEventListener('mouseup',()=>d=false);
+  bar.addEventListener('touchstart',e=>{if(win.dataset.maximized==='true')return;d=true;const t=e.touches[0];dx=t.clientX-win.offsetLeft;dy=t.clientY-win.offsetTop;win.style.zIndex=++zIdx;},{passive:true});
+  bar.addEventListener('touchmove',e=>{if(d){const t=e.touches[0];win.style.left=(t.clientX-dx)+'px';win.style.top=(t.clientY-dy)+'px';e.preventDefault();}},{passive:false});
+  bar.addEventListener('touchend',()=>d=false);
+}
+
+/* ===== 窗口内容 ===== */
+function renderWinContent(id){
+  const b=document.getElementById('wb-'+id);if(!b)return;
+  if(id==='calc'){
+    let d='0',p='',o='',r=false;
+    b.innerHTML=`<div class="calc-display" id="cd">0</div><div class="calc-keys">${[['C','±','%','÷'],['7','8','9','×'],['4','5','6','-'],['1','2','3','+'],['0','.','=']].map(r=>r.map(k=>`<button class="c-key${(k==='C'||k==='±'||k==='%')?' fn':''}${(k==='÷'||k==='×'||k==='-'||k==='+'||k==='=')?' op':''}${k==='0'?' zero':''}" data-k="${k}">${k}</button>`).join('')).join('')}</div>`;
+    b.querySelectorAll('[data-k]').forEach(el=>el.onclick=()=>{const k=el.dataset.k,n=document.getElementById('cd');if(k>='0'&&k<='9'){d=r?k:(d==='0'?'':d)+k;r=false;}else if(k==='.'){if(r){d='0';r=false;}if(!d.includes('.'))d+='.';}else if(k==='C'){d='0';p='';o='';}else if(k==='±'){d=d.startsWith('-')?d.slice(1):'-'+d;}else if(k==='%'){d=String(+d/100);}else if(k==='='){if(p&&o){d=String(calc(+p,+d,o));p='';o='';r=true;}}else{if(p&&o&&!r){d=String(calc(+p,+d,o));}p=d;o=k;r=true;}n.textContent=d.length>12?d.slice(0,12):d;});
+    function calc(a,b,op){if(op==='+')return a+b;if(op==='-')return a-b;if(op==='×')return a*b;if(op==='÷')return b===0?'Err':a/b;return b;}
+  }else if(id==='browser'){
+    b.innerHTML=`<div class="browser-bar"><input value="" id="bUrl" placeholder="输入网址或搜索内容…"><button onclick="navigateBrowser()">前往</button></div><div class="browser-frame"><iframe id="bIframe" src="https://www.baidu.com"></iframe></div>`;
+    document.getElementById('bUrl').onkeydown=e=>{if(e.key==='Enter')navigateBrowser();};
+  }else if(id==='stopwatch'){
+    let rn=false,rv=0,intv=null;
+    b.innerHTML=`<div class="sw-body"><div class="sw-t" id="swt">00:00.00</div><div class="sw-btns"><button class="sw-b go" id="swGo">开始</button><button class="sw-b rst" onclick="resetSw()">重置</button></div></div>`;
+    window.resetSw=()=>{clearInterval(intv);rn=false;rv=0;document.getElementById('swt').textContent='00:00.00';document.getElementById('swGo').textContent='开始';};
+    document.getElementById('swGo').onclick=()=>{if(rn){clearInterval(intv);rn=false;document.getElementById('swGo').textContent='继续';return;}rn=true;const st=Date.now()-rv;intv=setInterval(()=>{rv=Date.now()-st;const t=rv,c=Math.floor(t/60000),s=Math.floor((t%60000)/1000),cs=Math.floor((t%1000)/10);document.getElementById('swt').textContent=String(c).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(cs).padStart(2,'0');},16);document.getElementById('swGo').textContent='暂停';};
+  }else if(id==='calendar'){
+    const now=new Date(),curY=now.getFullYear(),curM=now.getMonth();let y=curY,m=curM;
+    function renderCal(){const days=['日','一','二','三','四','五','六'],fd=new Date(y,m,1).getDay(),lm=new Date(y,m+1,0).getDate(),pm=new Date(y,m,0).getDate();let h=`<div class="cal-box"><div class="cal-hd"><button onclick="chgM(-1)">◀</button><span style="font-size:14px;font-weight:600">${y}年 ${m+1}月</span><button onclick="chgM(1)">▶</button></div><div class="cal-grid">${days.map(d=>`<div class="cd-head">${d}</div>`).join('')}`;for(let i=fd-1;i>=0;i--)h+=`<div class="cd-day other">${pm-i}</div>`;for(let i=1;i<=lm;i++)h+=`<div class="cd-day${y===curY&&m===curM&&i===now.getDate()?' today':''}>${i}</div>`;for(let i=1;i<=42-(fd+lm);i++)h+=`<div class="cd-day other">${i}</div>`;h+='</div></div>';b.innerHTML=h;}
+    window.chgM=d=>{m+=d;if(m>11){m=0;y++}if(m<0){m=11;y--}renderCal();};renderCal();
+  }else if(id==='recycle'){
+    b.innerHTML=`<div class="rb-body"><div style="font-size:48px;margin-bottom:10px">🗑️</div>回收站为空<br><span style="color:#aaa;font-size:12px">删除的文件会显示在这里</span></div>`;
+  }else if(id==='settings'){
+    b.innerHTML=`<ul class="settings-list" id="settingsList"></ul><div class="settings-content-area" id="settingsContent" style="display:none"></div>`;renderSettingsHome();
+  }else if(id==='appstore'){
+    const zh=language==='zh';b.innerHTML=`<div class="store-search"><input type="text" placeholder="${zh?'搜索应用':'Search apps'}" id="storeSearch" oninput="filterStore(this.value)"></div><div class="store-list" id="storeList">${renderStoreItems('')}</div>`;
+  }else if(installedAppsData[id]){
+    b.innerHTML=`<div class="browser-frame" style="position:relative;flex:1;min-height:0"><iframe src="${installedAppsData[id].url}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none"></iframe></div>`;
+  }
+}
+function navigateBrowser(){let u=document.getElementById('bUrl').value.trim();if(!u)return;if(/^https?:\/\//i.test(u))document.getElementById('bIframe').src=u;else if(/^[\w-]+\.[\w-]+\./.test(u)||/\.\w{2,}$/.test(u))document.getElementById('bIframe').src='https://'+u;else document.getElementById('bIframe').src='https://www.baidu.com/s?wd='+encodeURIComponent(u);}
+
+/* ===== 设置 ===== */
+function renderSettingsHome(){const b=document.getElementById('settingsList'),c=document.getElementById('settingsContent');if(!b||!c)return;b.style.display='block';c.style.display='none';const zh=language==='zh';b.innerHTML=`
+  <li class="settings-group"><div class="settings-group-title">${zh?'显示':'Display'}</div><div class="settings-item" onclick="renderSettingsSub('display')"><div class="item-left"><span class="item-icon">🔆</span><span class="item-text">${zh?'显示':'Display'}</span></div><span class="item-arrow">›</span></div></li>
+  <li class="settings-group"><div class="settings-group-title">${zh?'通用':'General'}</div>
+    <div class="settings-item" onclick="renderSettingsSub('language')"><div class="item-left"><span class="item-icon">🌐</span><span class="item-text">${zh?'语言':'Language'}</span></div><span class="item-arrow">›</span></div>
+    <div class="settings-item" onclick="renderSettingsSub('storage')"><div class="item-left"><span class="item-icon">💾</span><span class="item-text">${zh?'存储空间':'Storage'}</span></div><span class="item-arrow">›</span></div>
+    <div class="settings-item" onclick="renderSettingsSub('usage')"><div class="item-left"><span class="item-icon">⏱️</span><span class="item-text">${zh?'使用时长':'Usage Time'}</span></div><span class="item-arrow">›</span></div>
+    <div class="settings-item" onclick="renderSettingsSub('apps')"><div class="item-left"><span class="item-icon">📱</span><span class="item-text">${zh?'应用':'Apps'}</span></div><span class="item-value">${Object.keys(installedAppsData).length} ${zh?'个':'apps'}</span></div>
+    <div class="settings-item" onclick="renderSettingsSub('security')"><div class="item-left"><span class="item-icon">🔐</span><span class="item-text">${zh?'安全':'Security'}</span></div><span class="item-arrow">›</span></div>
+  </li>
+  <li class="settings-group"><div class="settings-group-title">${zh?'个性化':'Personalize'}</div><div class="settings-item" onclick="renderSettingsSub('theme')"><div class="item-left"><span class="item-icon">🎨</span><span class="item-text">${zh?'主题':'Theme'}</span></div><span class="item-arrow">›</span></div></li>
+  <li class="settings-group"><div class="settings-group-title">${zh?'关于':'About'}</div><div class="settings-item" onclick="renderSettingsSub('about')"><div class="item-left"><span class="item-icon">ℹ️</span><span class="item-text">${zh?'关于本机':'About Device'}</span></div><span class="item-arrow">›</span></div></li>`;}
+function renderSettingsSub(page){const list=document.getElementById('settingsList'),content=document.getElementById('settingsContent');if(!list||!content)return;list.style.display='none';content.style.display='block';const zh=language==='zh';
+  if(page==='display'){content.innerHTML=`<div class="settings-back" onclick="renderSettingsHome()">← ${zh?'返回':'Back'}</div><div class="settings-content-area"><div class="slider-row"><label>${zh?'字体大小':'Font Size'}</label><input type="range" min="12" max="24" value="${fontSize}" oninput="setFontSize(this.value)"></div><div class="slider-row"><label>${zh?'亮度':'Brightness'}</label><input type="range" min="20" max="100" value="${brightness}" oninput="setBrightness(this.value)"></div></div>`;}
+  else if(page==='language'){content.innerHTML=`<div class="settings-back" onclick="renderSettingsHome()">← ${zh?'返回':'Back'}</div><div class="settings-content-area"><div class="lang-option ${language==='zh'?'active':''}" onclick="setLanguage('zh',this)"><span>${zh?'简体中文':'Chinese'}</span><span class="check">✓</span></div><div class="lang-option ${language==='en'?'active':''}" onclick="setLanguage('en',this)"><span>English</span><span class="check">✓</span></div></div>`;}
+  else if(page==='theme'){const colors=[{n:'深空灰',nEn:'Dark Gray',c:'#0f172a'},{n:'午夜蓝',nEn:'Midnight Blue',c:'#1e1b4b'},{n:'暗夜绿',nEn:'Dark Green',c:'#064e3b'},{n:'深紫',nEn:'Deep Purple',c:'#3b0764'},{n:'暗红',nEn:'Dark Red',c:'#450a0a'},{n:'深蓝',nEn:'Dark Blue',c:'#0c4a6e'},{n:'墨黑',nEn:'Pure Black',c:'#000000'},{n:'深橙',nEn:'Dark Orange',c:'#7c2d12'}];content.innerHTML=`<div class="settings-back" onclick="renderSettingsHome()">← ${zh?'返回':'Back'}</div><div class="settings-content-area"><div class="wallpaper-grid">${colors.map(c=>`<div class="wallpaper-item ${currentTheme===c.c?'active':''}" style="background:${c.c}" onclick="setTheme('${c.c}',this)" title="${zh?c.n:c.nEn}"></div>`).join('')}</div></div>`;}
+  else if(page==='storage')renderStoragePage(content);
+  else if(page==='usage')renderUsagePage(content);
+  else if(page==='apps')renderAppManage(content);
+  else if(page==='security')renderSecurityPage(content);
+  else if(page==='about')content.innerHTML=`<div class="settings-back" onclick="renderSettingsHome()">← ${zh?'返回':'Back'}</div><div class="about-center"><div class="about-icon">📱</div><div class="about-name">Gongzhan OS 16</div><div class="about-version">${zh?'共展第16代虚拟操作系统':'Gongzhan 16th Gen Virtual OS'}</div><div class="about-version" style="margin-top:8px">v1.0.0</div></div>`;}
+function setLanguage(lang,el){language=lang;localStorage.setItem('gz_language',lang);document.querySelectorAll('.lang-option').forEach(e=>e.classList.remove('active'));el.classList.add('active');renderSettingsHome();showToast(lang==='zh'?'已切换为中文':'Switched to English');}
+function setTheme(color,el){currentTheme=color;localStorage.setItem('gz_theme',color);document.body.style.background=color;document.getElementById('desktop').style.background=color;document.querySelectorAll('.wallpaper-item').forEach(e=>e.classList.remove('active'));el.classList.add('active');}
+function setBrightness(v){brightness=v;localStorage.setItem('gz_brightness',v);document.getElementById('desktop').style.filter=`brightness(${v/80})`;}
+function setFontSize(v){fontSize=v;localStorage.setItem('gz_fontsize',v);document.body.style.fontSize=v+'px';}
+function renderStoragePage(c){const zh=language==='zh',ac=Object.keys(installedAppsData).length,ss=4.5,as=0.2*(7+ac),cs=0.7,u=ss+as+cs,f=Math.max(0,16-u),p=Math.round(u/16*100);c.innerHTML=`<div class="settings-back" onclick="renderSettingsHome()">← ${zh?'返回':'Back'}</div><div class="storage-header"><div class="storage-circle"><canvas id="storageCanvas" width="140" height="140"></canvas><div class="storage-info"><div class="storage-used">${p}%</div><div class="storage-label">${zh?'已使用':'Used'}</div></div></div><div style="text-align:center;font-size:13px;color:#868e96">${zh?'已用':'Used'} ${u.toFixed(1)}GB / ${zh?'共':'Total'} 16GB</div></div><div class="storage-details"><div class="storage-row"><span><span class="dot" style="background:#6366f1"></span>${zh?'系统固件':'System'}</span><span>4.5GB</span></div><div class="storage-row"><span><span class="dot" style="background:#f59e0b"></span>${zh?'应用和数据':'Apps & Data'}</span><span>${as.toFixed(1)}GB</span></div><div class="storage-row"><span><span class="dot" style="background:#ef4444"></span>${zh?'缓存':'Cache'}</span><span>${cs.toFixed(1)}GB</span></div><div class="storage-row"><span><span class="dot" style="background:#10b981"></span>${zh?'可用空间':'Available'}</span><span>${f.toFixed(1)}GB</span></div></div><div style="padding:0 16px"><button class="storage-clean-btn" onclick="cleanCache(this)">${zh?'清理缓存 743.9MB':'Clean Cache 743.9MB'}</button></div>`;setTimeout(()=>{const cv=document.getElementById('storageCanvas');if(!cv)return;const ctx=cv.getContext('2d'),C=70,R=58,LW=10;ctx.clearRect(0,0,140,140);ctx.beginPath();ctx.arc(C,C,R,0,Math.PI*2);ctx.strokeStyle='#e9ecef';ctx.lineWidth=LW;ctx.stroke();ctx.beginPath();ctx.arc(C,C,R,-Math.PI/2,-Math.PI/2+Math.PI*2*p/100);ctx.strokeStyle='#3b82f6';ctx.lineWidth=LW;ctx.lineCap='round';ctx.stroke();},50);}
+function cleanCache(btn){const zh=language==='zh';btn.textContent=zh?'清理中...':'Cleaning...';btn.disabled=true;setTimeout(()=>{btn.textContent=zh?'清理完成':'Cleaned';btn.style.background='#10b981';showToast(zh?'已清理 743.9MB 缓存':'Cleaned 743.9MB cache');setTimeout(()=>{btn.textContent=zh?'清理缓存 743.9MB':'Clean Cache 743.9MB';btn.style.background='#3b82f6';btn.disabled=false;},2000);},1500);}
+function renderUsagePage(c){const zh=language==='zh';if(!localStorage.getItem('gz_usage_start'))localStorage.setItem('gz_usage_start',Date.now());const st=+localStorage.getItem('gz_usage_start');c.innerHTML=`<div class="settings-back" onclick="renderSettingsHome()">← ${zh?'返回':'Back'}</div><div class="usage-timer"><div class="big-time" id="usageBigTime">00:00:00</div><div class="since">${zh?'自':'Since'} ${new Date(st).getFullYear()}-${String(new Date(st).getMonth()+1).padStart(2,'0')}-${String(new Date(st).getDate()).padStart(2,'0')}</div></div>`;const tm=setInterval(()=>{if(!document.getElementById('usageBigTime')){clearInterval(tm);return;}const e2=Math.floor((Date.now()-st)/1000),h2=Math.floor(e2/3600),m2=Math.floor(e2%3600/60),s2=e2%60;document.getElementById('usageBigTime').textContent=String(h2).padStart(2,'0')+':'+String(m2).padStart(2,'0')+':'+String(s2).padStart(2,'0');},1000);}
+function renderSecurityPage(c){const zh=language==='zh';c.innerHTML=`<div class="settings-back" onclick="renderSettingsHome()">← ${zh?'返回':'Back'}</div><div class="settings-content-area"><div class="security-status"><div class="status-dot"></div><span>${hasPassword?(zh?'已设置密码':'Password Set'):(zh?'未设置密码':'No Password')}</span></div>${hasPassword?`<button class="security-btn primary" onclick="changePassword()">${zh?'更改密码':'Change Password'}</button><button class="security-btn danger" onclick="disablePassword()">${zh?'关闭密码':'Disable Password'}</button>`:`<button class="security-btn primary" onclick="enablePassword()">${zh?'设置密码':'Set Password'}</button>`}</div>`;}
+function changePassword(){/* 简化 */}function disablePassword(){hasPassword=false;localStorage.setItem('gz_has_password','false');renderSettingsHome();}function enablePassword(){hasPassword=true;localStorage.setItem('gz_has_password','true');renderSettingsHome();}
+
+/* ===== 应用管理（滑动删除）===== */
+function renderAppManage(container){const zh=language==='zh',ua=Object.entries(installedAppsData);container.innerHTML=`<div class="settings-back" onclick="renderSettingsHome()">← ${zh?'返回':'Back'}</div><div class="settings-content-area">${ua.length===0?'<div style="text-align:center;color:#adb5bd;padding:20px">'+(zh?'暂无用户应用':'No user apps')+'</div>':ua.map(([id,app])=>`
+  <div class="swipe-item" data-id="${id}">
+    <div class="swipe-bg" onclick="doDelete('${id}')">删除</div>
+    <div class="swipe-content">
+      <div class="ami-icon">${app.icon}</div>
+      <div class="ami-info">
+        <div class="ami-name">${zh?app.name:app.nameEn}</div>
+        <div class="ami-type">${zh?'用户安装':'User installed'}</div>
+      </div>
+    </div>
+  </div>`).join('')}</div>`;initSwipe();}
+function initSwipe(){
+  let sx=0,cur=null,tracking=false;
+  document.querySelectorAll('.swipe-item').forEach(item=>{
+    const content=item.querySelector('.swipe-content');
+    item.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;tracking=true;cur=item;document.querySelectorAll('.swipe-item.show-del').forEach(i=>{if(i!==item)i.classList.remove('show-del')});},{passive:true});
+    item.addEventListener('touchmove',e=>{if(!tracking)return;const dx=e.touches[0].clientX-sx;if(dx<0)content.style.transform=`translateX(${dx}px)`;},{passive:false});
+    item.addEventListener('touchend',()=>{if(!tracking)return;const dx=parseInt(content.style.transform.replace('translateX(','').replace('px)','')||0);if(dx<-60){cur.classList.add('show-del')}else{cur.classList.remove('show-del')}content.style.transform='';tracking=false;});
+    item.addEventListener('mousedown',e=>{sx=e.clientX;tracking=true;cur=item;document.querySelectorAll('.swipe-item.show-del').forEach(i=>{if(i!==item)i.classList.remove('show-del')})});
+    item.addEventListener('mousemove',e=>{if(!tracking)return;const dx=e.clientX-sx;if(dx<0)content.style.transform=`translateX(${dx}px)`;});
+    item.addEventListener('mouseup',()=>{if(!tracking)return;const dx=parseInt(content.style.transform.replace('translateX(','').replace('px)','')||0);if(dx<-60){cur.classList.add('show-del')}else{cur.classList.remove('show-del')}content.style.transform='';tracking=false;});
+  });
+}
+function doDelete(id){
+  if(!installedAppsData[id])return;
+  const zh=language==='zh';
+  if(confirm(zh?`确定要删除"${installedAppsData[id].name}"吗？`:`Delete "${installedAppsData[id].nameEn}"?`)){
+    delete installedAppsData[id];
+    localStorage.setItem('gz_installed',JSON.stringify(installedAppsData));
+    document.querySelector(`.desk-icon[data-app-id="${id}"]`)?.remove();
+    closeWin(id);
+    renderAppManage(document.querySelector('.settings-content-area'));
+    filterStore(document.getElementById('storeSearch')?.value||'');
+    showToast(zh?'已删除':'Deleted');
+  }
+}
+
+/* ===== 应用商店 ===== */
+const STORE_APPS=[
+  {id:'toutiao',name:'今日头条',nameEn:'Toutiao',icon:'📰',url:'https://www.toutiao.com',desc:'海量资讯实时更新',descEn:'Latest news'},
+  {id:'weibo',name:'微博',nameEn:'Weibo',icon:'📱',url:'https://www.weibo.com',desc:'随时随地发现新鲜事',descEn:'Discover what\'s happening'},
+  {id:'zhihu',name:'知乎',nameEn:'Zhihu',icon:'❓',url:'https://www.zhihu.com',desc:'有问题就会有答案',descEn:'Where knowledge grows'},
+  {id:'douban',name:'豆瓣',nameEn:'Douban',icon:'📖',url:'https://www.douban.com',desc:'我们的精神角落',descEn:'Discover books & films'},
+  {id:'xiaohongshu',name:'小红书',nameEn:'RED',icon:'📕',url:'https://www.xiaohongshu.com',desc:'标记我的生活',descEn:'Share your life'},
+  {id:'telegram',name:'Telegram',nameEn:'Telegram',icon:'✈️',url:'https://web.telegram.org',desc:'加密聊天',descEn:'Encrypted messaging'},
+  {id:'whatsapp',name:'WhatsApp',nameEn:'WhatsApp',icon:'💬',url:'https://web.whatsapp.com',desc:'全球即时通讯',descEn:'Global messaging'},
+  {id:'discord',name:'Discord',nameEn:'Discord',icon:'🎮',url:'https://discord.com',desc:'游戏社区聊天',descEn:'Gaming community'},
+  {id:'reddit',name:'Reddit',nameEn:'Reddit',icon:'🔗',url:'https://www.reddit.com',desc:'全球热门话题',descEn:'Trending topics'},
+  {id:'twitter',name:'Twitter',nameEn:'Twitter',icon:'🐦',url:'https://twitter.com',desc:'实时社交网络',descEn:'Real-time social'},
+  {id:'facebook',name:'Facebook',nameEn:'Facebook',icon:'📘',url:'https://www.facebook.com',desc:'社交网络',descEn:'Social network'},
+  {id:'bilibili',name:'B站',nameEn:'Bilibili',icon:'📺',url:'https://www.bilibili.com',desc:'哔哩哔哩弹幕网',descEn:'Video & community'},
+  {id:'qqvideo',name:'腾讯视频',nameEn:'Tencent Video',icon:'🎬',url:'https://v.qq.com',desc:'不负好时光',descEn:'Premium video'},
+  {id:'iqiyi',name:'爱奇艺',nameEn:'iQIYI',icon:'🎞️',url:'https://www.iqiyi.com',desc:'悦享品质',descEn:'Enjoy quality video'},
+  {id:'youku',name:'优酷',nameEn:'Youku',icon:'📹',url:'https://www.youku.com',desc:'这世界很酷',descEn:'The world is cool'},
+  {id:'netease',name:'网易云音乐',nameEn:'NetEase',icon:'🎧',url:'https://music.163.com',desc:'音乐的力量',descEn:'Music for everyone'},
+  {id:'kugou',name:'酷狗音乐',nameEn:'KuGou',icon:'🎵',url:'https://www.kugou.com',desc:'就是歌多',descEn:'So many songs'},
+  {id:'qqmusic',name:'QQ音乐',nameEn:'QQ Music',icon:'🎶',url:'https://y.qq.com',desc:'听我想听',descEn:'Listen to music'},
+  {id:'douyin',name:'抖音',nameEn:'Douyin',icon:'🎵',url:'https://www.douyin.com',desc:'记录美好生活',descEn:'Create and share'},
+  {id:'kuaishou',name:'快手',nameEn:'Kuaishou',icon:'📹',url:'https://www.kuaishou.com',desc:'拥抱每一种生活',descEn:'Embrace every life'},
+  {id:'pipixia',name:'皮皮虾',nameEn:'PiPiXia',icon:'🦐',url:'https://www.pipixia.com',desc:'一起来皮一下',descEn:'Let\'s have fun'},
+  {id:'taobao',name:'淘宝',nameEn:'Taobao',icon:'🛒',url:'https://www.taobao.com',desc:'淘我喜欢',descEn:'Shopping paradise'},
+  {id:'jd',name:'京东',nameEn:'JD',icon:'📦',url:'https://www.jd.com',desc:'多快好省',descEn:'Fast & reliable'},
+  {id:'pinduoduo',name:'拼多多',nameEn:'PDD',icon:'🛍️',url:'https://www.pinduoduo.com',desc:'拼着买更便宜',descEn:'Group buying'},
+  {id:'tmall',name:'天猫',nameEn:'Tmall',icon:'🛍️',url:'https://www.tmall.com',desc:'理想生活上天猫',descEn:'Ideal life on Tmall'},
+  {id:'suning',name:'苏宁易购',nameEn:'Suning',icon:'🏪',url:'https://www.suning.com',desc:'智慧零售',descEn:'Smart retail'},
+  {id:'meituan',name:'美团',nameEn:'Meituan',icon:'🍔',url:'https://www.meituan.com',desc:'吃喝玩乐',descEn:'Food & fun'},
+  {id:'eleme',name:'饿了么',nameEn:'Eleme',icon:'🍜',url:'https://www.ele.me',desc:'放心点准时达',descEn:'Food delivery'},
+  {id:'dianping',name:'大众点评',nameEn:'Dianping',icon:'⭐',url:'https://www.dianping.com',desc:'发现品质生活',descEn:'Discover quality life'},
+  {id:'trip',name:'携程旅行',nameEn:'Trip',icon:'✈️',url:'https://www.ctrip.com',desc:'让旅行更幸福',descEn:'Make travel happier'},
+  {id:'qunar',name:'去哪儿',nameEn:'Qunar',icon:'🛄',url:'https://www.qunar.com',desc:'聪明你的旅行',descEn:'Smart travel'},
+  {id:'ctrip',name:'飞猪',nameEn:'Fliggy',icon:'🐷',url:'https://www.fliggy.com',desc:'比梦想走更远',descEn:'Go further than dreams'},
+  {id:'airbnb',name:'Airbnb',nameEn:'Airbnb',icon:'🏠',url:'https://www.airbnb.com',desc:'民宿短租',descEn:'Vacation rentals'},
+  {id:'booking',name:'Booking',nameEn:'Booking',icon:'🏨',url:'https://www.booking.com',desc:'全球酒店预订',descEn:'Global hotel booking'},
+  {id:'didi',name:'滴滴出行',nameEn:'DiDi',icon:'🚗',url:'https://www.didiglobal.com',desc:'让出行更美好',descEn:'Better mobility'},
+  {id:'uber',name:'Uber',nameEn:'Uber',icon:'🚕',url:'https://www.uber.com',desc:'移动随心',descEn:'Move with ease'},
+  {id:'lyft',name:'Lyft',nameEn:'Lyft',icon:'🚙',url:'https://www.lyft.com',desc:'骑行共享',descEn:'Ride sharing'},
+  {id:'mobike',name:'摩拜单车',nameEn:'Mobike',icon:'🚲',url:'https://www.mobike.com',desc:'骑行改变城市',descEn:'Bike sharing'},
+  {id:'ofo',name:'ofo小黄车',nameEn:'ofo',icon:'🚲',url:'https://www.ofo.com',desc:'轻松骑行',descEn:'Easy riding'},
+  {id:'hellobike',name:'哈啰出行',nameEn:'Hellobike',icon:'🚲',url:'https://www.hellobike.com',desc:'智享出行',descEn:'Smart travel'},
+  {id:'amap',name:'高德地图',nameEn:'Amap',icon:'🗺️',url:'https://www.amap.com',desc:'导航专家',descEn:'Navigation expert'},
+  {id:'baidumap',name:'百度地图',nameEn:'Baidu Map',icon:'🗺️',url:'https://map.baidu.com',desc:'科技让出行更简单',descEn:'Tech simplifies travel'},
+  {id:'googlemap',name:'Google Maps',nameEn:'Google Maps',icon:'🗺️',url:'https://maps.google.com',desc:'世界地图',descEn:'World map'},
+  {id:'waze',name:'Waze',nameEn:'Waze',icon:'🚗',url:'https://www.waze.com',desc:'社区导航',descEn:'Community navigation'},
+  {id:'alipay',name:'支付宝',nameEn:'Alipay',icon:'💰',url:'https://www.alipay.com',desc:'支付就用支付宝',descEn:'Pay with Alipay'},
+  {id:'wechatpay',name:'微信支付',nameEn:'WeChat Pay',icon:'💳',url:'https://pay.weixin.qq.com',desc:'微信支付',descEn:'WeChat Pay'},
+  {id:'unionpay',name:'银联支付',nameEn:'UnionPay',icon:'💳',url:'https://www.unionpay.com',desc:'安全支付',descEn:'Secure payment'},
+  {id:'paypal',name:'PayPal',nameEn:'PayPal',icon:'💸',url:'https://www.paypal.com',desc:'全球支付',descEn:'Global payments'},
+  {id:'stripe',name:'Stripe',nameEn:'Stripe',icon:'💳',url:'https://www.stripe.com',desc:'在线支付',descEn:'Online payments'},
+  {id:'applepay',name:'Apple Pay',nameEn:'Apple Pay',icon:'🍎',url:'https://www.apple.com/apple-pay/',desc:'苹果支付',descEn:'Apple Pay'},
+  {id:'googlepay',name:'Google Pay',nameEn:'Google Pay',icon:'G',url:'https://pay.google.com',desc:'谷歌支付',descEn:'Google Pay'},
+  {id:'samsungpay',name:'Samsung Pay',nameEn:'Samsung Pay',icon:'📱',url:'https://www.samsung.com/samsung-pay/',desc:'三星支付',descEn:'Samsung Pay'},
+  {id:'huaweipay',name:'华为支付',nameEn:'Huawei Pay',icon:'🔵',url:'https://www.huawei.com',desc:'华为支付',descEn:'Huawei Pay'},
+  {id:'xiaomipay',name:'小米支付',nameEn:'Mi Pay',icon:'🟠',url:'https://www.mi.com',desc:'小米支付',descEn:'Mi Pay'},
+  {id:'bankabc',name:'农业银行',nameEn:'ABC Bank',icon:'🏦',url:'https://www.abchina.com',desc:'服务三农',descEn:'Serve agriculture'},
+  {id:'bankicbc',name:'工商银行',nameEn:'ICBC',icon:'🏦',url:'https://www.icbc.com.cn',desc:'您身边的银行',descEn:'Your bank nearby'},
+  {id:'bankccb',name:'建设银行',nameEn:'CCB',icon:'🏦',url:'https://www.ccb.com',desc:'建设现代生活',descEn:'Build modern life'},
+  {id:'bankboc',name:'中国银行',nameEn:'BOC',icon:'🏦',url:'https://www.boc.cn',desc:'全球服务',descEn:'Global service'},
+  {id:'bankcmb',name:'招商银行',nameEn:'CMB',icon:'🏦',url:'https://www.cmbchina.com',desc:'因您而变',descEn:'Change for you'},
+  {id:'jdcloud',name:'京东云',nameEn:'JD Cloud',icon:'☁️',url:'https://www.jdcloud.com',desc:'云计算服务',descEn:'Cloud computing'},
+  {id:'aliyun',name:'阿里云',nameEn:'Aliyun',icon:'☁️',url:'https://www.aliyun.com',desc:'为了无法计算的价值',descEn:'Beyond calculation'},
+  {id:'tencentcloud',name:'腾讯云',nameEn:'Tencent Cloud',icon:'☁️',url:'https://cloud.tencent.com',desc:'值得信赖',descEn:'Trustworthy'},
+  {id:'huaweicloud',name:'华为云',nameEn:'Huawei Cloud',icon:'☁️',url:'https://www.huaweicloud.com',desc:'智能云',descEn:'Intelligent cloud'},
+  {id:'aws',name:'AWS',nameEn:'AWS',icon:'☁️',url:'https://aws.amazon.com',desc:'亚马逊云',descEn:'Amazon Web Services'},
+  {id:'azure',name:'Azure',nameEn:'Azure',icon:'☁️',url:'https://azure.microsoft.com',desc:'微软云',descEn:'Microsoft Azure'},
+  {id:'gcp',name:'Google Cloud',nameEn:'GCP',icon:'☁️',url:'https://cloud.google.com',desc:'谷歌云',descEn:'Google Cloud Platform'}
+];
+function renderStoreItems(q){const zh=language==='zh',kw=q.toLowerCase();return STORE_APPS.filter(a=>(a.name+kw)||(a.nameEn+kw)).map(a=>{const ins=!!installedAppsData[a.id];return`<div class="store-app"><div class="store-icon">${a.icon}</div><div class="store-info"><div class="store-name">${zh?a.name:a.nameEn}</div><div class="store-desc">${zh?a.desc:a.descEn}</div></div><button class="store-btn ${ins?'installed':'download'}" onclick="${ins?'':'showInstallModal(\''+a.id+'\',\''+a.name+'\',\''+a.icon+'\',\''+a.url+'\')'}">${ins?(zh?'已安装':'Installed'):(zh?'下载':'Download')}</button></div>`}).join('');}
+function filterStore(q){const l=document.getElementById('storeList');if(l)l.innerHTML=renderStoreItems(q);}
+function showInstallModal(id,name,icon,url){const zh=language==='zh';document.getElementById('installIcon').textContent=icon;document.getElementById('installName').textContent=zh?name:STORE_APPS.find(a=>a.id===id)?.nameEn||name;document.getElementById('installProgress').style.display='none';document.getElementById('installBtns').style.display='flex';window._pendingInstall={id,name,icon,url};document.getElementById('installModal').classList.add('show');}
+function closeInstallModal(){document.getElementById('installModal').classList.remove('show');window._pendingInstall=null;}
+function startInstall(){const zh=language==='zh',pb=document.getElementById('installProgressBar'),pw=document.getElementById('installProgress'),btns=document.getElementById('installBtns');btns.style.display='none';pw.style.display='block';let p=0;(function step(){if(p<=100){pb.style.width=p+'%';p+=Math.random()*15;setTimeout(step,80);}else{const d=window._pendingInstall;if(d){installedAppsData[d.id]={name:d.name,nameEn:STORE_APPS.find(a=>a.id===d.id)?.nameEn||d.name,icon:d.icon,url:d.url};localStorage.setItem('gz_installed',JSON.stringify(installedAppsData));initDeskIcons();filterStore(document.getElementById('storeSearch')?.value||'');}showToast(zh?'安装成功':'Installed');closeInstallModal();}}());}
+
+/* ===== Toast / 锁屏 ===== */
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2000);}
+function doLock(){startMenu.classList.remove('show');closeSearch();document.getElementById('desktop').classList.remove('active');document.getElementById('lockScreen').classList.remove('hidden');document.getElementById('pinPanel').classList.remove('show');pinStr='';updDots();}
+</script>
+</body>
+</html>

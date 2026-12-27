@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+<meta name="theme-color" content="#0f0f10" />
+<title>AI 助手</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: var(--bg); color: var(--text);
+  overflow: hidden; -webkit-tap-highlight-color: transparent;
+  transition: background .3s, color .3s;
+}
+:root {
+  --bg: #f7f7f8; --panel: #ffffff; --panel-2: #f0f0f0;
+  --text: #1a1a1a; --text-2: #666; --border: #e5e5e5;
+  --primary: #10a37f; --primary-dark: #0d8a6c;
+  --user-bubble: #10a37f; --user-text: #fff;
+  --ai-bubble: #ffffff; --ai-text: #1a1a1a;
+  --shadow: 0 1px 3px rgba(0,0,0,.08);
+  --topbar-h: 52px; --input-h: 60px;
+}
+[data-theme="dark"] {
+  --bg: #0f0f10; --panel: #1a1a1c; --panel-2: #252528;
+  --text: #ececec; --text-2: #999; --border: #2a2a2e;
+  --user-bubble: #10a37f; --user-text: #fff;
+  --ai-bubble: #252528; --ai-text: #ececec;
+  --shadow: 0 1px 3px rgba(0,0,0,.3);
+}
+
+/* 顶栏 */
+.topbar {
+  height: var(--topbar-h); display: flex; align-items: center; justify-content: space-between;
+  padding: 0 14px; background: var(--panel); border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 10;
+}
+.topbar .left { display: flex; align-items: center; gap: 10px; }
+.topbar .logo {
+  width: 32px; height: 32px; border-radius: 8px;
+  background: linear-gradient(135deg, #10a37f, #0d8a6c);
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-weight: 700; font-size: 16px;
+}
+.topbar .title { font-weight: 600; font-size: 16px; }
+.topbar .status { font-size: 11px; color: var(--text-2); display: flex; align-items: center; gap: 4px; }
+.topbar .status .dot { width: 7px; height: 7px; border-radius: 50%; background: #ff9800; animation: pulse 2s infinite; }
+.topbar .status .dot.ready { background: #4caf50; }
+.topbar .status .dot.error { background: #f44336; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+.topbar .right { display: flex; gap: 6px; }
+.icon-btn {
+  width: 36px; height: 36px; border: none; border-radius: 8px;
+  background: transparent; color: var(--text-2);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; font-size: 18px; transition: background .2s;
+}
+.icon-btn:active { background: var(--panel-2); }
+
+/* 登录横幅 */
+.login-banner {
+  display: none; padding: 8px 14px; background: #e3f2fd; color: #1565c0;
+  font-size: 13px; text-align: center; border-bottom: 1px solid #bbdefb;
+}
+.login-banner button {
+  background: #1565c0; color: #fff; border: none; border-radius: 6px;
+  padding: 4px 12px; margin-left: 8px; font-size: 12px; cursor: pointer;
+}
+[data-theme="dark"] .login-banner { background: #1a237e; color: #90caf9; border-bottom-color: #283593; }
+[data-theme="dark"] .login-banner button { background: #1976d2; }
+
+/* 聊天区 */
+.chat-wrap {
+  height: calc(100% - var(--topbar-h) - var(--input-h) - 36px);
+  overflow-y: auto; padding: 16px 0;
+  scroll-behavior: smooth; -webkit-overflow-scrolling: touch;
+}
+.chat-wrap.no-banner { height: calc(100% - var(--topbar-h) - var(--input-h)); }
+.chat-inner { max-width: 760px; margin: 0 auto; padding: 0 14px; }
+
+/* 欢迎页 */
+.welcome {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 50vh; text-align: center; padding: 20px;
+}
+.welcome .big-logo {
+  width: 64px; height: 64px; border-radius: 16px;
+  background: linear-gradient(135deg, #10a37f, #0d8a6c);
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 28px; font-weight: 700; margin-bottom: 16px;
+  box-shadow: 0 4px 12px rgba(16,163,127,.3);
+}
+.welcome h1 { font-size: 22px; margin-bottom: 6px; }
+.welcome p { color: var(--text-2); font-size: 14px; margin-bottom: 24px; }
+.quick-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 480px; }
+.quick-card {
+  padding: 14px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--panel); text-align: left; cursor: pointer; transition: all .2s;
+}
+.quick-card:active { transform: scale(.97); border-color: var(--primary); }
+.quick-card .qc-icon { font-size: 20px; margin-bottom: 6px; }
+.quick-card .qc-title { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+.quick-card .qc-desc { font-size: 12px; color: var(--text-2); }
+
+/* 消息 */
+.msg-row { display: flex; margin-bottom: 16px; gap: 10px; }
+.msg-row.user { flex-direction: row-reverse; }
+.avatar {
+  width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 700;
+}
+.avatar.ai { background: linear-gradient(135deg, #10a37f, #0d8a6c); color: #fff; }
+.avatar.user { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+.bubble {
+  max-width: 78%; padding: 10px 14px; border-radius: 14px;
+  line-height: 1.6; font-size: 15px; white-space: pre-wrap; word-break: break-word;
+  box-shadow: var(--shadow);
+}
+.msg-row.user .bubble { background: var(--user-bubble); color: var(--user-text); border-bottom-right-radius: 4px; }
+.msg-row.ai .bubble { background: var(--ai-bubble); color: var(--ai-text); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+
+/* 打字动画 */
+.typing { display: flex; gap: 4px; padding: 4px 0; }
+.typing span { width: 7px; height: 7px; border-radius: 50%; background: var(--text-2); animation: bounce 1.2s infinite ease-in-out; }
+.typing span:nth-child(2) { animation-delay: .15s; }
+.typing span:nth-child(3) { animation-delay: .3s; }
+@keyframes bounce { 0%,80%,100%{transform:scale(.6);opacity:.4} 40%{transform:scale(1);opacity:1} }
+
+/* 代码块 */
+.code-block { position: relative; margin: 8px 0; border-radius: 8px; overflow: hidden; background: #1e1e1e; color: #d4d4d4; font-size: 13px; }
+.code-block .code-header { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; background: #2d2d2d; font-size: 12px; color: #aaa; }
+.code-block .copy-btn { background: #3d3d3d; color: #ddd; border: none; border-radius: 4px; padding: 2px 8px; font-size: 11px; cursor: pointer; }
+.code-block .copy-btn:active { background: #555; }
+.code-block pre { padding: 10px 12px; overflow-x: auto; margin: 0; }
+.code-block code { font-family: "Fira Code", "Consolas", monospace; }
+.inline-code { background: var(--panel-2); padding: 1px 5px; border-radius: 3px; font-size: 13px; font-family: "Fira Code", monospace; }
+
+/* 输入栏 */
+.input-bar {
+  height: var(--input-h); display: flex; align-items: flex-end; gap: 8px;
+  padding: 8px 12px; background: var(--panel); border-top: 1px solid var(--border);
+  position: sticky; bottom: 0;
+}
+.input-bar textarea {
+  flex: 1; resize: none; border: 1px solid var(--border); border-radius: 22px;
+  padding: 10px 16px; font-size: 15px; line-height: 1.4;
+  background: var(--panel-2); color: var(--text); outline: none; max-height: 120px;
+  transition: border .2s; font-family: inherit;
+}
+.input-bar textarea:focus { border-color: var(--primary); }
+.send-btn {
+  width: 42px; height: 42px; border: none; border-radius: 50%;
+  background: var(--primary); color: #fff; font-size: 18px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; flex-shrink: 0; transition: opacity .2s;
+}
+.send-btn:active { opacity: .8; }
+.send-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(20px);
+  background: rgba(0,0,0,.75); color: #fff; padding: 8px 18px; border-radius: 20px;
+  font-size: 13px; opacity: 0; pointer-events: none; transition: all .3s; z-index: 100;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* 设置面板 */
+.modal-overlay { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.4); align-items: center; justify-content: center; }
+.modal-overlay.show { display: flex; }
+.modal { width: 90%; max-width: 360px; max-height: 80vh; overflow-y: auto; background: var(--panel); border-radius: 16px; padding: 20px; box-shadow: 0 8px 30px rgba(0,0,0,.2); }
+.modal h2 { font-size: 17px; margin-bottom: 14px; }
+.modal label { display: block; font-size: 13px; color: var(--text-2); margin: 12px 0 4px; }
+.modal select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 14px; }
+.modal .info { margin-top: 14px; font-size: 12px; color: var(--text-2); line-height: 1.5; background: var(--panel-2); padding: 10px; border-radius: 8px; }
+.modal .close-btn { margin-top: 16px; width: 100%; padding: 10px; border: none; border-radius: 10px; background: var(--primary); color: #fff; font-size: 15px; cursor: pointer; }
+
+/* 确认弹窗 */
+.confirm-overlay { display: none; position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.4); align-items: center; justify-content: center; }
+.confirm-overlay.show { display: flex; }
+.confirm-box { width: 80%; max-width: 300px; background: var(--panel); border-radius: 14px; padding: 20px; text-align: center; }
+.confirm-box p { margin-bottom: 16px; font-size: 15px; }
+.confirm-box .btns { display: flex; gap: 10px; }
+.confirm-box button { flex: 1; padding: 10px; border-radius: 10px; border: none; font-size: 14px; cursor: pointer; }
+.confirm-box .btn-cancel { background: var(--panel-2); color: var(--text); }
+.confirm-box .btn-ok { background: var(--primary); color: #fff; }
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="left">
+    <div class="logo">AI</div>
+    <div>
+      <div class="title">AI 助手</div>
+      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">正在加载…</span></div>
+    </div>
+  </div>
+  <div class="right">
+    <button class="icon-btn" id="newChatBtn" title="新建对话">＋</button>
+    <button class="icon-btn" id="themeBtn" title="切换主题">🌙</button>
+    <button class="icon-btn" id="settingsBtn" title="设置">⚙</button>
+  </div>
+</div>
+
+<div class="login-banner" id="loginBanner">
+  <span id="loginText">💡 首次使用需登录 Puter 账号（免费）</span>
+  <button id="loginBtn">立即登录</button>
+</div>
+
+<div class="chat-wrap" id="chatWrap">
+  <div class="chat-inner" id="chatInner">
+    <div class="welcome" id="welcome">
+      <div class="big-logo">AI</div>
+      <h1>你好，我是 AI 助手</h1>
+      <p>免费、无需信用卡，直接开始对话</p>
+      <div class="quick-cards">
+        <div class="quick-card" data-q="用通俗的话解释一下什么是区块链">
+          <div class="qc-icon">🔗</div>
+          <div class="qc-title">解释概念</div>
+          <div class="qc-desc">用通俗的话解释区块链</div>
+        </div>
+        <div class="quick-card" data-q="帮我写一首关于夏天的七言绝句">
+          <div class="qc-icon">✍️</div>
+          <div class="qc-title">写诗</div>
+          <div class="qc-desc">写一首关于夏天的诗</div>
+        </div>
+        <div class="quick-card" data-q="推荐三本适合初中生读的经典小说">
+          <div class="qc-icon">📚</div>
+          <div class="qc-title">书籍推荐</div>
+          <div class="qc-desc">推荐适合初中生的书</div>
+        </div>
+        <div class="quick-card" data-q="教我快速记住英语单词的方法">
+          <div class="qc-icon">🧠</div>
+          <div class="qc-title">学习方法</div>
+          <div class="qc-desc">高效记单词的技巧</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="input-bar">
+  <textarea id="input" placeholder="输入消息…" rows="1"></textarea>
+  <button class="send-btn" id="sendBtn" title="发送">↑</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <h2>⚙ 设置</h2>
+    <label>模型</label>
+    <select id="modelSelect">
+      <option value="gpt-5-nano">GPT-5 Nano（默认，快）</option>
+      <option value="gpt-5.5">GPT-5.5（最强）</option>
+      <option value="anthropic/claude-opus-5">Claude Opus 5</option>
+      <option value="google/gemini-3.6-flash">Gemini 3.6 Flash</option>
+      <option value="deepseek/deepseek-v4-pro">DeepSeek V4 Pro</option>
+      <option value="qwen/qwen3.7-max">Qwen 3.7 Max（中文强）</option>
+      <option value="z-ai/glm-5.2">GLM 5.2（中英双语）</option>
+      <option value="mistralai/mistral-small-2603">Mistral Small</option>
+    </select>
+    <div class="info">
+      📌 <b>免费使用说明</b><br>
+      本助手通过 Puter.js 调用 AI，首次需注册免费 Puter 账号。<br>
+      AI 费用由用户自己的 Puter 账户承担，你无需付费。<br>
+      支持 400+ 模型，含 GPT、Claude、Gemini、DeepSeek 等。<br>
+      <a href="https://puter.com" target="_blank" style="color:var(--primary)">了解更多 →</a>
+    </div>
+    <button class="close-btn" id="closeSettings">完成</button>
+  </div>
+</div>
+
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <p id="confirmText">确定要新建对话吗？</p>
+    <div class="btns">
+      <button class="btn-cancel" id="confirmCancel">取消</button>
+      <button class="btn-ok" id="confirmOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- Puter.js CDN：免费 AI，无需 API Key -->
+<script src="https://js.puter.com/v2/"></script>
+<script>
+/* ========== 配置 ========== */
+const MODELS = {
+  "gpt-5-nano": "GPT-5 Nano",
+  "gpt-5.5": "GPT-5.5",
+  "anthropic/claude-opus-5": "Claude Opus 5",
+  "google/gemini-3.6-flash": "Gemini 3.6 Flash",
+  "deepseek/deepseek-v4-pro": "DeepSeek V4 Pro",
+  "qwen/qwen3.7-max": "Qwen 3.7 Max",
+  "z-ai/glm-5.2": "GLM 5.2",
+  "mistralai/mistral-small-2603": "Mistral Small"
+};
+
+let settings = { model: "gpt-5-nano" };
+let messages = []; // 多轮上下文 {role, content}
+let isGenerating = false;
+
+/* ========== DOM ========== */
+const $ = id => document.getElementById(id);
+const chatWrap = $("chatWrap");
+const chatInner = $("chatInner");
+const welcome = $("welcome");
+const input = $("input");
+const sendBtn = $("sendBtn");
+const statusDot = $("statusDot");
+const statusText = $("statusText");
+const toast = $("toast");
+const loginBanner = $("loginBanner");
+
+/* ========== 工具函数 ========== */
+function setStatus(state, text) {
+  statusDot.className = "dot" + (state ? " " + state : "");
+  statusText.textContent = text;
+}
+function showToast(text) {
+  toast.textContent = text;
+  toast.classList.add("show");
+  setTimeout(() => toast.classList.remove("show"), 2000);
+}
+function scrollToBottom() { chatWrap.scrollTop = chatWrap.scrollHeight; }
+function autoResize() {
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 120) + "px";
+}
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+/* ========== Markdown 渲染 ========== */
+function renderContent(text) {
+  // 代码块
+  text = text.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
+    const escaped = escapeHtml(code.trim());
+    return `<div class="code-block"><div class="code-header"><span>${lang || "code"}</span><button class="copy-btn" onclick="copyCode(this)">复制</button></div><pre><code>${escaped}</code></pre></div>`;
+  });
+  // 行内代码
+  text = text.replace(/`([^`\n]+)`/g, '<span class="inline-code">$1</span>');
+  // 粗体
+  text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  // 换行
+  text = text.replace(/\n/g, "<br>");
+  return text;
+}
+
+function copyCode(btn) {
+  const code = btn.parentElement.nextElementSibling.textContent;
+  navigator.clipboard.writeText(code).then(() => {
+    btn.textContent = "已复制";
+    setTimeout(() => btn.textContent = "复制", 1500);
+  });
+}
+
+/* ========== 渲染消息 ========== */
+function renderWelcome() {
+  welcome.style.display = messages.length === 0 ? "flex" : "none";
+}
+
+function addMessage(role, content) {
+  renderWelcome();
+  const row = document.createElement("div");
+  row.className = "msg-row " + role;
+  const avatar = document.createElement("div");
+  avatar.className = "avatar " + role;
+  avatar.textContent = role === "user" ? "我" : "AI";
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  if (content === "__TYPING__") {
+    bubble.innerHTML = '<div class="typing"><span></span><span></span><span></span></div>';
+  } else if (role === "user") {
+    bubble.textContent = content;
+  } else {
+    bubble.innerHTML = renderContent(content);
+  }
+  row.appendChild(avatar);
+  row.appendChild(bubble);
+  chatInner.appendChild(row);
+  scrollToBottom();
+  return bubble;
+}
+
+/* ========== 核心：调用 Puter.js AI ========== */
+async function callAI() {
+  if (isGenerating) return;
+  const text = input.value.trim();
+  if (!text) return;
+
+  // 检查 puter 是否加载
+  if (typeof puter === "undefined") {
+    showToast("AI 还在加载，稍等几秒…");
+    return;
+  }
+
+  // 检查登录
+  let signedIn = false;
+  try {
+    signedIn = await puter.auth.isSignedIn();
+  } catch(e) {}
+  if (!signedIn) {
+    loginBanner.style.display = "block";
+    showToast("请先登录 Puter 账号");
+    return;
+  }
+
+  // 添加用户消息
+  messages.push({ role: "user", content: text });
+  addMessage("user", text);
+  input.value = "";
+  autoResize();
+
+  isGenerating = true;
+  sendBtn.disabled = true;
+  setStatus("loading", "AI 思考中…");
+
+  const aiBubble = addMessage("ai", "__TYPING__");
+
+  try {
+    // 构建 messages 数组（Puter 格式）
+    const chatMessages = messages
+      .filter(m => m.role === "user" || m.role === "assistant")
+      .map(m => ({ role: m.role, content: m.content }));
+
+    // 调用 puter.ai.chat(messages, options)
+    const response = await puter.ai.chat(chatMessages, {
+      model: settings.model,
+      stream: true
+    });
+
+    // 流式输出
+    let fullText = "";
+    aiBubble.innerHTML = "";
+
+    // 响应是 AsyncIterable
+    for await (const chunk of response) {
+      const text = chunk?.text || chunk?.content || "";
+      if (text) {
+        fullText += text;
+        aiBubble.innerHTML = renderContent(fullText);
+        scrollToBottom();
+      }
+    }
+
+    if (!fullText.trim()) throw new Error("空回复，请重试");
+
+    messages.push({ role: "assistant", content: fullText });
+    saveHistory();
+    setStatus("ready", "就绪 · 免费 AI");
+    showToast("回复完成");
+
+  } catch (err) {
+    console.error("AI 调用失败:", err);
+    let errMsg = (err.message || String(err)).slice(0, 100);
+
+    if (errMsg.includes("sign") || errMsg.includes("auth") || errMsg.includes("login") || errMsg.includes("401")) {
+      aiBubble.innerHTML = `<span style="color:#f44336">⚠️ 登录已过期</span><br><br>请重新登录 Puter 账号。`;
+      loginBanner.style.display = "block";
+      setStatus("error", "需登录");
+    } else {
+      aiBubble.innerHTML = `<span style="color:#f44336">⚠️ ${escapeHtml(errMsg)}</span><br><br>💡 试试切换模型或稍后重试。`;
+      setStatus("error", "出错");
+    }
+    showToast("AI 回复失败");
+  } finally {
+    isGenerating = false;
+    sendBtn.disabled = false;
+    input.focus();
+  }
+}
+
+/* ========== 历史记录 ========== */
+function saveHistory() {
+  try {
+    localStorage.setItem("ai_chat_history", JSON.stringify(messages));
+    localStorage.setItem("ai_chat_model", settings.model);
+  } catch(e) {}
+}
+function loadHistory() {
+  try {
+    const saved = localStorage.getItem("ai_chat_history");
+    if (saved) {
+      messages = JSON.parse(saved);
+      welcome.style.display = "none";
+      messages.forEach(m => {
+        if (m.role === "user" || m.role === "assistant") {
+          addMessage(m.role === "assistant" ? "ai" : "user", m.content);
+        }
+      });
+    }
+    const savedModel = localStorage.getItem("ai_chat_model");
+    if (savedModel) settings.model = savedModel;
+  } catch(e) {}
+}
+
+/* ========== 登录 ========== */
+async function doLogin() {
+  if (typeof puter === "undefined") {
+    showToast("Puter 还在加载…");
+    return;
+  }
+  try {
+    $("loginBtn").textContent = "登录中…";
+    $("loginBtn").disabled = true;
+    await puter.auth.signIn();
+    loginBanner.style.display = "none";
+    showToast("登录成功！");
+    setStatus("ready", "就绪 · 免费 AI");
+  } catch (err) {
+    console.error("登录失败:", err);
+    showToast("登录取消或失败");
+  } finally {
+    $("loginBtn").textContent = "立即登录";
+    $("loginBtn").disabled = false;
+  }
+}
+
+/* ========== 事件绑定 ========== */
+sendBtn.addEventListener("click", callAI);
+input.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); callAI(); }
+});
+input.addEventListener("input", autoResize);
+
+// 快捷卡片
+document.querySelectorAll(".quick-card").forEach(card => {
+  card.addEventListener("click", () => {
+    input.value = card.dataset.q;
+    autoResize();
+    callAI();
+  });
+});
+
+// 新建对话
+$("newChatBtn").addEventListener("click", () => {
+  if (messages.length === 0) return;
+  $("confirmText").textContent = "确定要新建对话吗？当前对话将丢失。";
+  $("confirmOverlay").classList.add("show");
+  $("confirmOk").onclick = () => {
+    messages = [];
+    chatInner.innerHTML = "";
+    chatInner.appendChild(welcome);
+    renderWelcome();
+    saveHistory();
+    $("confirmOverlay").classList.remove("show");
+    showToast("已新建对话");
+    input.focus();
+  };
+  $("confirmCancel").onclick = () => $("confirmOverlay").classList.remove("show");
+});
+
+// 主题
+function initTheme() {
+  const saved = localStorage.getItem("ai_theme") || "light";
+  document.documentElement.setAttribute("data-theme", saved);
+  $("themeBtn").textContent = saved === "dark" ? "☀" : "🌙";
+}
+$("themeBtn").addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-theme");
+  const next = cur === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem("ai_theme", next);
+  $("themeBtn").textContent = next === "dark" ? "☀" : "🌙";
+});
+
+// 设置面板
+$("settingsBtn").addEventListener("click", () => {
+  $("modelSelect").value = settings.model;
+  $("settingsModal").classList.add("show");
+});
+$("closeSettings").addEventListener("click", () => {
+  settings.model = $("modelSelect").value;
+  $("settingsModal").classList.remove("show");
+  saveHistory();
+  showToast(`已切换: ${MODELS[settings.model] || settings.model}`);
+});
+$("settingsModal").addEventListener("click", e => {
+  if (e.target === $("settingsModal")) $("settingsModal").classList.remove("show");
+});
+$("confirmOverlay").addEventListener("click", e => {
+  if (e.target === $("confirmOverlay")) $("confirmOverlay").classList.remove("show");
+});
+
+// 登录按钮
+$("loginBtn").addEventListener("click", doLogin);
+
+/* ========== 初始化 ========== */
+initTheme();
+loadHistory();
+
+// 等待 puter 加载并检查登录状态
+async function init() {
+  // 等待 puter 全局变量
+  let attempts = 0;
+  while (typeof puter === "undefined" && attempts < 50) {
+    await new Promise(r => setTimeout(r, 200));
+    attempts++;
+  }
+
+  if (typeof puter === "undefined") {
+    setStatus("error", "加载失败");
+    loginBanner.style.display = "block";
+    $("loginText").textContent = "⚠️ Puter.js 加载失败，请检查网络后刷新页面";
+    return;
+  }
+
+  try {
+    const signedIn = await puter.auth.isSignedIn();
+    if (signedIn) {
+      loginBanner.style.display = "none";
+      setStatus("ready", "就绪 · 免费 AI");
+    } else {
+      loginBanner.style.display = "block";
+      setStatus("", "需登录");
+    }
+  } catch(e) {
+    loginBanner.style.display = "block";
+    setStatus("", "需登录");
+  }
+}
+
+init();
+
+// 在线/离线检测
+window.addEventListener("online", () => {
+  if (typeof puter !== "undefined") setStatus("ready", "就绪 · 免费 AI");
+});
+window.addEventListener("offline", () => setStatus("error", "离线 · 需联网"));
+
+autoResize();
+input.focus();
+</script>
+</body>
+</html>

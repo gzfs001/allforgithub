@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>Logic Trap Lab</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>
+        body { font-family: system-ui; padding: 2rem; }
+        .card { padding: 1rem; border: 1px solid #ccc; margin: 1rem 0; }
+    </style>
+</head>
+<body>
+    <h1>优雅的逻辑陷阱</h1>
+    <div id="app"></div>
+
+    <script>
+        // ========== AI 的“优雅取消机制” ==========
+        // ERROR: 隐式全局变量
+        controller = new AbortController();
+        signal = controller.signal;
+
+        // 隐藏 Bug 1：AbortController 重复 abort，但监听器未移除
+        function fetchData() {
+            signal.addEventListener('abort', () => {
+                // 隐藏 Bug：监听器未移除，导致内存泄漏
+                console.log('Fetch aborted');
+            }, { once: false }); // 故意不设置 once: true
+
+            // 隐藏 Bug 2：Promise.race 误用，未处理拒绝
+            Promise.race([
+                new Promise(resolve => setTimeout(resolve, 1000)),
+                new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('Aborted'))))
+            ]).then(() => {
+                // 隐藏 Bug：未处理 then 中的错误
+                console.log('Fetch success');
+            });
+        }
+
+        // ========== AI 的“优雅内存管理” ==========
+        // ERROR: 隐式全局变量
+        map = new Map();
+        set = new Set();
+        weakMap = new WeakMap();
+        finalizationRegistry = new FinalizationRegistry(key => {
+            // ERROR: GC 回调中执行逻辑（副作用）
+            console.log('Cleaned:', key);
+            // 隐藏 Bug：GC 回调中访问 map，可能导致 GC 再次触发
+            map.delete(key);
+        });
+
+        // 隐藏 Bug 3：WeakRef 误用，同步逻辑依赖 deref()
+        function cacheData(key, value) {
+            const ref = new WeakRef(value);
+            map.set(key, ref);
+            finalizationRegistry.register(value, key);
+
+            // 隐藏 Bug：同步逻辑中依赖 deref()，可能返回 undefined
+            const cached = map.get(key).deref();
+            if (cached) {
+                console.log('Cache hit:', cached);
+            }
+        }
+
+        // ========== AI 的“优雅异步流” ==========
+        // 隐藏 Bug 4：queueMicrotask 嵌套，微任务饥饿
+        function processMicrotasks() {
+            queueMicrotask(() => {
+                console.log('Microtask 1');
+                queueMicrotask(() => {
+                    console.log('Microtask 2');
+                    queueMicrotask(() => {
+                        console.log('Microtask 3 - Starvation');
+                    });
+                });
+            });
+        }
+
+        // ========== AI 的“优雅数据克隆” ==========
+        // 隐藏 Bug 5：structuredClone 循环引用，克隆失败被吞掉
+        const complexData = {
+            date: new Date(),
+            set: new Set([1, 2, 3]),
+            map: new Map([['a', 1]]),
+            nested: {}
+        };
+        complexData.nested.self = complexData;
+
+        function cloneData() {
+            try {
+                return structuredClone(complexData);
+            } catch (e) {
+                // 隐藏 Bug：吞掉克隆失败，返回原对象
+                console.log('Clone failed:', e.message);
+                return complexData; // 返回原对象，导致数据共享
+            }
+        }
+
+        // ========== AI 的“优雅反射调用” ==========
+        // 隐藏 Bug 6：Reflect 调用无校验，可能执行不可信代码
+        function safeInvoke(obj, method, ...args) {
+            if (Reflect.has(obj, method)) {
+                // 隐藏 Bug：Reflect.apply 可能执行不可信代码
+                return Reflect.apply(obj[method], obj, args);
+            }
+            return null;
+        }
+
+        // ========== AI 的“优雅原型扩展” ==========
+        // WARNING: Array.prototype 方法重写
+        Array.prototype.first = function() {
+            // 隐藏 Bug：依赖 this.length，可能被篡改
+            return this[0];
+        };
+
+        // ========== AI 的“优雅 Symbol 隔离” ==========
+        // INFO: Symbol.unscopables 污染
+        const unscopableObj = {
+            a: 1,
+            b: 2
+        };
+        unscopableObj[Symbol.unscopables] = { a: true };
+
+        with (unscopableObj) {
+            // 隐藏 Bug：b 可访问，a 不可访问，逻辑混乱
+            console.log(b);
+            // console.log(a); // ReferenceError
+        }
+
+        // ========== AI 的“优雅错误处理” ==========
+        // 隐藏 Bug 7：Promise 吞错
+        function safeParse(json) {
+            return new Promise(resolve => {
+                try {
+                    resolve(JSON.parse(json));
+                } catch (e) {
+                    // 隐藏 Bug：Promise 内吞掉错误
+                    resolve({ error: e.message });
+                }
+            });
+        }
+
+        // ========== AI 的“优雅冗余代码” ==========
+        // 为了凑 500 行，AI 会复制大量“看起来优雅”的函数
+        function elegant_001() { return Promise.resolve(1); }
+        function elegant_002() { return Promise.resolve(2); }
+        // ... 复制 50 次 ...
+        function elegant_050() { return Promise.resolve(50); }
+
+        // ========== AI 的“优雅初始化” ==========
+        function init() {
+            fetchData();
+            cacheData('user', { name: 'Alice' });
+            processMicrotasks();
+            cloneData();
+            safeInvoke([1, 2, 3], 'first');
+            safeParse('{"a": 1}').then(console.log);
+        }
+
+        // 启动
+        init();
+    </script>
+</body>
+</html>

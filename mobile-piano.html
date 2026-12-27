@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>🎹 手机钢琴</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: linear-gradient(180deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    height: 100dvh;
+    width: 100vw;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* ========== 顶部控制栏 ========== */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    background: rgba(0,0,0,0.35);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    flex-shrink: 0;
+    z-index: 100;
+  }
+
+  .top-bar .title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 1px;
+  }
+
+  .top-bar .title span {
+    font-size: 11px;
+    font-weight: 400;
+    color: rgba(255,255,255,0.5);
+    margin-left: 6px;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .btn-rotate {
+    background: linear-gradient(135deg, #e94560, #c0392b);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(233,69,96,0.4);
+  }
+  .btn-rotate:active { transform: scale(0.92); }
+
+  .btn-wave {
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.15);
+  }
+  .btn-wave:active { transform: scale(0.92); }
+
+  .volume-wrap {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: #fff;
+    font-size: 12px;
+  }
+  .volume-wrap input[type=range] {
+    -webkit-appearance: none;
+    width: 70px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.2);
+    outline: none;
+  }
+  .volume-wrap input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: #e94560;
+    cursor: pointer;
+  }
+
+  /* ========== 八度切换栏 ========== */
+  .octave-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: rgba(0,0,0,0.25);
+    flex-shrink: 0;
+  }
+  .octave-btn {
+    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.06);
+    color: rgba(255,255,255,0.6);
+    border-radius: 6px;
+    padding: 5px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .octave-btn.active {
+    background: linear-gradient(135deg, #e94560, #c0392b);
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 2px 8px rgba(233,69,96,0.3);
+  }
+  .octave-btn:active { transform: scale(0.92); }
+
+  /* ========== 钢琴键盘区域 ========== */
+  .piano-container {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .piano-scroll {
+    flex: 1;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    display: flex;
+    align-items: stretch;
+  }
+  .piano-scroll::-webkit-scrollbar { display: none; }
+
+  .piano {
+    display: flex;
+    align-items: flex-start;
+    height: 100%;
+    min-width: 100%;
+    position: relative;
+    padding: 0;
+  }
+
+  /* ========== 白键 ========== */
+  .key-white {
+    flex: 1 1 0;
+    min-width: 44px;
+    height: 100%;
+    background: linear-gradient(180deg, #f8f8f8 0%, #e8e8e8 60%, #d0d0d0 100%);
+    border: 1px solid #bbb;
+    border-radius: 0 0 6px 6px;
+    margin: 0 1px;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.08s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 12px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .key-white:active,
+  .key-white.active {
+    background: linear-gradient(180deg, #ffe0e8 0%, #ffb3c1 60%, #e94560 100%);
+    box-shadow: inset 0 -3px 8px rgba(0,0,0,0.15);
+  }
+  .key-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: #555;
+    pointer-events: none;
+  }
+  .key-freq {
+    font-size: 8px;
+    color: #999;
+    pointer-events: none;
+    margin-top: 2px;
+  }
+  .key-white.active .key-label { color: #fff; }
+  .key-white.active .key-freq { color: rgba(255,255,255,0.8); }
+
+  /* ========== 黑键 ========== */
+  .key-black {
+    position: absolute;
+    top: 0;
+    width: 28px;
+    height: 62%;
+    background: linear-gradient(180deg, #2c2c2c 0%, #1a1a1a 60%, #0d0d0d 100%);
+    border: 1px solid #000;
+    border-radius: 0 0 4px 4px;
+    cursor: pointer;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 8px;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.5);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .key-black:active,
+  .key-black.active {
+    background: linear-gradient(180deg, #e94560 0%, #c0392b 60%, #a52828 100%);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.5);
+  }
+  .key-black .key-label {
+    color: #ccc;
+    font-size: 9px;
+  }
+  .key-black.active .key-label { color: #fff; }
+
+  /* ========== 波形可视化 ========== */
+  .visualizer {
+    height: 50px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.3);
+    border-top: 1px solid rgba(255,255,255,0.05);
+    padding: 4px 10px;
+  }
+  .visualizer canvas {
+    width: 100%;
+    height: 100%;
+    border-radius: 4px;
+  }
+
+  /* ========== 横屏提示遮罩 ========== */
+  .rotate-hint {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 999;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    text-align: center;
+    padding: 20px;
+  }
+  .rotate-hint .icon {
+    font-size: 64px;
+    animation: rotatePhone 2s ease-in-out infinite;
+    margin-bottom: 16px;
+  }
+  .rotate-hint p {
+    font-size: 16px;
+    line-height: 1.6;
+    opacity: 0.9;
+  }
+  .rotate-hint .sub {
+    font-size: 13px;
+    opacity: 0.5;
+    margin-top: 8px;
+  }
+
+  @keyframes rotatePhone {
+    0%, 100% { transform: rotate(0deg); }
+    25% { transform: rotate(-90deg); }
+    75% { transform: rotate(-90deg); }
+  }
+
+  /* 竖屏时显示提示 */
+  @media screen and (max-width: 900px) and (orientation: portrait) {
+    .rotate-hint { display: flex; }
+  }
+
+  /* ========== 横屏布局优化 ========== */
+  @media screen and (orientation: landscape) {
+    body {
+      flex-direction: row;
+    }
+    .top-bar {
+      flex-direction: column;
+      width: 56px;
+      height: 100%;
+      padding: 10px 6px;
+      border-bottom: none;
+      border-right: 1px solid rgba(255,255,255,0.08);
+      gap: 12px;
+    }
+    .top-bar .title {
+      writing-mode: vertical-rl;
+      font-size: 14px;
+      letter-spacing: 3px;
+    }
+    .top-bar .title span { display: none; }
+    .controls {
+      flex-direction: column;
+      gap: 10px;
+    }
+    .btn { padding: 10px 8px; font-size: 11px; writing-mode: vertical-rl; }
+    .volume-wrap { flex-direction: column; gap: 6px; }
+    .volume-wrap input[type=range] {
+      width: 60px;
+      transform: rotate(-90deg);
+    }
+    .octave-bar {
+      flex-direction: column;
+      width: 56px;
+      padding: 10px 6px;
+      border-right: 1px solid rgba(255,255,255,0.05);
+      gap: 8px;
+    }
+    .octave-btn { padding: 10px 6px; writing-mode: vertical-rl; font-size: 11px; }
+    .piano-container { flex: 1; }
+    .key-white { min-width: 60px; }
+    .key-black { width: 36px; }
+  }
+
+  /* 竖屏时白键最小宽度 */
+  @media screen and (orientation: portrait) {
+    .key-white { min-width: 48px; }
+    .key-black { width: 30px; }
+  }
+
+  /* ========== 全屏钢琴模式（隐藏UI） ========== */
+  body.fullscreen-mode .top-bar,
+  body.fullscreen-mode .octave-bar,
+  body.fullscreen-mode .visualizer {
+    display: none !important;
+  }
+  body.fullscreen-mode .piano-container {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  /* ========== 录制指示灯 ========== */
+  .rec-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #e94560;
+    display: inline-block;
+    margin-right: 4px;
+    animation: blink 1s infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+</style>
+</head>
+<body>
+
+<!-- 旋转提示遮罩 -->
+<div class="rotate-hint" id="rotateHint">
+  <div class="icon">📱</div>
+  <p>请将手机<b>横屏</b>使用<br>获得最佳钢琴体验</p>
+  <div class="sub">或点击右上角按钮切换</div>
+  <button class="btn btn-rotate" style="margin-top:20px" onclick="dismissHint()">我知道了</button>
+</div>
+
+<!-- 顶部控制栏 -->
+<div class="top-bar">
+  <div class="title">🎹 钢琴 <span id="hzLabel">440Hz</span></div>
+  <div class="controls">
+    <button class="btn btn-rotate" id="fullscreenBtn" title="全屏/退出全屏">⛶</button>
+    <button class="btn btn-wave" id="waveBtn">🎵 正弦</button>
+    <div class="volume-wrap">
+      <span>🔊</span>
+      <input type="range" id="volSlider" min="0" max="100" value="70">
+    </div>
+  </div>
+</div>
+
+<!-- 八度切换栏 -->
+<div class="octave-bar" id="octaveBar"></div>
+
+<!-- 钢琴主体 -->
+<div class="piano-container">
+  <div class="piano-scroll" id="pianoScroll">
+    <div class="piano" id="piano"></div>
+  </div>
+</div>
+
+<!-- 波形可视化 -->
+<div class="visualizer">
+  <canvas id="oscCanvas"></canvas>
+</div>
+
+<script>
+// ============ 音频引擎 ============
+let audioCtx = null;
+let masterGain = null;
+let analyser = null;
+const activeNotes = new Map();
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.7;
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 2048;
+  masterGain.connect(analyser);
+  analyser.connect(audioCtx.destination);
+}
+
+const waveTypes = ['sine', 'triangle', 'square', 'sawtooth'];
+const waveLabels = ['🎵 正弦', '🔺 三角', '⬛ 方波', '🔻 锯齿'];
+let currentWave = 0;
+
+// ============ 音名 & 频率 ============
+// 3个八度: C4-B4, C5-B5, C6-B6
+const octaves = [4, 5, 6];
+const whiteKeys = ['C','D','E','F','G','A','B'];
+const blackKeyMap = { 'C#':1, 'D#':2, 'F#':4, 'G#':5, 'A#':6 };
+
+function freqOf(note, octave) {
+  const names = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const n = names.indexOf(note);
+  return 440 * Math.pow(2, (octave - 4) + (n - 9) / 12);
+}
+
+// ============ 构建钢琴UI ============
+const pianoEl = document.getElementById('piano');
+const pianoScroll = document.getElementById('pianoScroll');
+const octaveBar = document.getElementById('octaveBar');
+
+let currentOctaveRange = 'all'; // 'all', 4, 5, 6
+
+function buildPiano() {
+  pianoEl.innerHTML = '';
+  let oRange = currentOctaveRange === 'all' ? octaves : [currentOctaveRange];
+
+  oRange.forEach(octave => {
+    // 容器
+    const octGroup = document.createElement('div');
+    octGroup.style.display = 'flex';
+    octGroup.style.position = 'relative';
+    octGroup.style.height = '100%';
+    octGroup.style.flex = '1';
+
+    // 白键
+    const whiteEls = [];
+    whiteKeys.forEach((nk, idx) => {
+      const k = document.createElement('div');
+      k.className = 'key-white';
+      k.dataset.note = nk + octave;
+      k.innerHTML = `<span class="key-label">${nk}${octave}</span><span class="key-freq">${freqOf(nk,octave).toFixed(1)}Hz</span>`;
+      k.addEventListener('pointerdown', e => { e.preventDefault(); playNote(nk, octave, k); });
+      k.addEventListener('pointerup', () => stopNote(nk, octave, k));
+      k.addEventListener('pointerleave', () => stopNote(nk, octave, k));
+      k.addEventListener('pointercancel', () => stopNote(nk, octave, k));
+      octGroup.appendChild(k);
+      whiteEls.push(k);
+    });
+
+    // 黑键
+    Object.entries(blackKeyMap).forEach(([bk, pos]) => {
+      const noteName = bk.replace('#','');
+      const f = document.createElement('div');
+      f.className = 'key-black';
+      f.dataset.note = bk + octave;
+      f.innerHTML = `<span class="key-label">${bk}</span>`;
+      // 定位: 放在对应白键右侧
+      f.style.left = `calc(${(pos / 7) * 100}% + ${pos * 2}px)`;
+      f.style.marginLeft = `-14px`;
+      f.addEventListener('pointerdown', e => { e.preventDefault(); playNote(bk, octave, f); });
+      f.addEventListener('pointerup', () => stopNote(bk, octave, f));
+      f.addEventListener('pointerleave', () => stopNote(bk, octave, f));
+      f.addEventListener('pointercancel', () => stopNote(bk, octave, f));
+      octGroup.appendChild(f);
+    });
+
+    pianoEl.appendChild(octGroup);
+  });
+}
+
+function buildOctaveBar() {
+  octaveBar.innerHTML = '';
+  const opts = [
+    { label: '全部', val: 'all' },
+    { label: '低 C4', val: 4 },
+    { label: '中 C5', val: 5 },
+    { label: '高 C6', val: 6 },
+  ];
+  opts.forEach(o => {
+    const b = document.createElement('button');
+    b.className = 'octave-btn' + (currentOctaveRange === o.val ? ' active' : '');
+    b.textContent = o.label;
+    b.onclick = () => {
+      currentOctaveRange = o.val;
+      buildOctaveBar();
+      buildPiano();
+      if (o.val !== 'all') {
+        setTimeout(() => { pianoScroll.scrollLeft = 0; }, 50);
+      }
+    };
+    octaveBar.appendChild(b);
+  });
+}
+
+// ============ 播放控制 ============
+function playNote(noteName, octave, el) {
+  initAudio();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const freq = freqOf(noteName, octave);
+  const id = noteName + octave;
+
+  if (activeNotes.has(id)) return;
+  el.classList.add('active');
+
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = waveTypes[currentWave];
+  osc.frequency.value = freq;
+  // ADSR
+  const now = audioCtx.currentTime;
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(0.35, now + 0.008);  // A
+  gain.gain.exponentialRampToValueAtTime(0.22, now + 0.12); // D
+  gain.gain.setValueAtTime(0.18, now + 0.12);             // S
+  osc.connect(gain);
+  gain.connect(masterGain);
+  osc.start();
+  activeNotes.set(id, { osc, gain, el });
+}
+
+function stopNote(noteName, octave, el) {
+  const id = noteName + octave;
+  const note = activeNotes.get(id);
+  if (!note) return;
+  el.classList.remove('active');
+  const { osc, gain } = note;
+  const now = audioCtx.currentTime;
+  gain.gain.cancelScheduledValues(now);
+  gain.gain.setValueAtTime(gain.gain.value, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3); // R
+  osc.stop(now + 0.35);
+  activeNotes.delete(id);
+}
+
+// ============ 波形切换 ============
+document.getElementById('waveBtn').onclick = () => {
+  currentWave = (currentWave + 1) % waveTypes.length;
+  document.getElementById('waveBtn').textContent = waveLabels[currentWave];
+};
+
+// ============ 音量 ============
+document.getElementById('volSlider').oninput = e => {
+  if (masterGain) masterGain.gain.value = e.target.value / 100;
+  document.getElementById('hzLabel').textContent = Math.round(440 * e.target.value/100 * 0.7) + 'Hz';
+};
+
+// ============ 全屏切换 ============
+document.getElementById('fullscreenBtn').onclick = () => {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.();
+    document.body.classList.add('fullscreen-mode');
+  } else {
+    document.exitFullscreen?.();
+    document.body.classList.remove('fullscreen-mode');
+  }
+};
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement) document.body.classList.remove('fullscreen-mode');
+});
+
+// ============ 关闭旋转提示 ============
+function dismissHint() {
+  document.getElementById('rotateHint').style.display = 'none';
+}
+
+// ============ 键盘映射 (电脑调试用) ============
+const keyMap = {
+  'a':['C',4],'w':['C#',4],'s':['D',4],'e':['D#',4],'d':['E',4],
+  'f':['F',4],'t':['F#',4],'g':['G',4],'y':['G#',4],'h':['A',4],
+  'u':['A#',4],'j':['B',4],
+  'k':['C',5],'o':['C#',5],'l':['D',5],'p':['D#',5],';':['E',5],
+  "'":['F',5],'[':'F#',5],']':['G',5],'\\':['G#',5],'Enter':['A',5],
+  'z':['C',6],'x':['D',6],'c':['E',6],'v':['F',6],'b':['G',6],
+  'n':['A',6],'m':['B',6],
+};
+const keyState = new Set();
+document.addEventListener('keydown', e => {
+  const k = keyMap[e.key.toLowerCase()];
+  if (k && !keyState.has(e.key)) {
+    keyState.add(e.key);
+    const [note, oct] = k;
+    const el = pianoEl.querySelector(`.key-white[data-note="${note}${oct}"],.key-black[data-note="${note}${oct}"]`);
+    if (el) playNote(note, oct, el);
+  }
+});
+document.addEventListener('keyup', e => {
+  const k = keyMap[e.key.toLowerCase()];
+  if (k) {
+    keyState.delete(e.key);
+    const [note, oct] = k;
+    const el = pianoEl.querySelector(`.key-white[data-note="${note}${oct}"],.key-black[data-note="${note}${oct}"]`);
+    if (el) stopNote(note, oct, el);
+  }
+});
+
+// ============ 可视化 ============
+const canvas = document.getElementById('oscCanvas');
+const ctx2d = canvas.getContext('2d');
+function resizeCanvas() {
+  canvas.width = canvas.clientWidth * window.devicePixelRatio;
+  canvas.height = canvas.clientHeight * window.devicePixelRatio;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+function drawVis() {
+  requestAnimationFrame(drawVis);
+  if (!analyser) { ctx2d.clearRect(0,0,canvas.width,canvas.height); return; }
+  const buf = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteTimeDomainData(buf);
+  ctx2d.clearRect(0,0,canvas.width,canvas.height);
+  ctx2d.lineWidth = 2 * window.devicePixelRatio;
+  ctx2d.strokeStyle = '#e94560';
+  ctx2d.beginPath();
+  const slice = canvas.width / buf.length;
+  for (let i = 0; i < buf.length; i++) {
+    const v = buf[i] / 128 - 1;
+    const y = canvas.height/2 + v * canvas.height/2.5;
+    i === 0 ? ctx2d.moveTo(0, y) : ctx2d.lineTo(i * slice, y);
+  }
+  ctx2d.stroke();
+}
+drawVis();
+
+// ============ 初始化 ============
+buildOctaveBar();
+buildPiano();
+</script>
+</body>
+</html>

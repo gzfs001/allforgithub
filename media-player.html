@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>媒体播放器</title>
+<style>
+:root{
+  --accent:#0078D7;
+  --accent-hover:#1A88E0;
+  --accent-press:#005A9E;
+  --bg:#FFFFFF;
+  --chrome:#F2F2F2;
+  --line:#D9D9D9;
+  --line-soft:#E8E8E8;
+  --text:#000000;
+  --text-sub:#666666;
+  --disabled:#A6A6A6;
+  --hover:#E5E5E5;
+  --press:#CCCCCC;
+  --selected:#CCE4F7;
+  --dark:#0B0B0D;
+  --dark-2:#141416;
+  --dark-line:#2E2E32;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{
+  font:12px/1.45 "Segoe UI","Segoe UI Symbol","Microsoft YaHei","WenQuanYi Micro Hei",sans-serif;
+  color:var(--text);background:var(--bg);
+  -webkit-font-smoothing:antialiased;
+}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;border-radius:0}
+button:disabled{color:var(--disabled);cursor:default}
+svg{width:16px;height:16px;fill:currentColor;display:block;flex:none}
+
+.app{height:100vh;height:100dvh;display:grid;grid-template-rows:32px 40px 1fr 76px 22px;background:var(--bg)}
+
+/* 标题栏 */
+.titlebar{display:flex;align-items:center;background:var(--bg);border-bottom:1px solid var(--line-soft);user-select:none}
+.titlebar .logo{width:32px;height:32px;display:grid;place-items:center;background:var(--accent);color:#fff}
+.titlebar .logo svg{width:15px;height:15px}
+.titlebar .name{padding-left:10px;font-weight:600;font-size:12px;letter-spacing:.2px}
+.titlebar .ver{padding-left:8px;color:#909090;font-size:11px;font-weight:400}
+.titlebar .spacer{flex:1;height:100%}
+.winbtn{width:46px;height:32px;display:grid;place-items:center;color:#333}
+.winbtn:hover{background:var(--hover)}
+.winbtn:active{background:var(--press)}
+.winbtn.close:hover{background:#E81123;color:#fff}
+.winbtn svg{width:10px;height:10px}
+
+/* 命令栏 */
+.commandbar{display:flex;align-items:center;background:var(--chrome);border-bottom:1px solid var(--line);padding:0 4px}
+.cmd{height:32px;min-width:32px;padding:0 11px;display:flex;align-items:center;gap:7px;font-size:12px}
+.cmd:hover:not(:disabled){background:var(--hover)}
+.cmd:active:not(:disabled){background:var(--press)}
+.cmd.accent{background:var(--accent);color:#fff;font-weight:600}
+.cmd.accent:hover{background:var(--accent-hover)}
+.cmd.accent:active{background:var(--accent-press)}
+.cmd.accent svg{width:15px;height:15px}
+.cmd-sep{width:1px;height:20px;background:var(--line);margin:0 6px}
+.hint{margin-left:auto;padding-right:12px;color:var(--text-sub);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52%}
+
+/* 主区域 */
+.main{display:grid;grid-template-columns:1fr 272px;min-height:0}
+.stage{position:relative;background:#0C0C0E;min-width:0;min-height:0;display:grid;place-items:center;overflow:hidden}
+#video,#audio{display:none}
+#video{width:100%;height:100%;object-fit:contain;background:#000}
+.stage.video #video{display:block}
+.audio-art{display:none;flex-direction:column;align-items:center;gap:22px;color:#8A8A8A;user-select:none}
+.stage.audio .audio-art{display:flex}
+.audio-art .disc{width:150px;height:150px;border:1px solid #333337;background:#101013;display:grid;place-items:center;position:relative}
+.audio-art .disc svg{width:56px;height:56px;fill:#414147}
+.audio-art .spin{position:absolute;inset:-13px;border:1px solid rgba(0,120,215,.38)}
+.app.playing .audio-art .spin{animation:spin 14s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.audio-art .track-name{font-size:13px;color:#D0D0D4;max-width:76%;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#0C0C0E;color:#8A8A8A}
+.empty .box{border:1px solid #2C2C30;padding:34px 44px;display:flex;flex-direction:column;align-items:center;gap:12px;min-width:308px}
+.empty svg{width:44px;height:44px;fill:var(--accent);margin-bottom:4px}
+.empty .t1{font-size:14px;color:#E0E0E2;font-weight:600}
+.empty .t2{font-size:11px;color:#747478;text-align:center;line-height:1.7}
+.empty .btn{height:32px;padding:0 18px;background:var(--accent);color:#fff;margin-top:10px;font-size:12px;font-weight:600}
+.empty .btn:hover{background:var(--accent-hover)}
+.empty .formats{margin-top:2px;font-size:10px;letter-spacing:1px;color:#55555A}
+.stage.has-media .empty{display:none}
+
+.banner{position:absolute;left:0;right:0;top:0;background:#FFF4CE;border-bottom:1px solid #E8C33A;padding:8px 12px;color:#333;display:none;gap:8px;align-items:flex-start;font-size:11px;z-index:5}
+.banner.show{display:flex}
+.banner svg{width:14px;height:14px;fill:#8A6D00;margin-top:1px}
+.banner button{margin-left:auto;color:#666;padding:0 2px}
+.drop-mask{position:absolute;inset:0;background:rgba(0,120,215,.14);border:2px dashed var(--accent);display:none;place-items:center;color:#fff;font-size:14px;z-index:8;pointer-events:none}
+.app.dragging .drop-mask{display:grid}
+
+/* 播放列表 */
+.playlist{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--bg)}
+.pl-head{height:36px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid var(--line-soft);font-weight:600;font-size:12px}
+.pl-head .count{color:var(--text-sub);font-weight:400;margin-left:6px}
+.pl-head button{margin-left:auto;color:var(--text-sub);display:grid;place-items:center;width:24px;height:24px}
+.pl-head button:hover:not(:disabled){background:var(--hover);color:var(--text)}
+.pl-items{flex:1;overflow-y:auto;overflow-x:hidden}
+.pl-items::-webkit-scrollbar,.fs-drawer .pl-items::-webkit-scrollbar{width:10px}
+.pl-items::-webkit-scrollbar-thumb{background:#C4C4C4;border:2px solid #fff}
+.pl-item{height:48px;display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;border-left:3px solid transparent;cursor:pointer;user-select:none}
+.pl-item:hover{background:#F4F4F4}
+.pl-item.active{background:var(--selected);border-left-color:var(--accent)}
+.pl-item .num{width:16px;color:#A0A0A0;font-size:10px;font-variant-numeric:tabular-nums;flex:none;text-align:right}
+.pl-item.active .num{color:var(--accent)}
+.pl-item .ic{color:#8A8A8A;flex:none}
+.pl-item .ic svg{width:15px;height:15px}
+.pl-item.active .ic{color:var(--accent)}
+.pl-item .meta{min-width:0;flex:1}
+.pl-item .fn{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-item .sub{font-size:10px;color:var(--text-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+.pl-item .dur{font-size:10px;color:#8A8A8A;font-variant-numeric:tabular-nums;flex:none}
+.pl-item .del{width:22px;height:22px;display:grid;place-items:center;color:var(--text-sub);opacity:0;flex:none}
+.pl-item:hover .del{opacity:1}
+.pl-item:hover .dur{display:none}
+.pl-item .del:hover{background:var(--press);color:var(--text)}
+.pl-item .del svg{width:10px;height:10px}
+.pl-empty{padding:28px 14px;color:var(--text-sub);text-align:center;line-height:1.9}
+.pl-foot{border-top:1px solid var(--line-soft);padding:9px 12px;color:var(--text-sub);font-size:10px;line-height:1.6}
+
+/* 控制条 */
+.controls{background:var(--chrome);border-top:1px solid var(--line);display:flex;flex-direction:column;user-select:none}
+.seek-row{height:26px;display:flex;align-items:center;gap:10px;padding:0 12px}
+.time{font-size:11px;color:var(--text-sub);font-variant-numeric:tabular-nums;min-width:38px;text-align:center}
+.track{position:relative;flex:1;height:16px;display:flex;align-items:center;cursor:pointer;touch-action:none}
+.track .rail{position:absolute;left:0;right:0;height:4px;background:#C4C4C4}
+.track .fill{position:absolute;left:0;height:4px;background:var(--accent);width:0}
+.track .thumb{position:absolute;width:8px;height:16px;background:var(--accent);left:0;transform:translateX(-4px);opacity:0}
+.track:hover .thumb,.track:focus-visible .thumb{opacity:1}
+.track:focus-visible{outline:1px solid var(--accent);outline-offset:2px}
+.btn-row{height:50px;display:flex;align-items:center;gap:2px;padding:0 8px}
+.ctrl{width:36px;height:36px;display:grid;place-items:center;color:#1A1A1A}
+.ctrl:hover:not(:disabled){background:var(--hover)}
+.ctrl:active:not(:disabled){background:var(--press)}
+.ctrl.play{width:44px;height:44px;background:var(--accent);color:#fff}
+.ctrl.play:hover:not(:disabled){background:var(--accent-hover)}
+.ctrl.play:active:not(:disabled){background:var(--accent-press)}
+.ctrl.on{color:var(--accent)}
+.ctrl svg{width:18px;height:18px}
+.ctrl.play svg{width:20px;height:20px}
+.gap{width:12px}
+.vol-wrap{display:flex;align-items:center;gap:4px}
+.vol-track{width:88px;height:16px;position:relative;display:flex;align-items:center;cursor:pointer;touch-action:none}
+.vol-track .rail{position:absolute;left:0;right:0;height:4px;background:#C4C4C4}
+.vol-track .fill{position:absolute;left:0;height:4px;background:#666;width:100%}
+.vol-track.muted .fill{background:#C4C4C4}
+.right{margin-left:auto;display:flex;align-items:center;gap:2px}
+.mode{font-size:11px;color:var(--text-sub);padding:0 8px;white-space:nowrap}
+
+/* 状态栏 */
+.statusbar{display:flex;align-items:center;gap:0;background:var(--bg);border-top:1px solid var(--line-soft);padding:0 10px;color:var(--text-sub);font-size:10px}
+.statusbar span{padding:0 10px;border-left:1px solid var(--line-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.statusbar span:first-child{border-left:0}
+.statusbar .dot{width:6px;height:6px;background:var(--accent);margin-right:7px;display:inline-block;vertical-align:middle}
+
+/* ===== 自定义全屏界面 ===== */
+.fs-ui{position:fixed;inset:0;z-index:110;display:none;color:#F2F2F2;user-select:none}
+.fs-ui.open{display:block}
+.app.fs-mode .stage{position:fixed;inset:0;z-index:100;background:#000}
+.app.fs-mode .stage.audio .audio-art,
+.app.fs-mode .banner,.app.fs-mode .drop-mask,.app.fs-mode .empty{display:none!important}
+
+.fs-top{position:absolute;top:0;left:0;right:0;height:70px;padding:0 26px;display:flex;align-items:center;gap:16px;background:linear-gradient(180deg,rgba(0,0,0,.82),rgba(0,0,0,0));transition:opacity .18s linear}
+.fs-top .mark{width:28px;height:28px;background:var(--accent);display:grid;place-items:center;color:#fff}
+.fs-top .mark svg{width:14px;height:14px}
+.fs-top .titles{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fs-top .kicker{font-size:9px;letter-spacing:1.6px;text-transform:uppercase;color:#8E8E94}
+.fs-top .name{font-size:14px;font-weight:600;color:#F5F5F5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}
+.fs-top .right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.fs-exit{height:32px;padding:0 13px;display:flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.3);font-size:12px;color:#F0F0F0;white-space:nowrap}
+.fs-exit:hover{background:var(--accent);border-color:var(--accent)}
+.fs-exit svg{width:14px;height:14px}
+.fs-x{width:32px;height:32px;display:grid;place-items:center;color:#F0F0F0;border:1px solid rgba(255,255,255,.3)}
+.fs-x:hover{background:#E81123;border-color:#E81123}
+.fs-x svg{width:11px;height:11px}
+
+.fs-audio{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:28px;pointer-events:none}
+.app.fs-mode.fs-audio-on .fs-audio{display:flex}
+.fs-audio .cover{width:min(36vh,300px);aspect-ratio:1/1;border:1px solid #303035;background:#111114;display:grid;place-items:center;position:relative}
+.fs-audio .cover svg{width:34%;height:34%;fill:#3C3C43}
+.fs-audio .spin{position:absolute;inset:-16px;border:1px solid rgba(0,120,215,.42)}
+.app.fs-mode.playing .fs-audio .spin{animation:spin 16s linear infinite}
+.fs-audio .title{font-size:22px;font-weight:300;color:#F0F0F2;max-width:70vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fs-audio .sub{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#7E7E85}
+
+.fs-bottom{position:absolute;left:0;right:0;bottom:0;padding:44px 26px 22px;background:linear-gradient(0deg,rgba(0,0,0,.9),rgba(0,0,0,0));display:flex;flex-direction:column;gap:12px;transition:opacity .18s linear}
+.fs-seek{display:flex;align-items:center;gap:14px}
+.fs-seek .time{color:#C8C8CC;min-width:46px;font-size:12px}
+.fs-track{position:relative;flex:1;height:18px;display:flex;align-items:center;cursor:pointer;touch-action:none}
+.fs-track .rail{position:absolute;left:0;right:0;height:4px;background:rgba(255,255,255,.28)}
+.fs-track .fill{position:absolute;left:0;height:4px;background:var(--accent);width:0}
+.fs-track .thumb{position:absolute;width:8px;height:18px;background:#fff;left:0;transform:translateX(-4px);opacity:0}
+.fs-track:hover .thumb,.fs-track:focus-visible .thumb{opacity:1}
+.fs-track:focus-visible{outline:1px solid var(--accent);outline-offset:3px}
+.fs-btns{display:flex;align-items:center;gap:4px}
+.fs-ctrl{width:40px;height:40px;display:grid;place-items:center;color:#E8E8E8}
+.fs-ctrl:hover:not(:disabled){background:rgba(255,255,255,.15)}
+.fs-ctrl:active:not(:disabled){background:rgba(255,255,255,.25)}
+.fs-ctrl svg{width:19px;height:19px}
+.fs-ctrl.fs-play{width:52px;height:52px;background:var(--accent);color:#fff}
+.fs-ctrl.fs-play:hover:not(:disabled){background:var(--accent-hover)}
+.fs-ctrl.fs-play svg{width:22px;height:22px}
+.fs-ctrl.on{color:#4EA6F5}
+.fs-vol{width:92px;height:18px;position:relative;display:flex;align-items:center;cursor:pointer;touch-action:none;margin-left:6px}
+.fs-vol .rail{position:absolute;left:0;right:0;height:4px;background:rgba(255,255,255,.28)}
+.fs-vol .fill{position:absolute;left:0;height:4px;background:#E8E8E8;width:100%}
+.fs-vol.muted .fill{background:rgba(255,255,255,.28)}
+.fs-mode{font-size:11px;color:#B4B4B8;margin-left:10px;white-space:nowrap}
+.fs-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.fs-esc{font-size:10px;letter-spacing:1px;color:#8A8A90}
+.fs-ui.idle .fs-top,.fs-ui.idle .fs-bottom{opacity:0;pointer-events:none}
+.fs-ui.idle{cursor:none}
+
+.fs-drawer{position:absolute;right:0;top:0;bottom:0;width:300px;background:#141416;border-left:1px solid #333338;transform:translateX(100%);transition:transform .14s linear;display:flex;flex-direction:column;z-index:6}
+.fs-drawer.open{transform:none}
+.fs-drawer .d-head{height:56px;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid #2A2A2E;font-size:12px;font-weight:600;letter-spacing:.5px}
+.fs-drawer .d-head span{margin-left:auto;color:#808086;font-weight:400;font-size:10px}
+.fs-drawer .pl-items{flex:1;overflow-y:auto}
+.fs-drawer .pl-items::-webkit-scrollbar-thumb{background:#4A4A50;border-color:#141416}
+.fs-item{height:46px;display:flex;align-items:center;gap:10px;padding:0 14px;border-left:3px solid transparent;cursor:pointer;color:#D6D6DA}
+.fs-item:hover{background:#222227}
+.fs-item.active{background:#0E2C49;border-left-color:var(--accent);color:#fff}
+.fs-item .num{width:16px;color:#77777E;font-size:10px;text-align:right;flex:none}
+.fs-item.active .num{color:#5BAAF0}
+.fs-item svg{width:14px;height:14px;flex:none;fill:#8A8A90}
+.fs-item.active svg{fill:#5BAAF0}
+.fs-item .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.fs-item .dur{font-size:10px;color:#77777E;font-variant-numeric:tabular-nums;flex:none}
+.fs-drawer .d-foot{border-top:1px solid #2A2A2E;padding:12px 16px;color:#77777E;font-size:10px;line-height:1.7}
+
+.fs-toast{position:absolute;left:50%;top:84px;transform:translateX(-50%);max-width:70vw;background:#FFF4CE;border-bottom:1px solid #E8C33A;padding:9px 14px;color:#333;display:none;gap:9px;align-items:flex-start;font-size:11px;z-index:9}
+.fs-toast.show{display:flex}
+.fs-toast svg{width:14px;height:14px;fill:#8A6D00;margin-top:1px}
+
+@media (max-width:720px){
+  .app{grid-template-rows:32px 40px 1fr 76px 22px}
+  .main{grid-template-columns:1fr;grid-template-rows:1fr 168px}
+  .playlist{border-left:0;border-top:1px solid var(--line)}
+  .hint{display:none}
+  .vol-track{width:56px}
+  .mode{display:none}
+  .fs-top{padding:0 14px;height:60px}
+  .fs-top .name{max-width:42vw}
+  .fs-bottom{padding:30px 14px 16px}
+  .fs-mode,.fs-esc{display:none}
+  .fs-vol{width:52px}
+  .fs-drawer{width:min(86vw,300px)}
+  .empty .box{min-width:0;width:86vw;padding:26px 22px}
+}
+@media (prefers-reduced-motion:reduce){.app.playing .audio-art .spin,.app.fs-mode.playing .fs-audio .spin{animation:none}}
+</style>
+</head>
+<body>
+
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 9l5 3-5 3z"/></symbol>
+  <symbol id="i-min" viewBox="0 0 10 10"><path d="M0 4.5h10v1H0z"/></symbol>
+  <symbol id="i-max" viewBox="0 0 10 10"><path d="M1 1h8v8H1z" fill="none" stroke="currentColor" stroke-width="1"/></symbol>
+  <symbol id="i-x" viewBox="0 0 10 10"><path d="M.7.1 5 4.4 9.3.1l.6.6L5.6 5l4.3 4.3-.6.6L5 5.6.7 9.9l-.6-.6L4.4 5 .1.7z"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M2 4h8l2 2h10v14H2zM4 8h16v10H4z"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 12H7z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M5 4h2v16H5zM20 4v16L8 12z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M17 4h2v16h-2zM4 4v16l12-8z"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M3 3h7v2H5v5H3zM14 3h7v7h-2V5h-5zM3 14h2v5h5v2H3zM19 14h2v7h-7v-2h5z"/></symbol>
+  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M9 3h2v6H5V7h4zM13 3h2v4h4v2h-6zM9 21h2v-6H5v2h4zM13 21h2v-4h4v-2h-6z"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M10 17a3 3 0 1 1-2-2.83V5l11-2v3L10 7.7V17zM19 13a3 3 0 1 1-2-2.83V4.4l2-.36V13z"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><path d="M3 3h18v18H3zM5 5v14h14V5zM7 5h2v2H7zM15 5h2v2h-2zM7 11h2v2H7zM15 11h2v2h-2zM7 17h2v2H7zM15 17h2v2h-2z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h2v2H3zM7 5h14v2H7zM3 11h2v2H3zM7 11h14v2H7zM3 17h2v2H3zM7 17h14v2H7z"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M7 6h10v3l4-4-4-4v3H5v6h2zM17 18H7v-3l-4 4 4 4v-3h12v-6h-2z" transform="translate(0 2)"/></symbol>
+  <symbol id="i-repeat1" viewBox="0 0 24 24"><path d="M7 6h10v3l4-4-4-4v3H5v6h2zM17 18H7v-3l-4 4 4 4v-3h12v-6h-2z" transform="translate(0 2)"/><path d="M11 10h2v7h-2z"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M2 6h4l10 12h4v-3l4 4-4 4v-3h-5L5 9H2zM16 5l4 4-4 4V6zM2 18h4l2.5-3 1.6 1.9L8 20H2z" transform="translate(0 -1)"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 2 1 22h22zM11 9h2v7h-2zM11 18h2v2h-2z"/></symbol>
+</svg>
+
+<div class="app" id="app">
+
+  <div class="titlebar">
+    <div class="logo"><svg><use href="#i-logo"/></svg></div>
+    <div class="name">媒体播放器</div>
+    <div class="ver">本地媒体</div>
+    <div class="spacer"></div>
+    <button class="winbtn" title="最小化" id="winMin"><svg><use href="#i-min"/></svg></button>
+    <button class="winbtn" title="全屏界面" id="winMax"><svg><use href="#i-max"/></svg></button>
+    <button class="winbtn close" title="关闭" id="winClose"><svg><use href="#i-x"/></svg></button>
+  </div>
+
+  <div class="commandbar">
+    <button class="cmd accent" id="btnOpen"><svg><use href="#i-open"/></svg>打开文件</button>
+    <button class="cmd" id="btnAdd"><svg><use href="#i-add"/></svg>添加</button>
+    <div class="cmd-sep"></div>
+    <button class="cmd" id="btnClear"><svg><use href="#i-trash"/></svg>清空列表</button>
+    <div class="hint" id="hint">支持 OGG / MP3 / MP4 / WAV / AVI · 文件仅在本机读取</div>
+  </div>
+
+  <div class="main">
+    <div class="stage" id="stage">
+      <video id="video" playsinline></video>
+      <audio id="audio"></audio>
+
+      <div class="audio-art" id="audioArt">
+        <div class="disc"><div class="spin"></div><svg><use href="#i-music"/></svg></div>
+        <div class="track-name" id="artName">—</div>
+      </div>
+
+      <div class="empty" id="empty">
+        <div class="box">
+          <svg><use href="#i-film"/></svg>
+          <div class="t1">没有正在播放的媒体</div>
+          <div class="t2">点击「打开文件」，或把文件拖到窗口里</div>
+          <button class="btn" id="btnEmptyOpen">打开文件</button>
+          <div class="formats">OGG · MP3 · MP4 · WAV · AVI</div>
+        </div>
+      </div>
+
+      <div class="banner" id="banner">
+        <svg><use href="#i-warn"/></svg>
+        <span id="bannerText"></span>
+        <button id="bannerClose" title="关闭"><svg><use href="#i-x"/></svg></button>
+      </div>
+      <div class="drop-mask">放开以打开媒体文件</div>
+    </div>
+
+    <div class="playlist">
+      <div class="pl-head">播放列表<span class="count" id="plCount"></span>
+        <button id="plClear" title="清空"><svg><use href="#i-trash"/></svg></button>
+      </div>
+      <div class="pl-items" id="plItems"></div>
+      <div class="pl-foot" id="plFoot">本地文件不会上传到任何服务器。</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="seek-row">
+      <span class="time" id="tCur">0:00</span>
+      <div class="track" id="seek" role="slider" tabindex="0" aria-label="播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="rail"></div><div class="fill" id="seekFill"></div><div class="thumb" id="seekThumb"></div>
+      </div>
+      <span class="time" id="tDur">0:00</span>
+    </div>
+    <div class="btn-row">
+      <button class="ctrl" id="btnPrev" title="上一个 (P)"><svg><use href="#i-prev"/></svg></button>
+      <button class="ctrl play" id="btnPlay" title="播放/暂停 (空格)"><svg><use href="#i-play"/></svg></button>
+      <button class="ctrl" id="btnNext" title="下一个 (N)"><svg><use href="#i-next"/></svg></button>
+      <div class="gap"></div>
+      <div class="vol-wrap">
+        <button class="ctrl" id="btnMute" title="静音 (M)"><svg><use href="#i-vol"/></svg></button>
+        <div class="vol-track" id="vol" role="slider" tabindex="0" aria-label="音量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <div class="rail"></div><div class="fill" id="volFill"></div>
+        </div>
+      </div>
+      <div class="gap"></div>
+      <button class="ctrl" id="btnMode" title="播放模式"><svg><use href="#i-repeat"/></svg></button>
+      <div class="mode" id="modeText">顺序播放</div>
+      <div class="right">
+        <button class="ctrl" id="btnFull" title="全屏界面 (F)"><svg><use href="#i-full"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <span id="stFile"><i class="dot"></i>就绪</span>
+    <span id="stFormat">格式 —</span>
+    <span id="stDecode">解码器 —</span>
+    <span id="stCount">0 个文件</span>
+  </div>
+</div>
+
+<!-- 自定义全屏界面 -->
+<div class="fs-ui" id="fsUI">
+  <div class="fs-top">
+    <div class="mark"><svg><use href="#i-logo"/></svg></div>
+    <div class="titles">
+      <div class="kicker" id="fsKind">正在播放</div>
+      <div class="name" id="fsName">—</div>
+    </div>
+    <div class="right">
+      <button class="fs-exit" id="fsExit"><svg><use href="#i-exit"/></svg>退出全屏</button>
+      <button class="fs-x" id="fsX" title="退出全屏 (Esc)"><svg><use href="#i-x"/></svg></button>
+    </div>
+  </div>
+
+  <div class="fs-audio">
+    <div class="cover"><div class="spin"></div><svg><use href="#i-music"/></svg></div>
+    <div class="title" id="fsAudioTitle">—</div>
+    <div class="sub" id="fsAudioSub">—</div>
+  </div>
+
+  <div class="fs-toast" id="fsToast"><svg><use href="#i-warn"/></svg><span id="fsToastText"></span></div>
+
+  <div class="fs-bottom">
+    <div class="fs-seek">
+      <span class="time" id="fsTCur">0:00</span>
+      <div class="fs-track" id="fsSeek" role="slider" tabindex="0" aria-label="全屏播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="rail"></div><div class="fill" id="fsSeekFill"></div><div class="thumb" id="fsSeekThumb"></div>
+      </div>
+      <span class="time" id="fsTDur">0:00</span>
+    </div>
+    <div class="fs-btns">
+      <button class="fs-ctrl" id="fsPrev" title="上一个 (P)"><svg><use href="#i-prev"/></svg></button>
+      <button class="fs-ctrl fs-play" id="fsPlay" title="播放/暂停 (空格)"><svg><use href="#i-play"/></svg></button>
+      <button class="fs-ctrl" id="fsNext" title="下一个 (N)"><svg><use href="#i-next"/></svg></button>
+      <button class="fs-ctrl" id="fsMute" title="静音 (M)"><svg><use href="#i-vol"/></svg></button>
+      <div class="fs-vol" id="fsVol" role="slider" tabindex="0" aria-label="全屏音量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+        <div class="rail"></div><div class="fill" id="fsVolFill"></div>
+      </div>
+      <button class="fs-ctrl" id="fsMode" title="播放模式"><svg><use href="#i-repeat"/></svg></button>
+      <div class="fs-mode" id="fsModeText">顺序播放</div>
+      <div class="fs-right">
+        <button class="fs-ctrl" id="fsList" title="播放列表"><svg><use href="#i-list"/></svg></button>
+        <button class="fs-exit" id="fsExit2"><svg><use href="#i-exit"/></svg>退出全屏</button>
+        <div class="fs-esc">ESC 退出</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fs-drawer" id="fsDrawer">
+    <div class="d-head">播放列表<span id="fsDCount"></span></div>
+    <div class="pl-items" id="fsItems"></div>
+    <div class="d-foot">点击条目立即播放<br>ESC 或点击「退出全屏」返回窗口</div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" multiple hidden
+  accept=".ogg,.mp3,.mp4,.wav,.avi,audio/*,video/*,audio/ogg,audio/mpeg,audio/wav,video/mp4,video/x-msvideo">
+
+<script>
+(function(){
+'use strict';
+
+const $ = id => document.getElementById(id);
+const app=$('app'), stage=$('stage'), video=$('video'), audio=$('audio');
+const fileInput=$('fileInput'), plItems=$('plItems'), fsUI=$('fsUI');
+const seek=$('seek'), seekFill=$('seekFill'), seekThumb=$('seekThumb');
+const vol=$('vol'), volFill=$('volFill');
+const banner=$('banner'), bannerText=$('bannerText');
+
+const MIME={ogg:'audio/ogg',oga:'audio/ogg',mp3:'audio/mpeg',wav:'audio/wav',wave:'audio/wav',mp4:'video/mp4',m4v:'video/mp4',avi:'video/x-msvideo'};
+const VIDEO_EXT=['mp4','m4v','avi','mov','webm','mkv'];
+const ALLOWED=['ogg','oga','mp3','wav','wave','mp4','m4v','avi'];
+
+let list=[];
+let idx=-1;
+let media=null;
+let mode=0;
+const MODE_NAMES=['顺序播放','列表循环','单曲循环','随机播放'];
+const MODE_ICONS=['i-repeat','i-repeat','i-repeat1','i-shuffle'];
+let lastVolume=1, seeking=false, dragDepth=0, idleTimer=null;
+
+const fmt = s => {
+  if(!isFinite(s)||s<0) s=0;
+  s=Math.floor(s);
+  const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60;
+  return h ? h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0')
+           : m+':'+String(x).padStart(2,'0');
+};
+const extOf = n => (n.split('.').pop()||'').toLowerCase();
+const setIcon = (el,id) => el.querySelector('use').setAttribute('href','#'+id);
+const isFs = () => app.classList.contains('fs-mode');
+
+/* ---------- 文件接入 ---------- */
+function canDecode(mime,kind){
+  const el=document.createElement(kind==='video'?'video':'audio');
+  let r='';
+  try{ r=el.canPlayType(mime)||''; }catch(e){}
+  if(!r&&kind==='video'){ try{ r=document.createElement('audio').canPlayType(mime)||''; }catch(e){} }
+  return !!r;
+}
+
+function addFiles(fileArr, replace){
+  const files=[...fileArr].filter(f=>ALLOWED.includes(extOf(f.name)));
+  if(!files.length){ warn('未找到可识别的文件。请选择 OGG / MP3 / MP4 / WAV / AVI 格式。'); return; }
+  if(replace) clearList();
+  files.forEach(f=>{
+    const ext=extOf(f.name), mime=f.type||MIME[ext]||'';
+    const kind=VIDEO_EXT.includes(ext)?'video':'audio';
+    const item={name:f.name,ext,mime,url:URL.createObjectURL(f),kind,duration:0,supported:canDecode(mime,kind)};
+    list.push(item); probe(item);
+  });
+  renderList();
+  if(replace||idx<0) play(0); else updateControls();
+  const bad=list.filter(x=>!x.supported).map(x=>x.ext.toUpperCase());
+  if(bad.length) warn('检测到 '+[...new Set(bad)].join(' / ')+' 文件，当前浏览器可能缺少对应解码器（AVI 在多数浏览器中无法直接播放），可改用 MP4(H.264/AAC) 或 MP3/WAV。');
+}
+
+function probe(item){
+  const el=document.createElement(item.kind);
+  el.preload='metadata'; el.src=item.url;
+  el.addEventListener('loadedmetadata',()=>{
+    if(isFinite(el.duration)){ item.duration=el.duration; renderList(); if(list[idx]===item) updateControls(); }
+    el.removeAttribute('src'); el.load();
+  });
+  el.addEventListener('error',()=>{},{once:true});
+}
+
+function clearList(){
+  pause();
+  list.forEach(x=>URL.revokeObjectURL(x.url));
+  list=[]; idx=-1; media=null;
+  video.removeAttribute('src'); video.load();
+  audio.removeAttribute('src'); audio.load();
+  stage.classList.remove('has-media','video','audio');
+  if(isFs()) exitFs();
+  renderList(); updateControls();
+}
+
+function removeAt(i){
+  if(i<0||i>=list.length) return;
+  const cur=i===idx;
+  URL.revokeObjectURL(list[i].url);
+  list.splice(i,1);
+  if(idx>i) idx--; else if(cur) idx=-1;
+  if(cur){ pause(); media=null; stage.classList.remove('has-media','video','audio'); if(list.length) play(Math.min(i,list.length-1)); else if(isFs()) exitFs(); }
+  renderList(); updateControls();
+}
+
+/* ---------- 播放核心 ---------- */
+function bindMedia(el){
+  ['timeupdate','loadedmetadata','durationchange','play','pause','ended','error','volumechange'].forEach(ev=>{
+    el.addEventListener(ev,()=>{
+      if(media!==el) return;
+      if(ev==='timeupdate') onTime();
+      else if(ev==='loadedmetadata'||ev==='durationchange'){
+        if(isFinite(el.duration)){ list[idx].duration=el.duration; renderList(); }
+        updateControls();
+      }
+      else if(ev==='play'||ev==='pause') updateControls();
+      else if(ev==='ended') onEnded();
+      else if(ev==='volumechange') updateVolumeUI();
+      else if(ev==='error') onError();
+    });
+  });
+}
+bindMedia(video); bindMedia(audio);
+
+function play(i, autoplay=true){
+  if(i<0||i>=list.length) return;
+  const item=list[i];
+  pause(); idx=i;
+  media=item.kind==='video'?video:audio;
+  stage.classList.add('has-media');
+  stage.classList.toggle('video',item.kind==='video');
+  stage.classList.toggle('audio',item.kind==='audio');
+  $('artName').textContent=item.name;
+  media.src=item.url;
+  media.volume=lastVolume||0; media.muted=!lastVolume;
+  media.load();
+  hideWarn();
+  renderList(); updateControls();
+  if(autoplay){ const p=media.play(); if(p&&p.catch) p.catch(()=>updateControls()); }
+  if('mediaSession' in navigator){
+    navigator.mediaSession.metadata=new MediaMetadata({title:item.name,artist:'本地文件',album:'媒体播放器'});
+  }
+}
+function pause(){ if(media) media.pause(); }
+function toggle(){ if(!media){ if(list.length) play(idx<0?0:idx); return; } media.paused?media.play().catch(()=>{}):media.pause(); }
+
+function next(auto){
+  if(!list.length) return;
+  if(mode===2&&auto){ play(idx,true); return; }
+  if(mode===3&&list.length>1){ let n; do{ n=Math.floor(Math.random()*list.length); }while(n===idx); play(n,true); return; }
+  if(idx+1<list.length) play(idx+1,true);
+  else if(mode===1||mode===3||!auto) play(0,true);
+  else { pause(); if(media) media.currentTime=0; updateControls(); }
+}
+function prev(){
+  if(!list.length) return;
+  if(media&&media.currentTime>3){ media.currentTime=0; return; }
+  play(idx<=0?list.length-1:idx-1,true);
+}
+function onEnded(){ next(true); }
+
+function onError(){
+  const item=list[idx]; if(!item) return;
+  warn('无法解码「'+item.name+'」。浏览器可能不支持 '+item.ext.toUpperCase()+' 容器或其内部编码（AVI、部分 OGG 编码常见此问题）。');
+  updateControls();
+}
+function warn(t){
+  bannerText.textContent=t; banner.classList.add('show');
+  $('fsToastText').textContent=t;
+  const toast=$('fsToast'); toast.classList.add('show');
+  clearTimeout(warn._t); warn._t=setTimeout(()=>toast.classList.remove('show'),6000);
+}
+function hideWarn(){ banner.classList.remove('show'); $('fsToast').classList.remove('show'); }
+
+/* ---------- 进度 / 音量 ---------- */
+function onTime(){
+  if(!media||seeking) return;
+  const d=media.duration;
+  const p=isFinite(d)&&d>0?media.currentTime/d*100:0;
+  seekFill.style.width=p+'%'; seekThumb.style.left=p+'%';
+  $('tCur').textContent=fmt(media.currentTime);
+  seek.setAttribute('aria-valuenow',Math.round(p));
+  syncFsSeek();
+}
+function syncFsSeek(){
+  if(!isFs()||!media) return;
+  const d=media.duration;
+  const p=isFinite(d)&&d>0?media.currentTime/d*100:0;
+  $('fsSeekFill').style.width=p+'%'; $('fsSeekThumb').style.left=p+'%';
+  $('fsTCur').textContent=fmt(media.currentTime);
+  $('fsTDur').textContent=isFinite(d)?fmt(d):'0:00';
+  $('fsSeek').setAttribute('aria-valuenow',Math.round(p));
+}
+function updateVolumeUI(){
+  const v=media?media.volume:lastVolume;
+  if(media&&!media.muted&&v>0) lastVolume=v;
+  const eff=media&&(media.muted||media.volume===0)?0:(media?media.volume:lastVolume);
+  volFill.style.width=(eff*100)+'%';
+  vol.classList.toggle('muted',eff===0);
+  setIcon($('btnMute'),eff===0?'i-mute':'i-vol');
+  vol.setAttribute('aria-valuenow',Math.round(eff*100));
+  if(isFs()){
+    $('fsVolFill').style.width=(eff*100)+'%';
+    $('fsVol').classList.toggle('muted',eff===0);
+    setIcon($('fsMute'),eff===0?'i-mute':'i-vol');
+    $('fsVol').setAttribute('aria-valuenow',Math.round(eff*100));
+  }
+}
+function setVolume(r){
+  r=Math.max(0,Math.min(1,r));
+  lastVolume=r||lastVolume;
+  if(media){ media.muted=r===0; media.volume=r; }
+  updateVolumeUI();
+}
+function toggleMute(){
+  if(media&&(media.muted||media.volume===0)) setVolume(lastVolume||1);
+  else setVolume(0);
+}
+
+/* ---------- 状态刷新 ---------- */
+function updateControls(){
+  const has=!!media, paused=!media||media.paused, item=list[idx];
+  setIcon($('btnPlay'),paused?'i-play':'i-pause');
+  $('btnPlay').title=paused?'播放 (空格)':'暂停 (空格)';
+  $('tCur').textContent=has?fmt(media.currentTime):'0:00';
+  $('tDur').textContent=has&&isFinite(media.duration)?fmt(media.duration):'0:00';
+  const p=has&&isFinite(media.duration)&&media.duration>0?media.currentTime/media.duration*100:0;
+  seekFill.style.width=p+'%'; seekThumb.style.left=p+'%';
+  ['btnPrev','btnNext','btnFull'].forEach(id=>$(id).disabled=!has);
+  $('btnPlay').disabled=!list.length;
+  seek.style.opacity=has?1:.5;
+  updateVolumeUI();
+  $('plCount').textContent=list.length?'('+list.length+')':'';
+  $('btnClear').disabled=$('plClear').disabled=!list.length;
+  $('modeText').textContent=MODE_NAMES[mode];
+  setIcon($('btnMode'),MODE_ICONS[mode]);
+  $('btnMode').classList.toggle('on',mode!==0);
+  $('hint').textContent=list.length
+    ? '正在播放：'+(item?item.name:'—')+' · 空格播放/暂停，← → 快退/快进'
+    : '支持 OGG / MP3 / MP4 / WAV / AVI · 文件仅在本机读取';
+  $('stFile').innerHTML='<i class="dot"></i>'+(item?item.name:'就绪');
+  $('stFormat').textContent='格式 '+(item?item.ext.toUpperCase():'—');
+  $('stDecode').textContent='解码器 '+(item?(item.supported?'就绪':'可能不兼容'):'—');
+  $('stCount').textContent=list.length+' 个文件';
+  app.classList.toggle('playing',has&&!paused);
+  syncFs();
+}
+function syncFs(){
+  const on=isFs();
+  fsUI.classList.toggle('open',on);
+  if(!on) return;
+  const item=list[idx], paused=!media||media.paused;
+  $('fsName').textContent=item?item.name:'—';
+  $('fsKind').textContent=item?((item.kind==='video'?'正在播放 视频':'正在播放 音频')+' · '+item.ext.toUpperCase()):'正在播放';
+  $('fsAudioTitle').textContent=item?item.name:'—';
+  $('fsAudioSub').textContent=item?(item.ext.toUpperCase()+'  ·  '+(item.duration?fmt(item.duration):'--:--')):'—';
+  app.classList.toggle('fs-audio-on',!!item&&item.kind==='audio');
+  setIcon($('fsPlay'),paused?'i-play':'i-pause');
+  setIcon($('fsMode'),MODE_ICONS[mode]);
+  $('fsModeText').textContent=MODE_NAMES[mode];
+  $('fsMode').classList.toggle('on',mode!==0);
+  syncFsSeek(); updateVolumeUI();
+  setIdle();
+}
+
+/* ---------- 列表渲染 ---------- */
+function renderList(){
+  plItems.innerHTML=''; $('fsItems').innerHTML='';
+  if(!list.length){
+    plItems.innerHTML='<div class="pl-empty">列表为空<br>用「打开文件」或拖拽添加媒体</div>';
+    $('fsItems').innerHTML='<div class="pl-empty" style="color:#77777E">列表为空</div>';
+    $('plFoot').textContent='本地文件不会上传到任何服务器。';
+    $('fsDCount').textContent='0 个文件';
+    return;
+  }
+  list.forEach((it,i)=>{
+    const ext=it.ext.toUpperCase(), dur=it.duration?fmt(it.duration):'--:--';
+    const d=document.createElement('div');
+    d.className='pl-item'+(i===idx?' active':'');
+    d.innerHTML='<span class="num"></span><span class="ic"><svg><use href="#'+(it.kind==='video'?'i-film':'i-music')+'"/></svg></span>'+
+      '<div class="meta"><div class="fn"></div><div class="sub"></div></div>'+
+      '<span class="dur"></span><button class="del" title="从列表移除"><svg><use href="#i-x"/></svg></button>';
+    d.querySelector('.num').textContent=String(i+1).padStart(2,'0');
+    d.querySelector('.fn').textContent=it.name;
+    d.querySelector('.sub').textContent=ext+' · '+(it.supported?'本地文件':'可能不兼容');
+    d.querySelector('.dur').textContent=dur;
+    d.addEventListener('click',()=>play(i,true));
+    d.querySelector('.del').addEventListener('click',e=>{e.stopPropagation();removeAt(i);});
+    plItems.appendChild(d);
+
+    const f=document.createElement('div');
+    f.className='fs-item'+(i===idx?' active':'');
+    f.innerHTML='<span class="num"></span><svg><use href="#'+(it.kind==='video'?'i-film':'i-music')+'"/></svg>'+
+      '<div class="fn"></div><span class="dur"></span>';
+    f.querySelector('.num').textContent=String(i+1).padStart(2,'0');
+    f.querySelector('.fn').textContent=it.name;
+    f.querySelector('.dur').textContent=dur;
+    f.addEventListener('click',()=>play(i,true));
+    $('fsItems').appendChild(f);
+  });
+  const a=plItems.querySelector('.active'); if(a) a.scrollIntoView({block:'nearest'});
+  const b=$('fsItems').querySelector('.active'); if(b) b.scrollIntoView({block:'nearest'});
+  const bad=list.filter(x=>!x.supported).length;
+  $('plFoot').textContent=bad?bad+' 个文件的格式可能不被当前浏览器解码。':'本地文件不会上传到任何服务器。';
+  $('fsDCount').textContent=list.length+' 个文件';
+}
+
+/* ---------- 自定义全屏 ---------- */
+function enterFs(){
+  if(!media){ warn('请先打开一个媒体文件，再进入全屏界面。'); return; }
+  app.classList.add('fs-mode'); fsUI.classList.add('open');
+  hideWarn(); syncFs();
+  try{ const r=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); if(r&&r.catch) r.catch(()=>{}); }catch(e){}
+  wake();
+}
+function exitFs(){
+  app.classList.remove('fs-mode','fs-audio-on');
+  fsUI.classList.remove('open','idle');
+  $('fsDrawer').classList.remove('open');
+  $('fsList').classList.remove('on');
+  clearTimeout(idleTimer);
+  if(document.fullscreenElement){ try{ document.exitFullscreen(); }catch(e){} }
+  updateControls();
+}
+function toggleFs(){ isFs()?exitFs():enterFs(); }
+function setIdle(){
+  if(!isFs()) return;
+  if(!media||media.paused){ clearTimeout(idleTimer); fsUI.classList.remove('idle'); }
+  else wake();
+}
+function wake(){
+  if(!isFs()) return;
+  fsUI.classList.remove('idle');
+  clearTimeout(idleTimer);
+  if(media&&!media.paused) idleTimer=setTimeout(()=>fsUI.classList.add('idle'),2800);
+}
+document.addEventListener('fullscreenchange',()=>{
+  if(!document.fullscreenElement&&isFs()){
+    app.classList.remove('fs-mode','fs-audio-on');
+    fsUI.classList.remove('open','idle');
+    $('fsDrawer').classList.remove('open');
+    $('fsList').classList.remove('on');
+    clearTimeout(idleTimer);
+    updateControls();
+  }
+});
+document.addEventListener('pointermove',()=>{ if(isFs()) wake(); });
+document.addEventListener('pointerdown',()=>{ if(isFs()) wake(); });
+$('fsExit').onclick=$('fsX').onclick=$('fsExit2').onclick=exitFs;
+$('fsDrawer').addEventListener('pointermove',e=>e.stopPropagation());
+$('fsList').onclick=()=>{
+  const open=$('fsDrawer').classList.toggle('open');
+  $('fsList').classList.toggle('on',open); wake();
+};
+$('fsPlay').onclick=toggle;
+$('fsPrev').onclick=prev;
+$('fsNext').onclick=()=>next(false);
+$('fsMute').onclick=toggleMute;
+$('fsMode').onclick=()=>{ mode=(mode+1)%4; updateControls(); };
+
+/* ---------- 滑块 ---------- */
+function bindSlider(el,onRatio,onCommit){
+  let active=false;
+  const ratio=e=>{const r=el.getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));};
+  el.addEventListener('pointerdown',e=>{
+    if((el===seek||el===$('fsSeek'))&&!media) return;
+    active=true; el.setPointerCapture(e.pointerId); onRatio(ratio(e));
+  });
+  el.addEventListener('pointermove',e=>{ if(active) onRatio(ratio(e)); });
+  el.addEventListener('pointerup',e=>{ if(active){ active=false; onCommit(ratio(e)); } });
+  el.addEventListener('pointercancel',()=>{active=false;});
+  el.addEventListener('keydown',e=>{
+    const step=e.shiftKey?0.1:0.02, cur=parseFloat(el.getAttribute('aria-valuenow'))/100||0;
+    if(e.key==='ArrowRight'||e.key==='ArrowUp'){e.preventDefault();onCommit(Math.min(1,cur+step));}
+    if(e.key==='ArrowLeft'||e.key==='ArrowDown'){e.preventDefault();onCommit(Math.max(0,cur-step));}
+    if(e.key==='Home'){e.preventDefault();onCommit(0);}
+    if(e.key==='End'){e.preventDefault();onCommit(1);}
+  });
+}
+const seekPreview=r=>{ seeking=true; const d=media&&isFinite(media.duration)?media.duration:0;
+  seekFill.style.width=r*100+'%'; seekThumb.style.left=r*100+'%'; $('tCur').textContent=fmt(r*d); };
+const seekCommit=r=>{ seeking=false; if(media&&isFinite(media.duration)) media.currentTime=r*media.duration; onTime(); };
+bindSlider(seek,seekPreview,seekCommit);
+bindSlider(vol,r=>setVolume(r),r=>setVolume(r));
+bindSlider($('fsSeek'),r=>{ seekPreview(r); $('fsSeekFill').style.width=r*100+'%'; $('fsSeekThumb').style.left=r*100+'%'; },seekCommit);
+bindSlider($('fsVol'),r=>setVolume(r),r=>setVolume(r));
+
+/* ---------- 按钮 ---------- */
+function openPick(replace){ fileInput.dataset.replace=replace?'1':'0'; fileInput.value=''; fileInput.click(); }
+$('btnOpen').onclick=()=>openPick(true);
+$('btnEmptyOpen').onclick=()=>openPick(true);
+$('btnAdd').onclick=()=>openPick(false);
+fileInput.onchange=e=>{ if(e.target.files.length) addFiles(e.target.files,fileInput.dataset.replace==='1'); };
+$('btnClear').onclick=$('plClear').onclick=()=>clearList();
+$('bannerClose').onclick=hideWarn;
+$('btnPlay').onclick=toggle;
+$('btnPrev').onclick=prev;
+$('btnNext').onclick=()=>next(false);
+$('btnMute').onclick=toggleMute;
+$('btnMode').onclick=()=>{ mode=(mode+1)%4; updateControls(); };
+$('btnFull').onclick=toggleFs;
+$('winMin').onclick=()=>warn('浏览器页面无法最小化系统窗口，请使用操作系统窗口按钮。');
+$('winMax').onclick=toggleFs;
+$('winClose').onclick=()=>{ clearList(); warn('已停止播放并清空列表。关闭标签页请使用浏览器按钮。'); };
+
+/* ---------- 拖放 ---------- */
+['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{
+  if([...e.dataTransfer.types].includes('Files')){ e.preventDefault(); if(t==='dragenter')dragDepth++; app.classList.add('dragging'); }
+}));
+document.addEventListener('dragleave',()=>{ if(--dragDepth<=0){dragDepth=0;app.classList.remove('dragging');} });
+document.addEventListener('drop',e=>{
+  e.preventDefault(); dragDepth=0; app.classList.remove('dragging');
+  if(e.dataTransfer.files.length) addFiles(e.dataTransfer.files,false);
+});
+
+/* ---------- 键盘 ---------- */
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,textarea,[contenteditable],[role="slider"]')) return;
+  const k=e.key;
+  if(k==='Escape'){ if(isFs()){ e.preventDefault(); exitFs(); } else if(document.fullscreenElement) document.exitFullscreen(); return; }
+  if(k===' '||k==='Spacebar'){ e.preventDefault(); toggle(); }
+  else if(k==='ArrowRight'){ e.preventDefault(); if(media) media.currentTime=Math.min(media.duration||0,media.currentTime+5); }
+  else if(k==='ArrowLeft'){ e.preventDefault(); if(media) media.currentTime=Math.max(0,media.currentTime-5); }
+  else if(k==='ArrowUp'){ e.preventDefault(); setVolume((media?media.volume:lastVolume)+.05); }
+  else if(k==='ArrowDown'){ e.preventDefault(); setVolume((media?media.volume:lastVolume)-.05); }
+  else if(k==='n'||k==='N') next(false);
+  else if(k==='p'||k==='P') prev();
+  else if(k==='m'||k==='M') toggleMute();
+  else if(k==='f'||k==='F') toggleFs();
+  if(isFs()) wake();
+});
+
+/* ---------- 系统媒体控制 ---------- */
+if('mediaSession' in navigator){
+  const acts={play:()=>media&&media.play(),pause:pause,previoustrack:prev,nexttrack:()=>next(false),
+    seekto:d=>{if(media&&d.seekTime!=null)media.currentTime=d.seekTime;},
+    seekbackward:d=>{if(media)media.currentTime=Math.max(0,media.currentTime-(d.seekOffset||10));},
+    seekforward:d=>{if(media)media.currentTime+=(d.seekOffset||10);}};
+  for(const [a,h] of Object.entries(acts)){ try{ navigator.mediaSession.setActionHandler(a,h); }catch(e){} }
+}
+
+renderList(); updateControls(); setVolume(1);
+})();
+</script>
+</body>
+</html>

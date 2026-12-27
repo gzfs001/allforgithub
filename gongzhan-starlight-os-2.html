@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>共展星光 OS</title>
+<style>
+:root{
+  --accent:#2563EB;--accent-hover:#1D4ED8;--accent-light:rgba(37,99,235,.1);
+  --bg-primary:#0E1B2C;--bg-secondary:rgba(30,30,30,.92);--bg-tertiary:#1E1E1E;
+  --text-primary:#F8FAFC;--text-secondary:#CBD5E1;--text-muted:#94A3B8;
+  --border:rgba(255,255,255,.08);--shadow:0 4px 24px rgba(0,0,0,.3);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;font-family:'Microsoft YaHei','PingFang SC',sans-serif;background:var(--bg-primary);font-size:16px;transition:filter .3s,font-size .3s}
+
+/* 开机 */
+.boot-screen{position:fixed;inset:0;background:#000;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .8s ease}
+.boot-screen.fade-out{opacity:0;pointer-events:none}
+.boot-text{font-size:28px;font-weight:300;color:#fff;letter-spacing:6px;margin-bottom:32px}
+.boot-spinner{width:32px;height:32px;position:relative}
+.boot-spinner::before{content:'';position:absolute;inset:0;border:3px solid rgba(255,255,255,.15);border-top-color:#fff;border-radius:50%;animation:bootSpin 1s linear infinite}
+@keyframes bootSpin{to{transform:rotate(360deg)}}
+.boot-hint{margin-top:24px;font-size:12px;color:rgba(255,255,255,.5);min-height:18px;transition:opacity .3s}
+.boot-bios{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);font-size:10px;color:rgba(255,255,255,.25);font-family:'Courier New',monospace}
+
+/* 锁屏 */
+.lockscreen{position:fixed;inset:0;background:radial-gradient(circle at 20% 30%,rgba(37,99,235,.15),transparent 50%),radial-gradient(circle at 80% 70%,rgba(139,92,246,.1),transparent 50%),var(--bg-primary);z-index:90000;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
+.lockscreen.hidden{display:none}
+.lock-time{font-size:72px;font-weight:200;color:#fff;text-shadow:0 2px 20px rgba(0,0,0,.3)}
+.lock-date{font-size:16px;color:rgba(255,255,255,.8);margin-top:4px}
+.lock-hint{position:absolute;bottom:40px;color:rgba(255,255,255,.6);font-size:13px;animation:lockPulse 2s ease-in-out infinite}
+@keyframes lockPulse{0%,100%{opacity:.4}50%{opacity:1}}
+.lock-pin-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:91000;display:none;align-items:center;justify-content:center}
+.lock-pin-overlay.active{display:flex}
+.pin-box{background:var(--bg-secondary);backdrop-filter:blur(30px);border-radius:12px;padding:32px;width:300px;text-align:center;border:1px solid var(--border)}
+.pin-title{color:#fff;font-size:16px;margin-bottom:16px}
+.pin-dots{display:flex;gap:12px;justify-content:center;margin-bottom:20px}
+.pin-dot{width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-radius:50%;transition:all .2s}
+.pin-dot.filled{background:var(--accent);border-color:var(--accent)}
+.pin-keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pin-key{height:48px;border:none;border-radius:8px;background:rgba(255,255,255,.1);color:#fff;font-size:18px;cursor:pointer;transition:background .15s}
+.pin-key:active{background:rgba(255,255,255,.25)}
+.pin-key.ok{background:rgba(37,99,235,.6);grid-column:span 3;height:40px;font-size:14px}
+
+/* 桌面 */
+.desktop{position:fixed;inset:0;background:radial-gradient(circle at 20% 30%,rgba(37,99,235,.2),transparent 50%),radial-gradient(circle at 80% 70%,rgba(139,92,246,.12),transparent 50%),radial-gradient(circle at 50% 50%,rgba(59,130,246,.06),transparent 70%),var(--bg-primary);z-index:1}
+.desktop-icon{position:absolute;width:76px;text-align:center;cursor:pointer;padding:6px 2px;border-radius:6px;transition:background .15s}
+.desktop-icon:active{background:rgba(255,255,255,.15)}
+.desktop-icon-img{width:40px;height:40px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:26px;margin:0 auto 4px}
+.desktop-icon-label{font-size:11px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);line-height:1.3;word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* 任务栏 */
+.taskbar{position:fixed;bottom:0;left:0;right:0;height:44px;background:rgba(20,20,20,.85);backdrop-filter:blur(15px);z-index:50000;display:flex;align-items:center;padding:0 6px;border-top:1px solid var(--border)}
+.taskbar-start{width:38px;height:34px;border-radius:6px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;transition:background .15s;margin-right:4px}
+.taskbar-start:active{background:rgba(255,255,255,.15)}
+.taskbar-apps{display:flex;gap:2px;flex:1;align-items:center}
+.taskbar-app-btn{width:34px;height:32px;border-radius:5px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;position:relative;transition:background .15s}
+.taskbar-app-btn:hover{background:rgba(255,255,255,.1)}
+.taskbar-app-btn.active::after{content:'';position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:14px;height:2px;background:var(--accent);border-radius:1px}
+.taskbar-tray{display:flex;align-items:center;gap:6px;padding:0 10px;color:#ccc;font-size:12px;border-left:1px solid var(--border);height:30px}
+.taskbar-tray-icon{font-size:14px;opacity:.7}
+
+/* 开始菜单 */
+.start-menu{position:fixed;bottom:44px;left:50%;transform:translateX(-50%) scale(.95);width:520px;max-width:96vw;height:480px;max-height:75vh;background:var(--bg-secondary);backdrop-filter:blur(30px);border-radius:10px 10px 0 0;border:1px solid var(--border);z-index:51000;display:none;overflow:hidden;opacity:0;transition:all .18s ease}
+.start-menu.open{display:block;opacity:1;transform:translateX(-50%) scale(1)}
+.start-search-bar{padding:10px 12px;border-bottom:1px solid var(--border)}
+.start-search-input{width:100%;height:32px;border:1px solid var(--border);border-radius:5px;background:rgba(255,255,255,.08);color:#fff;padding:0 10px;font-size:13px;outline:none}
+.start-search-input::placeholder{color:rgba(255,255,255,.35)}
+.start-body{display:flex;height:calc(100% - 53px)}
+.start-left-sidebar{width:52px;border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:4px;flex-shrink:0}
+.start-sidebar-btn{width:38px;height:38px;border-radius:6px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;transition:background .15s;position:relative}
+.start-sidebar-btn:hover{background:rgba(255,255,255,.1)}
+.start-sidebar-btn.power-btn{margin-top:auto;margin-bottom:6px}
+.start-power-menu{position:absolute;left:54px;bottom:0;background:rgba(40,40,40,.98);border-radius:8px;border:1px solid var(--border);overflow:hidden;display:none;min-width:120px;box-shadow:0 4px 20px rgba(0,0,0,.5);z-index:100}
+.start-power-menu.show{display:block}
+.start-power-item{padding:10px 16px;color:#ddd;font-size:13px;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.start-power-item:hover{background:rgba(255,255,255,.1)}
+.start-user-menu{position:absolute;left:54px;top:8px;background:rgba(40,40,40,.98);border-radius:8px;border:1px solid var(--border);overflow:hidden;display:none;min-width:180px;box-shadow:0 4px 20px rgba(0,0,0,.5);z-index:100}
+.start-user-menu.show{display:block}
+.start-user-header{padding:12px 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border)}
+.start-user-avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#667eea,#764ba2);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.start-user-info{flex:1;min-width:0}
+.start-user-name{color:#fff;font-size:13px;font-weight:500}
+.start-user-status{color:rgba(255,255,255,.45);font-size:11px;margin-top:1px}
+.start-user-item{padding:9px 16px;color:#ddd;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px}
+.start-user-item:hover{background:rgba(255,255,255,.1)}
+.start-main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.start-app-list{flex:1;overflow-y:auto;padding:8px 6px}
+.start-app-item{display:flex;align-items:center;gap:16px;padding:10px 16px;border-radius:6px;cursor:pointer;transition:background .12s}
+.start-app-item:hover{background:rgba(255,255,255,.09)}
+.start-app-icon{width:30px;height:30px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.start-app-name{color:#e0e0e0;font-size:14px;font-weight:400}
+.start-tile-section{border-top:1px solid var(--border);padding:10px 12px;flex-shrink:0}
+.start-tile-title{color:rgba(255,255,255,.5);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.start-tile-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tile{position:relative;border-radius:6px;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;transition:transform .12s;flex-direction:column;padding:12px}
+.tile:active{transform:scale(.95)}
+.tile-icon{font-size:26px;margin-bottom:10px}
+.tile-label{font-size:12px;color:rgba(255,255,255,.9);text-align:center;line-height:1.2;margin-top:4px}
+.tile-4x4{grid-column:span 2;grid-row:span 2;min-height:120px}
+.tile-4x4 .tile-icon{font-size:36px;margin-bottom:12px}
+.tile-4x4 .tile-label{font-size:13px}
+.tile-2x4{grid-column:span 1;grid-row:span 2;min-height:120px}
+.tile-2x2{grid-column:span 1;grid-row:span 1;min-height:57px}
+.tile-live-info{position:absolute;bottom:4px;font-size:9px;color:rgba(255,255,255,.7);text-align:center;width:100%}
+
+/* 窗口 */
+.window{position:fixed;border-radius:8px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column;min-width:280px;min-height:180px;background:var(--bg-tertiary);border:1px solid var(--border)}
+.window.maximized{top:0!important;left:0!important;width:100%!important;height:calc(100% - 44px)!important;border-radius:0}
+.win-titlebar{height:36px;background:var(--bg-tertiary);display:flex;align-items:center;padding:0 10px;cursor:grab;flex-shrink:0;border-bottom:1px solid var(--border);touch-action:none;-webkit-user-select:none;user-select:none}
+.win-titlebar:active{cursor:grabbing}
+.win-title{font-size:12px;color:#ccc;flex:1;margin-left:6px;-webkit-user-select:none;user-select:none}
+.win-ctrls{display:flex;gap:2px}
+.win-ctrl{width:46px;height:36px;border:none;background:transparent;color:#aaa;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .12s}
+.win-ctrl:hover{background:rgba(255,255,255,.1)}
+.win-ctrl.close:hover{background:#DC2626;color:#fff}
+.win-body{flex:1;background:#fff;overflow:auto;position:relative;-webkit-user-select:text;user-select:text;color:#212529}
+.win-body *{-webkit-user-select:text;user-select:text}
+
+/* 音乐控件 */
+.music-widget{position:fixed;bottom:52px;right:12px;z-index:49000;display:flex;align-items:center;gap:8px;background:rgba(30,30,30,.88);backdrop-filter:blur(15px);border-radius:20px;padding:6px 14px 6px 10px;border:1px solid var(--border);opacity:0;pointer-events:none;transition:opacity .5s}
+.music-widget.show{opacity:1;pointer-events:auto}
+.music-eq{display:flex;gap:2px;align-items:flex-end;height:16px}
+.music-eq-bar{width:3px;background:var(--accent);border-radius:1px;animation:eqBounce 1s ease-in-out infinite}
+.music-eq-bar:nth-child(1){height:6px;animation-delay:0s}
+.music-eq-bar:nth-child(2){height:12px;animation-delay:.15s}
+.music-eq-bar:nth-child(3){height:8px;animation-delay:.3s}
+.music-eq-bar:nth-child(4){height:14px;animation-delay:.45s}
+.music-eq-bar:nth-child(5){height:10px;animation-delay:.6s}
+@keyframes eqBounce{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1)}}
+.music-label{font-size:11px;color:rgba(255,255,255,.7)}
+.music-mute-btn{width:26px;height:26px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:transparent;color:#ccc;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+
+/* 通用应用 */
+.cmd-output{font-family:'Courier New',monospace;font-size:13px;line-height:1.6;padding:10px;white-space:pre-wrap;color:#333}
+.cmd-input-line{display:flex;align-items:center;padding:0 10px 10px;gap:6px}
+.cmd-prompt{font-family:'Courier New',monospace;font-size:13px;color:var(--accent);font-weight:bold}
+.cmd-input{flex:1;height:26px;border:1px solid #ddd;border-radius:4px;padding:0 8px;font-family:'Courier New',monospace;font-size:13px;outline:none}
+
+.settings-layout{display:flex;height:100%}
+.settings-nav{width:160px;border-right:1px solid #e0e0e0;padding:10px 0;flex-shrink:0;background:#f8f8f8;overflow-y:auto}
+.settings-nav-item{padding:10px 16px;cursor:pointer;font-size:13px;color:#444;border-left:3px solid transparent;transition:all .12s}
+.settings-nav-item.active{background:var(--accent-light);color:var(--accent);border-left-color:var(--accent);font-weight:500}
+.settings-nav-item:hover:not(.active){background:#ececec}
+.settings-page{flex:1;padding:20px;overflow-y:auto;background:#fff}
+.settings-page h3{margin-bottom:14px;color:#222;font-size:16px}
+.settings-item{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #eee}
+.settings-item label{font-size:13px;color:#333}
+.settings-select,.settings-input,.settings-btn{border:1px solid #ccc;border-radius:5px;padding:6px 10px;font-size:12px;outline:none;background:#fff}
+.settings-btn{background:var(--accent);color:#fff;border-color:var(--accent);cursor:pointer}
+.settings-btn:hover{background:var(--accent-hover)}
+.theme-dot{width:28px;height:28px;border-radius:50%;cursor:pointer;border:3px solid transparent;transition:border-color .15s;display:inline-block}
+.theme-dot.active{border-color:var(--accent)}
+
+.store-app-card{display:flex;align-items:center;gap:12px;padding:12px;border-bottom:1px solid #eee}
+.store-app-icon{width:42px;height:42px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0}
+.store-app-info{flex:1}
+.store-app-name{font-size:14px;font-weight:600;color:#222;margin-bottom:2px}
+.store-app-desc{font-size:11px;color:#888}
+.store-install-btn{background:var(--accent);color:#fff;border:none;border-radius:5px;padding:6px 16px;font-size:12px;cursor:pointer;flex-shrink:0}
+.store-install-btn:disabled{background:#ccc;cursor:not-allowed}
+
+.calculator{padding:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:260px;margin:20px auto}
+.calc-display{grid-column:span 4;height:48px;border:1px solid #ccc;border-radius:6px;padding:0 12px;font-size:20px;text-align:right;line-height:48px;background:#f8f8f8;overflow:hidden;color:#000}
+.calc-btn{height:40px;border:1px solid #ddd;border-radius:6px;background:#fff;font-size:14px;cursor:pointer;color:#000}
+.calc-btn:active{background:#e8e8e8}
+.calc-btn.op{background:var(--accent);color:#fff;border-color:var(--accent)}
+.calc-btn.eq{background:#2ea043;color:#fff;border-color:#2ea043;grid-column:span 2}
+
+.news-item{padding:12px;border-bottom:1px solid #eee;cursor:pointer}
+.news-item:hover{background:#f8fafc}
+.news-title{font-size:14px;font-weight:600;color:#222;margin-bottom:4px}
+.news-meta{font-size:11px;color:#888}
+
+.weather-card{text-align:center;padding:24px}
+.weather-temp{font-size:48px;font-weight:200;color:#222}
+.weather-desc{font-size:16px;color:#666;margin-top:4px}
+.weather-details{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+
+.contact-item{display:flex;align-items:center;gap:12px;padding:12px;border-bottom:1px solid #eee}
+.contact-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;color:#fff;font-weight:600;flex-shrink:0}
+.contact-info{flex:1}
+.contact-name{font-size:14px;font-weight:500;color:#222}
+.contact-phone{font-size:12px;color:#888}
+.contact-delete{width:28px;height:28px;border-radius:50%;border:none;background:#fee;color:#dc2626;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+
+.toast-container{position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:99998;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{background:rgba(40,40,40,.93);color:#fff;padding:10px 20px;border-radius:8px;font-size:13px;backdrop-filter:blur(10px);animation:toastIn .25s ease,toastOut .3s ease 2.5s forwards;max-width:360px;text-align:center;pointer-events:auto}
+@keyframes toastIn{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes toastOut{to{opacity:0;transform:translateY(-12px)}}
+
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(0,0,0,.2);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.35)}
+</style>
+</head>
+<body>
+
+<div class="boot-screen" id="bootScreen">
+  <div class="boot-text">共展星光 OS</div>
+  <div class="boot-spinner"></div>
+  <div class="boot-hint" id="bootHint"></div>
+  <div class="boot-bios">Gongzhan BIOS v6.2 · Detecting 128MB RAM... OK</div>
+</div>
+
+<div class="lockscreen" id="lockscreen" onclick="_lockClick()">
+  <div class="lock-time" id="lockTime">00:00</div>
+  <div class="lock-date" id="lockDate">0000年0月0日 星期-</div>
+  <div class="lock-hint">点击输入密码</div>
+</div>
+
+<div class="lock-pin-overlay" id="pinOverlay">
+  <div class="pin-box">
+    <div class="pin-title">输入 PIN 码</div>
+    <div class="pin-dots" id="pinDots">
+      <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+    </div>
+    <div class="pin-keypad">
+      <button class="pin-key" data-k="1">1</button>
+      <button class="pin-key" data-k="2">2</button>
+      <button class="pin-key" data-k="3">3</button>
+      <button class="pin-key" data-k="4">4</button>
+      <button class="pin-key" data-k="5">5</button>
+      <button class="pin-key" data-k="6">6</button>
+      <button class="pin-key" data-k="7">7</button>
+      <button class="pin-key" data-k="8">8</button>
+      <button class="pin-key" data-k="9">9</button>
+      <button class="pin-key" id="pinDel">←</button>
+      <button class="pin-key" data-k="0">0</button>
+      <button class="pin-key ok" id="pinSubmit">确 定</button>
+    </div>
+  </div>
+</div>
+
+<div class="desktop" id="desktop" style="display:none"></div>
+
+<div class="taskbar" id="taskbar" style="display:none">
+  <div class="taskbar-start" id="taskbarStart">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none"><rect x="3" y="3" width="8" height="8" rx="1" fill="#4CAF50"/><rect x="13" y="3" width="8" height="8" rx="1" fill="#FFC107"/><rect x="3" y="13" width="8" height="8" rx="1" fill="#2196F3"/><rect x="13" y="13" width="8" height="8" rx="1" fill="#F44336"/></svg>
+  </div>
+  <div class="taskbar-apps" id="taskbarApps"></div>
+  <div class="taskbar-tray">
+    <span class="taskbar-tray-icon">🔋</span>
+    <span class="taskbar-tray-icon">📶</span>
+    <span id="taskbarTime">00:00</span>
+  </div>
+</div>
+
+<div class="start-menu" id="startMenu">
+  <div class="start-search-bar">
+    <input class="start-search-input" id="startSearch" placeholder="搜索应用...">
+  </div>
+  <div class="start-body">
+    <div class="start-left-sidebar">
+      <div class="start-sidebar-btn" id="userBtn" title="用户">👤</div>
+      <div class="start-sidebar-btn" id="settingsBtn" title="设置">⚙️</div>
+      <div class="start-sidebar-btn power-btn" id="powerBtn" title="电源">🔒</div>
+      <div class="start-power-menu" id="powerMenu">
+        <div class="start-power-item" data-act="lock">🔒 锁定</div>
+        <div class="start-power-item" data-act="restart">🔄 重启</div>
+        <div class="start-power-item" data-act="sleep">🌙 休眠</div>
+        <div class="start-power-item" data-act="shutdown">⏻ 关机</div>
+      </div>
+      <div class="start-user-menu" id="userMenu">
+        <div class="start-user-header">
+          <div class="start-user-avatar">👤</div>
+          <div class="start-user-info"><div class="start-user-name">管理员</div><div class="start-user-status">已登录</div></div>
+        </div>
+        <div class="start-user-item" data-act="info">👤 账户信息</div>
+        <div class="start-user-item" data-act="lock">🔒 锁定屏幕</div>
+        <div class="start-user-item" data-act="pin">🔑 更改密码</div>
+        <div class="start-user-item" data-act="about">ℹ️ 系统信息</div>
+      </div>
+    </div>
+    <div class="start-main">
+      <div class="start-app-list" id="startAppList"></div>
+      <div class="start-tile-section">
+        <div class="start-tile-title">磁贴</div>
+        <div class="start-tile-grid" id="startTileGrid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="music-widget" id="musicWidget">
+  <div class="music-eq"><div class="music-eq-bar"></div><div class="music-eq-bar"></div><div class="music-eq-bar"></div><div class="music-eq-bar"></div><div class="music-eq-bar"></div></div>
+  <span class="music-label">♪ 小红帽</span>
+  <button class="music-mute-btn" id="musicMuteBtn">🔊</button>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ==================== 工具 & 状态 ====================
+function $(id){return document.getElementById(id)}
+var _apps=[],_windows={},_zIndex=100,_audioCtx=null,_musicNodes=[],_musicTimer=null,_musicMuted=false,_musicStarted=false,_startOpen=false,_powerMenuOpen=false,_userMenuOpen=false,_pinInput='',_calcVal='0',_calcOp='',_calcPrev='';
+
+// ==================== 应用注册 ====================
+var SYS_APPS=[
+  {id:'browser',name:'Edge 浏览器',icon:'🌐',cat:'网络'},
+  {id:'camera',name:'相机',icon:'📷',cat:'多媒体'},
+  {id:'gallery',name:'相册',icon:'🖼️',cat:'多媒体'},
+  {id:'store',name:'应用商店',icon:'🛒',cat:'系统'},
+  {id:'settings',name:'设置',icon:'⚙️',cat:'系统'},
+  {id:'taskmgr',name:'任务管理器',icon:'📊',cat:'系统'},
+  {id:'cmd',name:'命令提示符',icon:'💻',cat:'系统'},
+  {id:'files',name:'此设备',icon:'📁',cat:'系统'},
+  {id:'calculator',name:'计算器',icon:'🧮',cat:'工具'},
+  {id:'calendar',name:'日历',icon:'📅',cat:'工具'},
+  {id:'stopwatch',name:'秒表',icon:'⏱️',cat:'工具'}
+];
+var TILE_ONLY_APPS=[
+  {id:'news',name:'资讯',icon:'📰',cat:'网络'},
+  {id:'weather',name:'天气',icon:'🌤️',cat:'工具'},
+  {id:'people',name:'人脉',icon:'👥',cat:'系统'}
+];
+
+// ==================== 小红帽（严格按用户给的时值）====================
+// BPM=120 → 1拍=0.5秒；八分音符=0.5拍=0.25秒；四分音符=1拍=0.5秒
+// 音高(C大调)：1=C4, 2=D4, 3=E4, 4=F4, 5=G4, 6=A4, 高音1=C5
+var NOTE={C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392.00,A4:440.00,C5:523.25};
+// [音高, 起始拍, 持续拍]
+var RED_HOOD_NOTES=[
+  // 第1小节：1 2 3 4（各八分=0.5拍）
+  [NOTE.C4,0,0.5],[NOTE.D4,0.5,0.5],[NOTE.E4,1,0.5],[NOTE.F4,1.5,0.5],
+  // 第2小节：5(四=1拍) 高音1(四=1拍)
+  [NOTE.G4,2,1],[NOTE.C5,3,1],
+  // 第3小节：6(八) 高音1(八) 5(四) 1(四)
+  [NOTE.A4,4,0.5],[NOTE.C5,4.5,0.5],[NOTE.G4,5,1],[NOTE.C4,6,1],
+  // 第4小节：4(八) 6(八) 4(四) 3(四)
+  [NOTE.F4,7,0.5],[NOTE.A4,7.5,0.5],[NOTE.F4,8,1],[NOTE.E4,9,1],
+  // 第5小节：5(八) 3(八) 5(四) 2(四)
+  [NOTE.G4,10,0.5],[NOTE.E4,10.5,0.5],[NOTE.G4,11,1],[NOTE.D4,12,1],
+  // 收尾：5(八) 1(八)
+  [NOTE.G4,13,0.5],[NOTE.C4,13.5,0.5]
+];
+
+function _initAudio(){if(!_audioCtx)_audioCtx=new (window.AudioContext||window.webkitAudioContext)()}
+function _toggleMute(){_musicMuted=!_musicMuted;$('musicMuteBtn').textContent=_musicMuted?'🔇':'🔊';_musicNodes.forEach(function(n){if(n.gain)n.gain.value=_musicMuted?0:0.25});_showToast(_musicMuted?'已静音':'已取消静音')}
+
+function _playLittleRedHood(){
+  if(!_audioCtx)return;
+  var ctx=_audioCtx;
+  var master=ctx.createGain();master.gain.value=_musicMuted?0:0.3;master.connect(ctx.destination);
+  _musicNodes.push({gain:master.gain});
+  var SEC_PER_BEAT=0.5; // BPM=120
+
+  // 旋律
+  RED_HOOD_NOTES.forEach(function(n){
+    var freq=n[0],beatOff=n[1],durBeats=n[2];
+    var t=ctx.currentTime+beatOff*SEC_PER_BEAT;
+    var dur=durBeats*SEC_PER_BEAT;
+    // 主音 triangle
+    var o1=ctx.createOscillator(),g1=ctx.createGain();
+    o1.type='triangle';o1.frequency.value=freq;
+    g1.gain.setValueAtTime(0,t);g1.gain.linearRampToValueAtTime(0.2,t+0.02);g1.gain.exponentialRampToValueAtTime(0.001,t+dur+0.2);
+    o1.connect(g1);g1.connect(master);o1.start(t);o1.stop(t+dur+0.4);
+    // 高八度 sine 叠加
+    var o2=ctx.createOscillator(),g2=ctx.createGain();
+    o2.type='sine';o2.frequency.value=freq*2;
+    g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(0.07,t+0.02);g2.gain.exponentialRampToValueAtTime(0.001,t+dur+0.2);
+    o2.connect(g2);g2.connect(master);o2.start(t);o2.stop(t+dur+0.4);
+  });
+
+  // 伴奏和弦（C大调 I-IV 交替 + 收尾V级）
+  var chords=[
+    [NOTE.C4,NOTE.E4,NOTE.G4,0],
+    [NOTE.C4,NOTE.E4,NOTE.G4,2],
+    [NOTE.F4,NOTE.A4,NOTE.C5,4],
+    [NOTE.F4,NOTE.A4,NOTE.C5,7],
+    [NOTE.C4,NOTE.E4,NOTE.G4,10],
+    [NOTE.G4,NOTE.B4,NOTE.D5,13]
+  ];
+  chords.forEach(function(c){
+    var n1=c[0],n2=c[1],n3=c[2],beatOff=c[3],t=ctx.currentTime+beatOff*SEC_PER_BEAT;
+    [n1,n2,n3].forEach(function(nf,i){
+      var o=ctx.createOscillator(),g=ctx.createGain();
+      o.type='sine';o.frequency.value=nf;
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.05,t+0.1+i*0.02);g.gain.exponentialRampToValueAtTime(0.001,t+2.5);
+      o.connect(g);g.connect(master);o.start(t);o.stop(t+3);
+    });
+  });
+
+  // 尾音：C大三和弦渐弱（约2秒）
+  var endTime=ctx.currentTime+14.5*SEC_PER_BEAT;
+  [NOTE.C4,NOTE.E4,NOTE.G4,NOTE.C5].forEach(function(nf,i){
+    var o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='sine';o.frequency.value=nf;
+    g.gain.setValueAtTime(0,endTime);g.gain.linearRampToValueAtTime(0.08,endTime+0.15+i*0.02);g.gain.exponentialRampToValueAtTime(0.001,endTime+2);
+    o.connect(g);g.connect(master);o.start(endTime);o.stop(endTime+2.5);
+  });
+
+  // 总时长 ≈ 14.5拍×0.5 + 2秒 ≈ 9.25秒
+  clearTimeout(_musicTimer);
+  _musicTimer=setTimeout(function(){$('musicWidget').classList.remove('show');_musicNodes=[]},9500);
+}
+
+// ==================== 开机动画（已修：变量名统一 + 硬兜底）====================
+var BOOT_HINTS=['正在启动...','正在初始化内核...','正在加载驱动...','正在挂载文件系统...','正在启动服务...','正在准备桌面...'];
+function _startBoot(){
+  var bs=$('bootScreen');
+  if(bs){bs.style.display='flex';bs.classList.remove('fade-out');}
+  var spins=0;
+  var hint=$('bootHint');
+  if(hint)hint.textContent=BOOT_HINTS[0];
+  function tick(){
+    try{
+      spins++;
+      if(spins<6 && hint)hint.textContent=BOOT_HINTS[spins];
+      if(spins>=6){
+        if(hint)hint.textContent='就绪';
+        setTimeout(function(){
+          if(bs)bs.classList.add('fade-out');
+          setTimeout(function(){_onBootComplete()},800);
+        },500);
+        return;
+      }
+    }catch(e){console.warn('boot tick err',e);}
+    setTimeout(tick,1000);
+  }
+  tick();
+}
+function _onBootComplete(){
+  // 硬兜底：1.2秒后强制进锁屏
+  setTimeout(function(){
+    var bs=$('bootScreen');if(bs)bs.style.display='none';
+    var ls=$('lockscreen');if(ls)ls.classList.remove('hidden');
+    _updateLockTime();
+    setInterval(_updateLockTime,1000);
+  },1200);
+}
+function _updateLockTime(){
+  var d=new Date(),hh=(''+d.getHours()).padStart(2,'0'),mm=(''+d.getMinutes()).padStart(2,'0');
+  var el=$('lockTime');if(el)el.textContent=hh+':'+mm;
+  var days=['日','一','二','三','四','五','六'];
+  var dl=$('lockDate');if(dl)dl.textContent=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 星期'+days[d.getDay()];
+}
+function _updateTaskbarTime(){var d=new Date();var el=$('taskbarTime');if(el)el.textContent=(''+d.getHours()).padStart(2,'0')+':'+(''+d.getMinutes()).padStart(2,'0')}
+
+// ==================== 锁屏 PIN ====================
+function _lockClick(){$('pinOverlay').classList.add('active');_pinInput='';_renderPinDots()}
+function _pinAdd(n){if(_pinInput.length<6)_pinInput+=n;_renderPinDots()}
+function _pinDel(){_pinInput=_pinInput.slice(0,-1);_renderPinDots()}
+function _renderPinDots(){var d=$('pinDots').children;for(var i=0;i<6;i++)d[i].classList.toggle('filled',i<_pinInput.length)}
+function _pinSubmit(){if(_pinInput==='201312'){_unlockDesktop()}else{_showToast('PIN 码错误');_pinInput='';_renderPinDots()}}
+
+function _unlockDesktop(){
+  $('pinOverlay').classList.remove('active');
+  $('lockscreen').classList.add('hidden');
+  $('desktop').style.display='block';
+  $('taskbar').style.display='flex';
+  setInterval(_updateTaskbarTime,1000);_updateTaskbarTime();
+  _renderDesktopIcons();_renderStartApps();_renderStartTiles();
+  try{
+    _initAudio();
+    if(_audioCtx&&_audioCtx.state==='suspended')_audioCtx.resume();
+    _playLittleRedHood();
+    $('musicWidget').classList.add('show');
+    _musicStarted=true;
+  }catch(e){console.warn('music skip',e)}
+}
+
+// ==================== 桌面图标（不含磁贴专用应用）====================
+function _renderDesktopIcons(){
+  var d=$('desktop');d.innerHTML='';
+  var all=SYS_APPS.concat(_apps);
+  var pos=[[20,20],[20,110],[20,200],[110,20],[110,110],[110,200],[200,20],[200,110]];
+  all.slice(0,8).forEach(function(a,i){
+    var div=document.createElement('div');div.className='desktop-icon';div.style.left=pos[i][0]+'px';div.style.top=pos[i][1]+'px';
+    div.innerHTML='<div class="desktop-icon-img">'+a.icon+'</div><div class="desktop-icon-label">'+a.name+'</div>';
+    div.addEventListener('click',function(){_openApp(a.id)});
+    d.appendChild(div);
+  });
+}
+
+// ==================== 开始菜单 ====================
+function _toggleStart(){_startOpen=!$('startMenu').classList.contains('open');$('startMenu').classList.toggle('open',_startOpen);_powerMenuOpen=false;$('powerMenu').classList.remove('show');_userMenuOpen=false;$('userMenu').classList.remove('show');if(_startOpen)$('startSearch').value='';_renderStartApps()}
+function _closeStart(){$('startMenu').classList.remove('open');_startOpen=false;_powerMenuOpen=false;$('powerMenu').classList.remove('show');_userMenuOpen=false;$('userMenu').classList.remove('show')}
+function _togglePowerMenu(e){e.stopPropagation();_powerMenuOpen=!$('powerMenu').classList.contains('show');$('powerMenu').classList.toggle('show',_powerMenuOpen);_userMenuOpen=false;$('userMenu').classList.remove('show')}
+function _toggleUserMenu(e){e.stopPropagation();_userMenuOpen=!$('userMenu').classList.contains('show');$('userMenu').classList.toggle('show',_userMenuOpen);_powerMenuOpen=false;$('powerMenu').classList.remove('show')}
+
+function _powerLock(){_closeStart();_lockScreen()}
+function _powerRestart(){
+  _closeStart();$('musicWidget').classList.remove('show');
+  if(_audioCtx)try{_audioCtx.close()}catch(e){};_audioCtx=null;_musicStarted=false;
+  Object.keys(_windows).forEach(function(id){_windows[id].el.remove();delete _windows[id]});
+  $('desktop').style.display='none';$('taskbar').style.display='none';
+  $('lockscreen').classList.remove('hidden');
+  $('bootScreen').style.display='flex';$('bootScreen').classList.remove('fade-out');
+  _startBoot();
+}
+function _powerSleep(){_closeStart();_lockScreen()}
+function _powerShutdown(){_closeStart();_showToast('系统已关机');Object.keys(_windows).forEach(function(id){_windows[id].el.remove();delete _windows[id]});$('desktop').style.display='none';$('taskbar').style.display='none';$('lockscreen').classList.remove('hidden');$('bootScreen').style.display='flex';$('bootScreen').classList.remove('fade-out')}
+
+function _lockScreen(){
+  _closeStart();$('desktop').style.display='none';$('taskbar').style.display='none';
+  $('lockscreen').classList.remove('hidden');
+  Object.keys(_windows).forEach(function(id){_windows[id].el.remove();delete _windows[id]});
+  if(_audioCtx&&_audioCtx.state!=='closed')try{_audioCtx.suspend()}catch(e){}
+  $('musicWidget').classList.remove('show');_musicStarted=false;_musicNodes=[];
+}
+
+function _filterStartApps(){
+  var q=$('startSearch').value.toLowerCase().trim(),list=$('startAppList');list.innerHTML='';
+  var all=SYS_APPS.concat(TILE_ONLY_APPS).concat(_apps);
+  var f=q?all.filter(function(a){return a.name.toLowerCase().indexOf(q)>=0||a.id.toLowerCase().indexOf(q)>=0}):all;
+  f.forEach(function(a){var d=document.createElement('div');d.className='start-app-item';d.innerHTML='<div class="start-app-icon">'+a.icon+'</div><div class="start-app-name">'+a.name+'</div>';d.addEventListener('click',function(){_openApp(a.id);_closeStart()});list.appendChild(d)});
+  if(!f.length)list.innerHTML='<div style="padding:20px;text-align:center;color:#666;font-size:13px">未找到</div>';
+}
+function _renderStartApps(){var list=$('startAppList');list.innerHTML='';SYS_APPS.concat(TILE_ONLY_APPS).concat(_apps).forEach(function(a){var d=document.createElement('div');d.className='start-app-item';d.innerHTML='<div class="start-app-icon">'+a.icon+'</div><div class="start-app-name">'+a.name+'</div>';d.addEventListener('click',function(){_openApp(a.id);_rightCloseStart()});list.appendChild(d)})}
+
+var TILE_COLORS=['#0078d4','#107c41','#d13438','#8764b8','#d9542a','#008272','#ca5010','#5c2d91','#6b69d6','#038387'];
+function _renderStartTiles(){
+  var grid=$('startTileGrid');grid.innerHTML='';
+  var tiles=[
+    {id:'browser',size:'tile-4x4',icon:'🌐',label:'Edge',live:function(){return new Date().toLocaleTimeString()}},
+    {id:'gallery',size:'tile-4x4',icon:'🖼️',label:'相册',live:function(){try{return JSON.parse(localStorage.getItem('gz_photos')||'[]').length+' 张'}catch(e){return'0 张'}}},
+    {id:'store',size:'tile-2x4',icon:'🛒',label:'商店',live:function(){return'新应用'}},
+    {id:'cmd',size:'tile-2x4',icon:'💻',label:'终端',live:function(){return'就绪'}},
+    {id:'news',size:'tile-2x2',icon:'📰',label:'资讯',live:function(){return'最新'}},
+    {id:'weather',size:'tile-2x2',icon:'🌤️',label:'天气',live:function(){return'--°'}},
+    {id:'people',size:'tile-2x2',icon:'👥',label:'人脉',live:function(){try{return JSON.parse(localStorage.getItem('gz_people')||'[]').length+' 人'}catch(e){return'0 人'}}},
+    {id:'calculator',size:'tile-2x2',icon:'🧮',label:'计算'},
+    {id:'calendar',size:'tile-2x2',icon:'📅',label:'日历',live:function(){return new Date().getDate()+'日'}},
+    {id:'camera',size:'tile-2x2',icon:'📷',label:'相机'},
+    {id:'taskmgr',size:'tile-2x2',icon:'📊',label:'任务',live:function(){return Object.keys(_windows).length+' 个'}},
+    {id:'files',size:'tile-2x2',icon:'📁',label:'文件'},
+    {id:'settings',size:'tile-2x2',icon:'⚙️',label:'设置'}
+  ];
+  _apps.slice(0,4).forEach(function(a){tiles.push({id:a.id,size:'tile-2x2',icon:a.icon,label:a.name})});
+  tiles.forEach(function(t,i){
+    var d=document.createElement('div');d.className='tile '+t.size;d.style.background=TILE_COLORS[i%TILE_COLORS.length];
+    d.innerHTML='<div class="tile-icon">'+t.icon+'</div><div class="tile-label">'+t.label+'</div>'+(t.live?'<div class="tile-live-info" data-live="'+t.id+'"></div>':'');
+    d.addEventListener('click',function(){_closeStart();_openFromTile(t.id)});
+    grid.appendChild(d);
+  });
+  setInterval(function(){tiles.filter(function(t){return t.live}).forEach(function(t){var el=grid.querySelector('[data-live="'+t.id+'"]');if(el)el.textContent=t.live()})},30000);
+  tiles.filter(function(t){return t.live}).forEach(function(t){var el=grid.querySelector('[data-live="'+t.id+'"]');if(el)el.textContent=t.live()});
+}
+
+// ==================== 窗口系统（鼠标+触屏双套事件）====================
+function _openApp(id){
+  if(_windows[id]){_focusWindow(id);_windows[id].el.classList.remove('maximized');return}
+  var all=SYS_APPS.concat(TILE_ONLY_APPS).concat(_apps);
+  var app=all.find(function(a){return a.id===id});if(!app)return;
+  var w=Math.min(720,window.innerWidth*0.8),h=Math.min(520,window.innerHeight*0.7);
+  var el=document.createElement('div');el.className='window';
+  el.style.width=w+'px';el.style.height=h+'px';
+  el.style.left=((window.innerWidth-w)/2)+'px';el.style.top=((window.innerHeight-h)/2)+'px';el.style.zIndex=++_zIndex;
+  el.innerHTML='<div class="win-titlebar" data-drag="'+id+'"><span class="win-title">'+app.icon+' '+app.name+'</span><div class="win-ctrls"><button class="win-ctrl" data-act="min" data-id="'+id+'"><svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="4.5" width="8" height="1" fill="currentColor"/></svg></button><button class="win-ctrl" data-act="max" data-id="'+id+'"><svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1"/></svg></button><button class="win-ctrl close" data-act="close" data-id="'+id+'"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 1L9 9M9 1L1 9" stroke="currentColor" stroke-width="1.2"/></svg></button></div></div><div class="win-body" id="wc-'+id+'"></div>';
+  document.body.appendChild(el);
+  _windows[id]={el:el,app:app};
+  _makeDraggable(el,el.querySelector('.win-titlebar'));
+  _renderWindowContent(id);
+  _renderTaskbarApps();
+  el.addEventListener('mousedown',function(){_focusWindow(id)});
+}
+function _winClose(id){if(_windows[id]){_windows[id].el.remove();delete _windows[id];_renderTaskbarApps()}}
+function _winMin(id){if(_windows[id])_windows[id].el.style.display='none'}
+function _winMax(id){if(_windows[id])_windows[id].el.classList.toggle('maximized')}
+function _focusWindow(id){if(_windows[id]){_windows[id].el.style.zIndex=++_zIndex;_renderTaskbarApps()}}
+
+function _makeDraggable(el,handle){
+  if(!handle)return;
+  var down=0,dx=0,dy=0;
+
+  // 鼠标
+  handle.addEventListener('mousedown',function(e){
+    if(e.target.closest('.win-ctrls'))return;
+    e.preventDefault();down=1;
+    var r=el.getBoundingClientRect();dx=e.clientX-r.left;dy=e.clientY-r.top;
+    handle.style.cursor='grabbing';
+  });
+  document.addEventListener('mousemove',function(e){
+    if(!down)return;
+    var nx=Math.max(0,Math.min(window.innerWidth-el.offsetWidth,e.clientX-dx));
+    var ny=Math.max(0,Math.min(window.innerHeight-44-el.offsetHeight,e.clientY-dy));
+    el.style.left=nx+'px';el.style.top=ny+'px';
+  });
+  document.addEventListener('mouseup',function(){down=0;handle.style.cursor='grab'});
+
+  // 触屏（手机）
+  handle.addEventListener('touchstart',function(e){
+    if(e.target.closest('.win-ctrls'))return;
+    e.preventDefault();down=1;
+    var t=e.touches[0];
+    var r=el.getBoundingClientRect();dx=t.clientX-r.left;dy=t.clientY-r.top;
+  },{passive:false});
+  handle.addEventListener('touchmove',function(e){
+    if(!down)return;
+    e.preventDefault();
+    var t=e.touches[0];
+    var nx=Math.max(0,Math.min(window.innerWidth-el.offsetWidth,t.clientX-dx));
+    var ny=Math.max(0,Math.min(window.innerHeight-44-el.offsetHeight,t.clientY-dy));
+    el.style.left=nx+'px';el.style.top=ny+'px';
+  },{passive:false});
+  handle.addEventListener('touchend',function(){down=0});
+  handle.addEventListener('touchcancel',function(){down=0});
+}
+
+function _renderTaskbarApps(){var c=$('taskbarApps');c.innerHTML='';Object.keys(_windows).forEach(function(id){var w=_windows[id];var b=document.createElement('div');b.className='taskbar-app-btn'+(w.el.style.display!=='none'?' active':'');b.textContent=w.app.icon;b.addEventListener('click',function(){if(w.el.style.display==='none'){w.el.style.display='flex';_focusWindow(id)}else{w.el.classList.toggle('maximized')}});c.appendChild(b)})}
+
+// ==================== 磁贴翻转打开（默认全屏）====================
+function _openFromTile(id){
+  var all=SYS_APPS.concat(TILE_ONLY_APPS).concat(_apps);
+  var app=all.find(function(a){return a.id===id});if(!app)return;
+  var ghost=document.createElement('div');ghost.style.cssText='position:fixed;background:#0078d4;border-radius:6px;z-index:99999;transition:all .9s cubic-bezier(.4,0,.2,1);pointer-events:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px';
+  ghost.textContent=app.icon;document.body.appendChild(ghost);
+  var w=Math.min(720,window.innerWidth*0.8),h=Math.min(520,window.innerHeight*0.7);
+  ghost.style.left=((window.innerWidth-w)/2)+'px';ghost.style.top=((window.innerHeight-h)/2)+'px';ghost.style.width=w+'px';ghost.style.height=h+'px';
+  requestAnimationFrame(function(){ghost.style.transform='perspective(1000px) rotateY(360deg) scale(1)';ghost.style.opacity='1'});
+  setTimeout(function(){ghost.remove();_openApp(id);if(_windows[id])_windows[id].el.classList.add('maximized')},900);
+}
+
+// ==================== 窗口内容 ====================
+function _renderWindowContent(id){
+  var c=$('wc-'+id);if(!c)return;
+  switch(id){
+    case'browser':c.innerHTML='<div style="display:flex;align-items:center;padding:6px 8px;gap:4px;border-bottom:1px solid #ddd;background:#f0f0f0"><button style="width:30px;height:28;border:none;background:transparent;border-radius:4px;cursor:pointer">←</button><button style="width:30px;height:28;border:none;background:transparent;border-radius:4px;cursor:pointer">→</button><input style="flex:1;height:28px;border:1px solid #ccc;border-radius:4px;padding:0 8px;font-size:12px;outline:none" value="edge://newtab" readonly></div><div style="display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;height:100%;color:#888"><div style="font-size:64px;opacity:.2">🌐</div><div style="font-size:18px">Edge 浏览器</div><div style="font-size:13px">这是一个模拟浏览器窗口</div></div>';break;
+    case'camera':c.innerHTML='<div style="width:100%;height:100%;background:#111;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden"><video id="camVideo" autoplay playsinline style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:56px;height:56px;border-radius:50%;border:3px solid #fff;background:rgba(255,255,255,.3);cursor:pointer" onclick="_capturePhoto()"></div></div>';_startCamera();break;
+    case'gallery':_renderGallery(c);break;
+    case'store':_renderStore(c);break;
+    case'settings':_renderSettings(c);break;
+    case'taskmgr':_renderTaskMgr(c);break;
+    case'cmd':c.innerHTML='<div class="cmd-output" id="cmdOut">Microsoft Windows [版本 10.0.26201]\n(c) Microsoft Corporation. 保留所有权利。\n\n可用命令: help cls dir exit browser camera gallery store settings taskmgr cmd files calculator calendar stopwatch news weather people\n\nC:\\Users\\Admin&gt;</div><div class="cmd-input-line"><span class="cmd-prompt">C:\\Users\\Admin&gt;</span><input class="cmd-input" id="cmdIn" autofocus></div>';setTimeout(function(){var i=c.querySelector('#cmdIn');if(i){i.focus();i.addEventListener('keydown',function(e){if(e.key==='Enter'){_cmdExec(this.value.trim());this.value=''}})}},100);break;
+    case'files':c.innerHTML='<div style="padding:12px"><div style="font-size:14px;font-weight:600;margin-bottom:8px">此设备 (C:)</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:12px"><div style="text-align:center;cursor:pointer" onclick="_showToast(\'文档文件夹\')"><div style="font-size:32px">📄</div><div style="font-size:11px;margin-top:4px">文档</div></div><div style="text-align:center;cursor:pointer" onclick="_showToast(\'图片文件夹\')"><div style="font-size:32px">🖼️</div><div style="font-size:11px;margin-top:4px">图片</div></div><div style="text-align:center;cursor:pointer" onclick="_showToast(\'下载文件夹\')"><div style="font-size:32px">⬇️</div><div style="font-size:11px;margin-top:4px">下载</div></div></div></div>';break;
+    case'calculator':c.innerHTML='<div class="calculator"><div class="calc-display" id="calcDisp">0</div><button class="calc-btn" onclick="_calcInput(\'C\')">C</button><button class="calc-btn" onclick="_calcInput(\'±\')">±</button><button class="calc-btn" onclick="_calcInput(\'%\')">%</button><button class="calc-btn op" onclick="_calcInput(\'/\')">÷</button><button class="calc-btn" onclick="_calcInput(\'7\')">7</button><button class="calc-btn" onclick="_calcInput(\'8\')">8</button><button class="calc-btn" onclick="_calcInput(\'9\')">9</button><button class="calc-btn op" onclick="_calcInput(\'*\')">×</button><button class="calc-btn" onclick="_calcInput(\'4\')">4</button><button class="calc-btn" onclick="_calcInput(\'5\')">5</button><button class="calc-btn" onclick="_calcInput(\'6\')">6</button><button class="calc-btn op" onclick="_calcInput(\'-\')">−</button><button class="calc-btn" onclick="_calcInput(\'1\')">1</button><button class="calc-btn" onclick="_calcInput(\'2\')">2</button><button class="calc-btn" onclick="_calcInput(\'3\')">3</button><button class="calc-btn op" onclick="_calcInput(\'+\')">+</button><button class="calc-btn" onclick="_calcInput(\'0\')" style="grid-column:span 2">0</button><button class="calc-btn" onclick="_calcInput(\'.\')">.</button><button class="calc-btn eq" onclick="_calcInput(\'=\')">=</button></div>';break;
+    case'calendar':c.innerHTML='<div style="padding:20px;text-align:center"><div style="font-size:48px;margin-bottom:8px">'+new Date().getDate()+'</div><div style="font-size:18px;color:#666">'+new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',weekday:'long'})+'</div></div>';break;
+    case'stopwatch':c.innerHTML='<div style="padding:20px;text-align:center"><div id="swDisplay" style="font-size:36px;margin:20px 0;font-family:monospace">00:00.00</div><button class="settings-btn" onclick="_swStart()">开始</button> <button class="settings-btn" onclick="_swReset()">重置</button></div>';break;
+    case'news':_renderNews(c);break;
+    case'weather':_renderWeather(c);break;
+    case'people':_renderPeople(c);break;
+    default:c.innerHTML='<div style="padding:20px;text-align:center;color:#888">应用内容区域</div>';
+  }
+}
+
+// ==================== 资讯 ====================
+function _renderNews(c){c.innerHTML='<div style="padding:12px"><div style="font-size:16px;font-weight:600;margin-bottom:12px">今日资讯</div><div id="newsList"><div style="color:#888;font-size:13px">加载中...</div></div></div>';fetch('https://api.rss2json.com/v1/api.json?rss_url=http://feeds.bbci.co.uk/news/world/rss.xml').then(function(r){return r.json()}).then(function(d){var list=$('newsList');if(d.items&&d.items.length){list.innerHTML=d.items.slice(0,8).map(function(item){return '<div class="news-item"><div class="news-title">'+item.title+'</div><div class="news-meta">'+new Date(item.pubDate).toLocaleString('zh-CN')+'</div></div>'}).join('')}else{list.innerHTML='<div style="color:#888;font-size:13px">暂无资讯</div>'}}).catch(function(){$('newsList').innerHTML='<div style="color:#888;font-size:13px">资讯加载失败</div>'})}
+
+// ==================== 天气（GPS）====================
+function _renderWeather(c){c.innerHTML='<div class="weather-card"><div style="color:#888;font-size:13px">定位中...</div></div>';if(navigator.geolocation){navigator.geolocation.getCurrentPosition(function(pos){var lat=pos.coords.latitude,lon=pos.coords.longitude;fetch('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current_weather=true').then(function(r){return r.json()}).then(function(d){var w=d.current_weather,el=$('wc-weather');if(el)el.innerHTML='<div class="weather-card"><div class="weather-temp">'+Math.round(w.temperature)+'°</div><div class="weather-desc">'+(w.weathercode<=3?'晴朗':w.weathercode<=48?'雾':'雨')+'</div><div class="weather-details"><div style="background:#f8fafc;padding:12px;border-radius:8px;text-align:center"><div style="font-size:12px;color:#888">风速</div><div style="font-size:18px;font-weight:600">'+w.windspeed+'</div></div><div style="background:#f8fafc;padding:12px;border-radius:8px;text-align:center"><div style="font-size:12px;color:#888">风向</div><div style="font-size:18px;font-weight:600">'+w.winddirection+'°</div></div></div></div>'}).catch(function(){_weatherFallback()})},function(){_weatherFallback()})}else{_weatherFallback()}}
+function _weatherFallback(){var c=$('wc-weather');if(c)c.innerHTML='<div class="weather-card"><div class="weather-temp">22°</div><div class="weather-desc">南京 · 多云</div><div class="weather-details"><div style="background:#f8fafc;padding:12px;border-radius:8px;text-align:center"><div style="font-size:12px;color:#888">风速</div><div style="font-size:18px;font-weight:600">12</div></div><div style="background:#f8fafc;padding:12px;border-radius:8px;text-align:center"><div style="font-size:12px;color:#888">湿度</div><div style="font-size:18px;font-weight:600">65%</div></div></div></div>'}
+
+// ==================== 人脉 ====================
+function _renderPeople(c){var people=JSON.parse(localStorage.getItem('gz_people')||'[]');c.innerHTML='<div style="padding:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><span style="font-size:16px;font-weight:600">联系人 ('+people.length+')</span><button class="settings-btn" onclick="_addContact()">+ 添加</button></div><div id="peopleList">'+(people.length?people.map(function(p,i){return '<div class="contact-item"><div class="contact-avatar" style="background:hsl('+(p.name.charCodeAt(0)*20%360)+',70%,50%)">'+p.name[0]+'</div><div class="contact-info"><div class="contact-name">'+p.name+'</div><div class="contact-phone">'+(p.phone||'无号码')+'</div></div><button class="contact-delete" onclick="_deleteContact('+i+')">✕</button></div>'}).join(''):'<div style="color:#888;font-size:13px;text-align:center;padding:20px">暂无联系人，点击 + 添加</div>')+'</div></div>'}
+function _addContact(){var name=prompt('联系人姓名：');if(!name)return;var phone=prompt('电话号码：')||'';var people=JSON.parse(localStorage.getItem('gz_people')||'[]');people.push({name:name,phone:phone});localStorage.setItem('gz_people',JSON.stringify(people));_renderWindowContent('people');_renderStartTiles()}
+function _deleteContact(i){var people=JSON.parse(localStorage.getItem('gz_people')||'[]');people.splice(i,1);localStorage.setItem('gz_people',JSON.stringify(people));_renderWindowContent('people');_renderStartTiles()}
+
+// ==================== 商店 ====================
+function _renderStore(c){c.innerHTML='<div style="padding:16px"><h3 style="margin-bottom:12px">应用商店</h3><div id="storeList"></div></div>';var list=$('storeList');var storeApps=[{id:'notepad',name:'记事本',icon:'📝',desc:'简单的文本编辑器'},{id:'paint',name:'画图',icon:'🎨',desc:'简易绘图工具'},{id:'music',name:'音乐',icon:'🎵',desc:'本地音乐播放器'}];list.innerHTML=storeApps.map(function(a){return '<div class="store-app-card"><div class="store-app-icon" style="background:#e8f4fd">'+a.icon+'</div><div class="store-app-info"><div class="store-app-name">'+a.name+'</div><div class="store-app-desc">'+a.desc+'</div></div><button class="store-install-btn" data-id="'+a.id+'" data-name="'+a.name+'" data-icon="'+a.icon+'">安装</button></div>'}).join('');list.querySelectorAll('.store-install-btn').forEach(function(btn){btn.addEventListener('click',function(){_installApp(btn.dataset.id,btn.dataset.name,btn.dataset.icon,btn)})})}
+function _installApp(id,name,icon,btn){btn.disabled=true;btn.textContent='安装中...';setTimeout(function(){var installed=JSON.parse(localStorage.getItem('gz_installed')||'[]');installed.push({id:id,name:name,icon:icon});localStorage.setItem('gz_installed',JSON.stringify(installed));_apps=installed;_renderDesktopIcons();_renderStartApps();_renderStartTiles();btn.textContent='已安装';_showToast(name+' 安装成功')},1500)}
+
+// ==================== 设置 ====================
+var _settingsPage='system';
+function _renderSettings(c){c.innerHTML='<div class="settings-layout"><div class="settings-nav"><div class="settings-nav-item'+( _settingsPage==='system'?' active':'')+'" data-p="system">系统</div><div class="settings-nav-item'+( _settingsPage==='personal'?' active':'')+'" data-p="personal">个性化</div><div class="settings-nav-item'+( _settingsPage==='language'?' active':'')+'" data-p="language">时间和语言</div><div class="settings-nav-item'+( _settingsPage==='storage'?' active':'')+'" data-p="storage">存储</div><div class="settings-nav-item'+( _settingsPage==='security'?' active':'')+'" data-p="security">安全</div><div class="settings-nav-item'+( _settingsPage==='about'?' active':'')+'" data-p="about">关于</div></div><div class="settings-page" id="settingsPage"></div></div>';c.querySelectorAll('.settings-nav-item').forEach(function(item){item.addEventListener('click',function(){_settingsPage=this.dataset.p;_renderSettings(c)})});_renderSettingsPage(c.querySelector('#settingsPage'))}
+function _renderSettingsPage(c){
+  switch(_settingsPage){
+    case'system':c.innerHTML='<h3>系统</h3><div class="settings-item"><label>版本</label><span style="font-size:12px;color:#666">共展星光 OS 6.2 (Build 9621.24)</span></div><div class="settings-item"><label>内核</label><span style="font-size:12px;color:#666">Gongzhan NT 6.2.9621.24</span></div><div class="settings-item"><label>内存</label><span style="font-size:12px;color:#666">128 MB (虚拟)</span></div>';break;
+    case'personal':c.innerHTML='<h3>个性化</h3><div style="margin-bottom:16px"><div style="font-size:13px;color:#666;margin-bottom:8px">主题色</div><div style="display:flex;gap:8px">'+['#2563EB','#059669','#7C3AED','#EA580C','#DC2626','#475569'].map(function(cl){return '<div class="theme-dot" style="background:'+cl+'" onclick="document.documentElement.style.setProperty(\'--accent\',\''+cl+'\');var ds=this.parentElement.querySelectorAll(\'.theme-dot\');for(var i=0;i<ds.length;i++)ds[i].classList.remove(\'active\');this.classList.add(\'active\')"></div>'}).join('')+'</div></div><div style="margin-bottom:16px"><div style="font-size:13px;color:#666;margin-bottom:8px">亮度</div><input type="range" min="20" max="100" value="100" oninput="document.body.style.filter=\'brightness(\'+this.value/100+\')\'" style="width:100%"></div><div style="margin-bottom:16px"><div style="font-size:13px;color:#666;margin-bottom:8px">字体大小</div><input type="range" min="12" max="24" value="16" oninput="document.body.style.fontSize=this.value+\'px\'" style="width:100%"></div>';break;
+    case'language':c.innerHTML='<h3>时间和语言</h3><div class="settings-item"><label>语言</label><select class="settings-select"><option>简体中文</option><option>English</option></select></div><div class="settings-item"><label>时区</label><select class="settings-select"><option>(UTC+08:00) 北京</option><option>(UTC+00:00) UTC</option></select></div><div class="settings-item"><label>当前时间</label><span style="font-size:12px;color:#666">'+new Date().toLocaleString()+'</span></div>';break;
+    case'storage':c.innerHTML='<h3>存储</h3><div class="settings-item"><label>此设备 (C:)</label><span style="font-size:12px;color:#666">128 MB 总容量</span></div><div class="settings-item"><label>已用空间</label><span style="font-size:12px;color:#666">'+Math.round(JSON.stringify(localStorage).length/1024)+' KB</span></div>';break;
+    case'security':c.innerHTML='<h3>安全</h3><div class="settings-item"><label>防火墙</label><span style="font-size:12px;color:#2ea043">● 已开启</span></div><div class="settings-item"><label>PIN 保护</label><span style="font-size:12px;color:#2ea043">● 已启用</span></div>';break;
+    case'about':c.innerHTML='<h3>关于</h3><div class="settings-item"><label>设备名称</label><span style="font-size:12px;color:#666">Gongzhan-PC</span></div><div class="settings-item"><label>OS 版本</label><span style="font-size:12px;color:#666">共展星光 OS 6.2</span></div>';break;
+  }
+}
+
+// ==================== 任务管理器 ====================
+function _renderTaskMgr(c){var rows=Object.keys(_windows).map(function(id){var w=_windows[id];return'<div style="display:flex;align-items:center;padding:8px 14px;border-bottom:1px solid #eee"><span style="flex:1">'+w.app.icon+' '+w.app.name+'</span><span style="color:#888;font-size:12px">运行中</span><button class="settings-btn" style="padding:2px 8px;font-size:11px;background:#dc2626" data-id="'+id+'">结束</button></div>'}).join('');c.innerHTML='<div style="padding:10px 14px;border-bottom:1px solid #eee;font-weight:600;font-size:13px;background:var(--accent);color:#fff">进程 ('+Object.keys(_windows).length+')</div>'+(rows||'<div style="padding:20px;text-align:center;color:#999;font-size:13px">没有正在运行的进程</div>');c.querySelectorAll('button[data-id]').forEach(function(b){b.addEventListener('click',function(){_winClose(this.dataset.id)})})}
+
+// ==================== CMD ====================
+function _cmdExec(cmd){var out=$('cmdOut');if(!out)return;out.textContent+='\nC:\\Users\\Admin>'+cmd+'\n';var c=cmd.split(' ')[0].toLowerCase();switch(c){case'help':out.textContent+='可用命令: help cls dir exit '+SYS_APPS.map(function(a){return a.id}).join(' ');break;case'cls':out.textContent='';break;case'dir':out.textContent+=' 驱动器 C 中的卷是 共展星光OS\n\n'+SYS_APPS.map(function(a){return'  <DIR>          '+a.id+' '.repeat(15-a.id.length)+'  '+a.name}).join('\n')+'\n';break;case'exit':var id=Object.keys(_windows).find(function(k){return _windows[k].app.id==='cmd'});if(id)_winClose(id);break;default:var app=SYS_APPS.find(function(a){return a.id===c});if(app){out.textContent+='正在启动 '+app.name+'...\n';setTimeout(function(){_openApp(app.id)},300)}else out.textContent+='\''+c+'\' 不是内部或外部命令。'}out.scrollTop=out.scrollHeight}
+
+// ==================== 计算器 ====================
+function _calcInput(v){if(v>='0'&&v<='9'||v==='.')_calcVal=_calcVal==='0'?v:_calcVal+v;else if(v==='C'){_calcVal='0';_calcOp='';_calcPrev=''}else if(v==='±')_calcVal=(parseFloat(_calcVal)*-1).toString();else if(v==='%')_calcVal=(parseFloat(_calcVal)/100).toString();else if(v==='='){if(_calcOp&&_calcPrev){_calcVal=_calcEval(_calcPrev,_calcVal,_calcOp).toString();_calcOp='';_calcPrev=''}else if(!_calcOp)_calcVal=_calcEval(_calcVal,_calcVal,'+').toString()}else{if(_calcOp&&_calcPrev){_calcVal=_calcEval(_calcPrev,_calcVal,_calcOp).toString();_calcPrev=_calcVal;_calcOp=v}else{_calcPrev=_calcVal;_calcOp=v;_calcVal='0'}}$('calcDisp').textContent=_calcVal}
+function _calcEval(a,b,op){a=parseFloat(a);b=parseFloat(b);switch(op){case'+':return a+b;case'-':return a-b;case'*':return a*b;case'/':return b===0?0:a/b;default:return b}}
+
+// ==================== 相机 ====================
+var _camStream=null;
+function _startCamera(){if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){navigator.mediaDevices.getUserMedia({video:true}).then(function(s){_camStream=s;var v=$('camVideo');if(v)v.srcObject=s}).catch(function(){_showToast('无法访问相机')})}}
+function _capturePhoto(){var v=$('camVideo');if(!v)return;var cv=document.createElement('canvas');cv.width=v.videoWidth;cv.height=v.videoHeight;cv.getContext('2d').drawImage(v,0,0);var d=cv.toDataURL('image/jpeg',.8);var photos=JSON.parse(localStorage.getItem('gz_photos')||'[]');photos.unshift({id:Date.now(),data:d,date:new Date().toLocaleString()});localStorage.setItem('gz_photos',JSON.stringify(photos));_showToast('照片已保存');if(_camStream)_camStream.getTracks().forEach(function(t){t.stop()});_camStream=null;_openApp('gallery')}
+function _renderGallery(c){var photos=JSON.parse(localStorage.getItem('gz_photos')||'[]');if(!photos.length){c.innerHTML='<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:12px;color:#bbb"><div style="font-size:48px">🖼️</div><div>暂无照片</div></div>';return}c.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;padding:12px">'+photos.map(function(p){return'<div style="border-radius:6px;overflow:hidden;aspect-ratio:1;cursor:pointer"><img src="'+p.data+'" style="width:100%;height:100%;object-fit:cover"></div>'}).join('')+'</div>'}
+
+// ==================== 秒表 ====================
+var _swTime=0,_swInt=null,_swRunning=false;
+function _swStart(){if(_swRunning){clearInterval(_swInt);_swRunning=false}else{_swRunning=true;var s=Date.now()-_swTime;_swInt=setInterval(function(){$('swDisplay').textContent=formatMs(Date.now()-s)},10)}}
+function _swReset(){clearInterval(_swInt);_swTime=0;_swRunning=false;$('swDisplay').textContent='00:00.00'}
+function formatMs(ms){var m=Math.floor(ms/60000),s=Math.floor((ms%60000)/1000),cs=Math.floor((ms%1000)/10);return(''+m).padStart(2,'0')+':'+(''+s).padStart(2,'0')+'.'+(''+cs).padStart(2,'0')}
+
+// ==================== Toast ====================
+function _showToast(msg){var t=document.createElement('div');t.className='toast';t.textContent=msg;$('toastContainer').appendChild(t);setTimeout(function(){t.remove()},3000)}
+
+// ==================== 事件委托：开始按钮 / 电源 / 用户 / 窗口控件 ====================
+$('taskbarStart').addEventListener('click',_toggleStart);
+$('powerBtn').addEventListener('click',function(e){_togglePowerMenu(e)});
+$('userBtn').addEventListener('click',function(e){_toggleUserMenu(e)});
+$('settingsBtn').addEventListener('click',function(){_openApp('settings');_closeStart()});
+$('powerMenu').addEventListener('click',function(e){var act=e.target.dataset.act;if(!act)return;if(act==='lock')_powerLock();if(act==='restart')_powerRestart();if(act==='sleep')_powerSleep();if(act==='shutdown')_powerShutdown()});
+$('userMenu').addEventListener('click',function(e){var act=e.target.dataset.act;if(!act)return;if(act==='info')_showToast('用户名：管理员');if(act==='lock'){_lockScreen();_closeStart()};if(act==='pin')_showToast('PIN：201312');if(act==='about')_showToast('共展星光 OS 6.2 (Build 9621.24)')});
+$('musicMuteBtn').addEventListener('click',_toggleMute);
+$('pinSubmit').addEventListener('click',_pinSubmit);
+$('pinDel').addEventListener('click',_pinDel);
+document.querySelectorAll('.pin-key[data-k]').forEach(function(b){b.addEventListener('click',function(){_pinAdd(this.dataset.k)})});
+$('startSearch').addEventListener('input',_filterStartApps);
+document.addEventListener('click',function(e){
+  if(_startOpen&&!e.target.closest('.start-menu')&&!e.target.closest('.taskbar-start'))_closeStart();
+  if(_powerMenuOpen&&!e.target.closest('.start-power-menu')&&!e.target.closest('#powerBtn')){$('powerMenu').classList.remove('show');_powerMenuOpen=false}
+  if(_userMenuOpen&&!e.target.closest('.start-user-menu')&&!e.target.closest('#userBtn')){$('userMenu').classList.remove('show');_userMenuOpen=false}
+});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape')_closeStart();
+  if($('pinOverlay').classList.contains('active')&&e.key>='0'&&e.key<='9')_pinAdd(e.key);
+  if($('pinOverlay').classList.contains('active')&&e.key==='Backspace')_pinDel();
+  if($('pinOverlay').classList.contains('active')&&e.key==='Enter')_pinSubmit();
+});
+// 窗口控件事件委托
+document.addEventListener('click',function(e){
+  var btn=e.target.closest('.win-ctrl');if(!btn)return;
+  var act=btn.dataset.act,id=btn.dataset.id;
+  if(act==='close')_winClose(id);if(act==='min')_winMin(id);if(act==='max')_winMax(id);
+});
+
+// ==================== 初始化 ====================
+try{_apps=JSON.parse(localStorage.getItem('gz_installed')||'[]')}catch(e){_apps=[]}
+_startBoot();
+</script>
+</body>
+</html>

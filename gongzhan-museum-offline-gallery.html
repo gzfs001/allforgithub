@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>共展博物馆 · 离线展厅</title>
+<style>
+/* ========== 全局重置 ========== */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --gold: #c9a96e;
+  --gold-bright: #e8c77e;
+  --gold-dark: #8b7335;
+  --marble: #f0ebe3;
+  --marble-dark: #d4cabb;
+  --wall: #2a2418;
+  --wall-light: #3d3425;
+  --shadow: rgba(0,0,0,0.5);
+  --plaque-bg: #1a1a1a;
+  --text-glow: 0 0 10px rgba(232,199,126,0.3);
+}
+
+body {
+  font-family: "PingFang SC", "Noto Serif SC", "Microsoft YaHei", serif;
+  background: #0a0a0a;
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ========== 3D 博物馆场景 ========== */
+.museum-scene {
+  perspective: 1200px;
+  width: 100vw;
+  height: 100vh;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, #1a1408 0%, #0a0805 70%, #000 100%);
+}
+
+/* 天花板 */
+.ceiling {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 35vh;
+  background:
+    repeating-linear-gradient(90deg, transparent, transparent 80px, rgba(201,169,110,0.06) 80px, rgba(201,169,110,0.06) 82px),
+    linear-gradient(180deg, #1c160e 0%, #2a2014 100%);
+  transform: rotateX(60deg);
+  transform-origin: bottom center;
+  z-index: 0;
+}
+
+/* 天花板浮雕装饰 */
+.ceiling::before {
+  content: '';
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 200px; height: 200px;
+  transform: translate(-50%, -50%);
+  border: 2px solid rgba(201,169,110,0.15);
+  border-radius: 50%;
+  box-shadow: inset 0 0 40px rgba(201,169,110,0.05);
+}
+.ceiling::after {
+  content: '';
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 300px; height: 300px;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(201,169,110,0.08);
+  border-radius: 50%;
+}
+
+/* 地板 */
+.floor {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 45vh;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      var(--marble-dark) 0px,
+      var(--marble) 40px,
+      var(--marble-dark) 80px
+    ),
+    linear-gradient(180deg, #d4cabb, #b8a88a);
+  background-blend-mode: overlay;
+  transform: rotateX(-55deg);
+  transform-origin: top center;
+  z-index: 0;
+  box-shadow: inset 0 0 100px rgba(0,0,0,0.3);
+}
+
+/* 地板反光 */
+.floor-shine {
+  position: absolute;
+  bottom: 20%; left: 20%; right: 20%;
+  height: 60px;
+  background: radial-gradient(ellipse, rgba(232,199,126,0.08) 0%, transparent 70%);
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* 两侧墙壁 */
+.wall-left, .wall-right {
+  position: absolute;
+  top: 0;
+  width: 12vw;
+  height: 100vh;
+  z-index: 1;
+  background: linear-gradient(180deg, #2a2014 0%, #1a1408 100%);
+  border-right: 3px solid var(--gold-dark);
+  box-shadow: inset -10px 0 30px rgba(0,0,0,0.3);
+}
+.wall-left { left: 0; border-right: 3px solid var(--gold-dark); border-left: none; }
+.wall-right { right: 0; border-left: 3px solid var(--gold-dark); border-right: none; }
+
+/* 墙壁装饰线条 */
+.wall-left::before, .wall-right::before {
+  content: '';
+  position: absolute;
+  top: 10%; bottom: 10%;
+  left: 50%;
+  width: 2px;
+  background: linear-gradient(180deg, transparent, var(--gold), transparent);
+  opacity: 0.4;
+}
+
+/* 后墙 */
+.wall-back {
+  position: absolute;
+  top: 0; left: 12vw; right: 12vw;
+  height: 55vh;
+  z-index: 1;
+  background: linear-gradient(180deg, #2a2014 0%, #1a1408 100%);
+  border-bottom: 4px solid var(--gold-dark);
+  box-shadow: inset 0 -20px 60px rgba(0,0,0,0.4);
+}
+
+/* 后墙装饰：中央拱门 */
+.wall-back::before {
+  content: '';
+  position: absolute;
+  top: 15%; left: 50%;
+  transform: translateX(-50%);
+  width: 180px; height: 220px;
+  border: 3px solid rgba(201,169,110,0.3);
+  border-radius: 90px 90px 0 0;
+  background: radial-gradient(ellipse at center, rgba(201,169,110,0.05) 0%, transparent 70%);
+}
+
+/* ========== 展柜区域 ========== */
+.exhibits-container {
+  position: absolute;
+  bottom: 10vh;
+  left: 14vw; right: 14vw;
+  height: 38vh;
+  z-index: 5;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4vw;
+  perspective: 800px;
+}
+
+/* 单个展柜 */
+.exhibit-pedestal {
+  position: relative;
+  width: 140px;
+  height: 200px;
+  transform-style: preserve-3d;
+  transform: rotateX(5deg);
+  cursor: pointer;
+  transition: transform 0.4s ease;
+}
+
+.exhibit-pedestal:hover {
+  transform: rotateX(0deg) translateY(-8px) scale(1.05);
+}
+
+/* 展柜底座（大理石柱） */
+.pedestal-base {
+  position: absolute;
+  bottom: 0; left: 50%;
+  transform: translateX(-50%);
+  width: 100px;
+  height: 90px;
+  background: linear-gradient(180deg, var(--marble) 0%, var(--marble-dark) 100%);
+  border-radius: 4px;
+  box-shadow:
+    0 4px 15px rgba(0,0,0,0.4),
+    inset 0 2px 4px rgba(255,255,255,0.3),
+    inset 0 -2px 4px rgba(0,0,0,0.1);
+}
+
+/* 底座装饰线 */
+.pedestal-base::before {
+  content: '';
+  position: absolute;
+  top: 8px; left: 4px; right: 4px;
+  height: 2px;
+  background: var(--gold);
+  opacity: 0.6;
+}
+.pedestal-base::after {
+  content: '';
+  position: absolute;
+  bottom: 8px; left: 4px; right: 4px;
+  height: 2px;
+  background: var(--gold);
+  opacity: 0.6;
+}
+
+/* 展柜玻璃罩 */
+.glass-case {
+  position: absolute;
+  bottom: 85px; left: 50%;
+  transform: translateX(-50%);
+  width: 100px;
+  height: 100px;
+  background: linear-gradient(
+    135deg,
+    rgba(255,255,255,0.12) 0%,
+    rgba(255,255,255,0.03) 40%,
+    rgba(255,255,255,0.08) 100%
+  );
+  border: 2px solid rgba(201,169,110,0.4);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 20px rgba(255,255,255,0.05),
+    0 0 15px rgba(201,169,110,0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(1px);
+  overflow: hidden;
+}
+
+/* 玻璃反光 */
+.glass-case::before {
+  content: '';
+  position: absolute;
+  top: -30%; left: -30%;
+  width: 60%; height: 130%;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgba(255,255,255,0.08) 45%,
+    transparent 60%
+  );
+  pointer-events: none;
+}
+
+/* 展品图标 */
+.exhibit-icon {
+  font-size: 38px;
+  filter: drop-shadow(0 2px 8px rgba(0,0,0,0.5));
+  z-index: 2;
+  animation: float 3s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+/* 展品文件名 */
+.exhibit-filename {
+  font-size: 9px;
+  color: rgba(255,255,255,0.7);
+  margin-top: 4px;
+  max-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  z-index: 2;
+  text-align: center;
+}
+
+/* 铭牌 */
+.plaque {
+  position: absolute;
+  bottom: -28px; left: 50%;
+  transform: translateX(-50%);
+  width: 110px;
+  padding: 4px 6px;
+  background: linear-gradient(180deg, #2a2a2a, #1a1a1a);
+  border: 1.5px solid var(--gold);
+  border-radius: 3px;
+  text-align: center;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+  z-index: 3;
+}
+
+.plaque-title {
+  font-size: 10px;
+  color: var(--gold-bright);
+  font-weight: bold;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.5px;
+}
+
+.plaque-sub {
+  font-size: 8px;
+  color: rgba(201,169,110,0.6);
+  margin-top: 1px;
+}
+
+/* 射灯 */
+.spotlight {
+  position: absolute;
+  top: -60px; left: 50%;
+  transform: translateX(-50%);
+  width: 60px; height: 100px;
+  background: linear-gradient(
+    180deg,
+    rgba(255,240,200,0.15) 0%,
+    rgba(255,240,200,0.05) 50%,
+    transparent 100%
+  );
+  clip-path: polygon(30% 0%, 70% 0%, 100% 100%, 0% 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.spotlight-bulb {
+  position: absolute;
+  top: -68px; left: 50%;
+  transform: translateX(-50%);
+  width: 14px; height: 14px;
+  background: radial-gradient(circle, #fff5d0 0%, var(--gold) 60%, transparent 100%);
+  border-radius: 50%;
+  box-shadow: 0 0 15px rgba(255,200,100,0.4);
+  z-index: 2;
+}
+
+/* ========== 展柜占位（空展位） ========== */
+.empty-pedestal .glass-case {
+  border-style: dashed;
+  border-color: rgba(201,169,110,0.2);
+  background: rgba(255,255,255,0.02);
+}
+
+.empty-pedestal .glass-case::after {
+  content: '+';
+  font-size: 30px;
+  color: rgba(201,169,110,0.3);
+}
+
+/* ========== 顶部标题栏 ========== */
+.museum-header {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  z-index: 10;
+  text-align: center;
+  padding: 18px 20px 14px;
+  background: linear-gradient(180deg, rgba(10,8,5,0.9) 0%, transparent 100%);
+}
+
+.museum-title {
+  font-size: 24px;
+  color: var(--gold-bright);
+  letter-spacing: 8px;
+  text-shadow: var(--text-glow), 0 2px 4px rgba(0,0,0,0.8);
+  font-weight: 700;
+}
+
+.museum-subtitle {
+  font-size: 11px;
+  color: rgba(201,169,110,0.5);
+  letter-spacing: 4px;
+  margin-top: 3px;
+}
+
+/* 装饰线 */
+.title-divider {
+  width: 200px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  margin: 8px auto 0;
+  opacity: 0.5;
+}
+
+/* ========== 底部操作栏 ========== */
+.museum-footer {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  background: linear-gradient(0deg, rgba(10,8,5,0.9) 0%, transparent 100%);
+}
+
+.btn-museum {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 22px;
+  border: 1.5px solid var(--gold-dark);
+  border-radius: 8px;
+  background: rgba(201,169,110,0.1);
+  color: var(--gold-bright);
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.3s;
+  letter-spacing: 1px;
+}
+
+.btn-museum:hover {
+  background: rgba(201,169,110,0.25);
+  border-color: var(--gold);
+  box-shadow: 0 0 15px rgba(201,169,110,0.2);
+  transform: translateY(-2px);
+}
+
+.btn-museum:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.btn-museum.danger {
+  border-color: #8b3a3a;
+  color: #e08080;
+  background: rgba(139,58,58,0.1);
+}
+.btn-museum.danger:hover {
+  background: rgba(139,58,58,0.25);
+  box-shadow: 0 0 15px rgba(139,58,58,0.2);
+}
+
+/* ========== 展品计数 ========== */
+.exhibit-counter {
+  position: absolute;
+  top: 65px; right: 30px;
+  z-index: 10;
+  font-size: 12px;
+  color: rgba(201,169,110,0.6);
+  letter-spacing: 2px;
+}
+
+/* ========== 模态框（介绍弹窗） ========== */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.75);
+  z-index: 100;
+  backdrop-filter: blur(6px);
+  justify-content: center;
+  align-items: center;
+  animation: fadeIn 0.3s ease;
+}
+
+.modal-overlay.active {
+  display: flex;
+}
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.modal-panel {
+  width: 520px;
+  max-width: 92vw;
+  max-height: 82vh;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #1e1810 0%, #14100a 100%);
+  border: 2px solid var(--gold);
+  border-radius: 16px;
+  padding: 30px;
+  box-shadow:
+    0 20px 80px rgba(0,0,0,0.7),
+    0 0 40px rgba(201,169,110,0.1),
+    inset 0 1px 0 rgba(255,255,255,0.05);
+  animation: modalSlide 0.35s ease;
+}
+
+@keyframes modalSlide {
+  from { transform: translateY(30px) scale(0.95); opacity: 0; }
+  to   { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.modal-panel::-webkit-scrollbar { width: 6px; }
+.modal-panel::-webkit-scrollbar-thumb { background: var(--gold-dark); border-radius: 3px; }
+
+/* 模态框标题 */
+.modal-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(201,169,110,0.2);
+}
+
+.modal-icon {
+  font-size: 42px;
+  filter: drop-shadow(0 2px 8px rgba(0,0,0,0.5));
+}
+
+.modal-title-group { flex: 1; }
+
+.modal-title {
+  font-size: 20px;
+  color: var(--gold-bright);
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.modal-subtitle {
+  font-size: 12px;
+  color: rgba(201,169,110,0.5);
+  margin-top: 3px;
+}
+
+.modal-close {
+  width: 32px; height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(201,169,110,0.3);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gold);
+  font-size: 18px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.modal-close:hover {
+  background: rgba(201,169,110,0.15);
+  transform: rotate(90deg);
+}
+
+/* 表单 */
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-label {
+  display: block;
+  font-size: 12px;
+  color: rgba(201,169,110,0.7);
+  margin-bottom: 6px;
+  letter-spacing: 1px;
+}
+
+.form-input, .form-textarea, .form-select {
+  width: 100%;
+  padding: 10px 14px;
+  background: rgba(0,0,0,0.4);
+  border: 1px solid rgba(201,169,110,0.25);
+  border-radius: 8px;
+  color: #fff;
+  font-size: 14px;
+  font-family: inherit;
+  transition: border-color 0.3s;
+}
+
+.form-input:focus, .form-textarea:focus, .form-select:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 8px rgba(201,169,110,0.2);
+}
+
+.form-textarea {
+  resize: vertical;
+  min-height: 100px;
+  line-height: 1.6;
+}
+
+/* 展品信息展示（查看模式） */
+.exhibit-info-display {
+  padding: 4px 0;
+}
+
+.info-row {
+  display: flex;
+  margin-bottom: 14px;
+  align-items: flex-start;
+}
+
+.info-label {
+  width: 80px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: rgba(201,169,110,0.6);
+  letter-spacing: 1px;
+  padding-top: 2px;
+}
+
+.info-value {
+  flex: 1;
+  font-size: 14px;
+  color: #e0d8c8;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.info-value.description {
+  color: #c8bfae;
+  font-size: 13px;
+  padding: 10px 14px;
+  background: rgba(0,0,0,0.3);
+  border-radius: 8px;
+  border-left: 3px solid var(--gold-dark);
+}
+
+/* 按钮组 */
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(201,169,110,0.15);
+}
+
+.btn-modal {
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.3s;
+  letter-spacing: 1px;
+}
+
+.btn-save {
+  background: var(--gold);
+  color: #1a1408;
+  border: none;
+  font-weight: 700;
+}
+.btn-save:hover {
+  background: var(--gold-bright);
+  box-shadow: 0 0 15px rgba(201,169,110,0.3);
+}
+
+.btn-edit {
+  background: rgba(201,169,110,0.15);
+  color: var(--gold-bright);
+  border: 1px solid var(--gold-dark);
+}
+.btn-edit:hover {
+  background: rgba(201,169,110,0.3);
+}
+
+.btn-delete {
+  background: transparent;
+  color: #c06060;
+  border: 1px solid #6a3030;
+  margin-left: auto;
+}
+.btn-delete:hover {
+  background: rgba(139,58,58,0.2);
+  border-color: #8b3a3a;
+}
+
+.btn-cancel {
+  background: transparent;
+  color: rgba(201,169,110,0.6);
+  border: 1px solid rgba(201,169,110,0.2);
+}
+.btn-cancel:hover {
+  background: rgba(201,169,110,0.1);
+}
+
+/* ========== Toast 通知 ========== */
+.toast-container {
+  position: fixed;
+  top: 80px; left: 50%;
+  transform: translateX(-50%);
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  padding: 12px 24px;
+  border-radius: 10px;
+  font-size: 14px;
+  letter-spacing: 1px;
+  animation: toastIn 0.3s ease, toastOut 0.3s ease 2.5s forwards;
+  pointer-events: auto;
+  backdrop-filter: blur(4px);
+}
+
+.toast.success {
+  background: rgba(40,80,40,0.9);
+  color: #a0e0a0;
+  border: 1px solid #4a8a4a;
+}
+
+.toast.info {
+  background: rgba(40,50,80,0.9);
+  color: #a0c0e0;
+  border: 1px solid #4a6a8a;
+}
+
+.toast.warn {
+  background: rgba(80,60,30,0.9);
+  color: #e0c0a0;
+  border: 1px solid #8a6a3a;
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(-20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes toastOut {
+  from { opacity: 1; }
+  to   { opacity: 0; transform: translateY(-10px); }
+}
+
+/* ========== 文件上传标签（隐藏的 input） ========== */
+#fileInput {
+  position: absolute;
+  left: -9999px;
+  opacity: 0;
+}
+
+/* ========== 空博物馆提示 ========== */
+.empty-museum-hint {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  text-align: center;
+  color: rgba(201,169,110,0.35);
+  letter-spacing: 3px;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+
+.empty-museum-hint .hint-icon {
+  font-size: 60px;
+  margin-bottom: 16px;
+  opacity: 0.4;
+}
+
+.empty-museum-hint .hint-text {
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+/* ========== 确认对话框 ========== */
+.confirm-overlay {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 150;
+  justify-content: center;
+  align-items: center;
+  backdrop-filter: blur(4px);
+}
+.confirm-overlay.active { display: flex; }
+
+.confirm-box {
+  width: 380px;
+  padding: 28px;
+  background: linear-gradient(180deg, #1e1810, #14100a);
+  border: 2px solid var(--gold-dark);
+  border-radius: 14px;
+  text-align: center;
+  box-shadow: 0 15px 60px rgba(0,0,0,0.6);
+}
+
+.confirm-icon { font-size: 40px; margin-bottom: 12px; }
+.confirm-text { font-size: 15px; color: #d0c8b8; margin-bottom: 20px; line-height: 1.6; }
+.confirm-actions { display: flex; gap: 10px; justify-content: center; }
+
+/* ========== 响应式 ========== */
+@media (max-width: 768px) {
+  .exhibits-container {
+    gap: 3vw;
+    left: 16vw; right: 16vw;
+  }
+  .exhibit-pedestal { width: 110px; height: 170px; }
+  .glass-case { width: 80px; height: 80px; bottom: 75px; }
+  .exhibit-icon { font-size: 28px; }
+  .pedestal-base { width: 80px; height: 75px; }
+  .plaque { width: 90px; }
+  .plaque-title { font-size: 9px; }
+  .museum-title { font-size: 18px; letter-spacing: 5px; }
+  .modal-panel { padding: 20px; }
+}
+
+@media (max-width: 480px) {
+  .exhibits-container {
+    gap: 2vw;
+    left: 18vw; right: 18vw;
+  }
+  .exhibit-pedestal { width: 90px; height: 150px; }
+  .glass-case { width: 66px; height: 66px; bottom: 65px; }
+  .exhibit-icon { font-size: 22px; }
+  .pedestal-base { width: 66px; height: 65px; }
+  .plaque { width: 76px; bottom: -24px; }
+  .plaque-title { font-size: 8px; }
+  .btn-museum { padding: 8px 14px; font-size: 12px; }
+  .museum-footer { gap: 8px; }
+}
+
+/* ========== 入场动画 ========== */
+.exhibit-pedestal {
+  animation: pedestalAppear 0.5s ease backwards;
+}
+@keyframes pedestalAppear {
+  from { opacity: 0; transform: rotateX(5deg) translateY(30px); }
+  to   { opacity: 1; transform: rotateX(5deg) translateY(0); }
+}
+
+/* 展柜编号标签 */
+.pedestal-number {
+  position: absolute;
+  top: -22px; left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: rgba(201,169,110,0.4);
+  letter-spacing: 1px;
+  z-index: 3;
+}
+</style>
+</head>
+<body>
+
+<!-- ========== 3D 博物馆场景 ========== -->
+<div class="museum-scene" id="museumScene">
+  <!-- 建筑结构 -->
+  <div class="ceiling"></div>
+  <div class="wall-back"></div>
+  <div class="wall-left"></div>
+  <div class="wall-right"></div>
+  <div class="floor"></div>
+  <div class="floor-shine"></div>
+
+  <!-- 顶部标题 -->
+  <div class="museum-header">
+    <div class="museum-title">共展博物馆</div>
+    <div class="museum-subtitle">GUANGZHAN MUSEUM · 离线展厅</div>
+    <div class="title-divider"></div>
+  </div>
+
+  <!-- 展品计数 -->
+  <div class="exhibit-counter" id="exhibitCounter">藏品 · 0 / 12</div>
+
+  <!-- 空博物馆提示 -->
+  <div class="empty-museum-hint" id="emptyHint">
+    <div class="hint-icon">🏛️</div>
+    <div class="hint-text">
+      这座博物馆尚在等待它的第一件藏品<br>
+      点击下方「入库」按钮，开始你的展览
+    </div>
+  </div>
+
+  <!-- 展柜容器 -->
+  <div class="exhibits-container" id="exhibitsContainer"></div>
+
+  <!-- 底部操作栏 -->
+  <div class="museum-footer">
+    <button class="btn-museum" onclick="document.getElementById('fileInput').click()">
+      📦 藏品入库
+    </button>
+    <button class="btn-museum" onclick="openExport()">
+      📜 导出馆藏
+    </button>
+    <button class="btn-museum danger" onclick="confirmClearAll()">
+      🗑️ 清空展厅
+    </button>
+  </div>
+</div>
+
+<!-- 隐藏的文件输入 -->
+<input type="file" id="fileInput" multiple onchange="handleFileUpload(event)">
+
+<!-- ========== Toast 容器 ========== -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ========== 模态框：编辑 / 查看展品 ========== -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-panel" id="modalPanel"></div>
+</div>
+
+<!-- ========== 确认对话框 ========== -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <div class="confirm-icon" id="confirmIcon">⚠️</div>
+    <div class="confirm-text" id="confirmText">确定要执行此操作吗？</div>
+    <div class="confirm-actions">
+      <button class="btn-modal btn-cancel" onclick="closeConfirm()">取消</button>
+      <button class="btn-modal btn-save" id="confirmOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== 文件类型图标映射 ==========
+const FILE_ICONS = {
+  // 代码
+  'js':   '📜', 'ts':   '📜', 'html': '🌐', 'css':  '🎨',
+  'json': '📋', 'xml':  '📋', 'yaml': '📋', 'toml': '📋',
+  'py':   '🐍', 'java': '☕', 'c':    '⚙️',  'cpp':  '⚙️',
+  'rs':   '🦀', 'go':   '🐹', 'rb':   '💎', 'php':  '🐘',
+  'sh':   '💻', 'bat':  '💻', 'ps1':  '💻',
+  // 文档
+  'pdf':  '📕', 'doc':  '📘', 'docx': '📘', 'xls':  '📗',
+  'xlsx': '📗', 'ppt':  '📙', 'pptx': '📙', 'txt':  '📄',
+  'md':   '📝', 'rtf':  '📄',
+  // 图片
+  'png':  '🖼️', 'jpg':  '🖼️', 'jpeg': '🖼️', 'gif':  '🎞️',
+  'svg':  '🎨', 'webp': '🖼️', 'bmp':  '🖼️', 'ico':  '🔖',
+  // 音视频
+  'mp3':  '🎵', 'wav':  '🎵', 'flac': '🎵', 'mp4':  '🎬',
+  'avi':  '🎬', 'mov':  '🎬', 'mkv':  '🎬', 'webm': '🎬',
+  // 压缩包
+  'zip':  '📦', 'rar':  '📦', '7z':   '📦', 'tar':  '📦',
+  'gz':   '📦', 'bz2':  '📦',
+  // 数据
+  'csv':  '📊', 'sql':  '🗄️', 'db':   '🗄️', 'sqlite':'🗄️',
+  // 其他
+  'exe':  '⚡', 'msi':  '⚡', 'dll':  '🔧', 'apk':  '🤖',
+  'iso':  '💿', 'img':  '💿', 'ttf':  '🔤', 'otf':  '🔤',
+  'default': '📎'
+};
+
+function getFileIcon(filename) {
+  const ext = filename.split('.').pop().toLowerCase();
+  return FILE_ICONS[ext] || FILE_ICONS['default'];
+}
+
+function getFileCategory(filename) {
+  const ext = filename.split('.').pop().toLowerCase();
+  if (['js','ts','html','css','json','xml','yaml','toml','py','java','c','cpp','rs','go','rb','php','sh','bat','ps1'].includes(ext)) return '代码';
+  if (['pdf','doc','docx','xls','xlsx','ppt','pptx','txt','md','rtf'].includes(ext)) return '文档';
+  if (['png','jpg','jpeg','gif','svg','webp','bmp','ico'].includes(ext)) return '图片';
+  if (['mp3','wav','flac','mp4','avi','mov','mkv','webm'].includes(ext)) return '音视频';
+  if (['zip','rar','7z','tar','gz','bz2'].includes(ext)) return '压缩包';
+  if (['csv','sql','db','sqlite'].includes(ext)) return '数据';
+  return '其他';
+}
+
+// ========== 数据存储 ==========
+const STORAGE_KEY = 'guangzhan_museum_v1';
+
+function loadExhibits() {
+  try {
+    const data = localStorage.getItem(STORAGE_KEY);
+    return data ? JSON.parse(data) : [];
+  } catch { return []; }
+}
+
+function saveExhibits(exhibits) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(exhibits));
+  } catch(e) {
+    showToast('存储空间不足，请清理部分藏品', 'warn');
+  }
+}
+
+// ========== 渲染展柜 ==========
+function renderExhibits() {
+  const container = document.getElementById('exhibitsContainer');
+  const exhibits = loadExhibits();
+  const counter = document.getElementById('exhibitCounter');
+  const hint = document.getElementById('emptyHint');
+
+  counter.textContent = `藏品 · ${exhibits.length} / 12`;
+
+  if (exhibits.length === 0) {
+    hint.style.opacity = '1';
+    container.innerHTML = '';
+    // 显示空展位
+    for (let i = 0; i < 4; i++) {
+      const empty = document.createElement('div');
+      empty.className = 'exhibit-pedestal empty-pedestal';
+      empty.style.animationDelay = `${i * 0.1}s`;
+      empty.innerHTML = `
+        <div class="spotlight-bulb"></div>
+        <div class="spotlight"></div>
+        <div class="glass-case"></div>
+        <div class="pedestal-base"></div>
+        <div class="plaque"><div class="plaque-title">空展位</div></div>
+      `;
+      container.appendChild(empty);
+    }
+    return;
+  }
+
+  hint.style.opacity = '0';
+  container.innerHTML = '';
+
+  // 最多显示 12 个展柜（3 行 4 列 或 2 行 6 列）
+  const maxDisplay = 12;
+  const displayExhibits = exhibits.slice(0, maxDisplay);
+
+  displayExhibits.forEach((exhibit, index) => {
+    const pedestal = document.createElement('div');
+    pedestal.className = 'exhibit-pedestal';
+    pedestal.style.animationDelay = `${index * 0.08}s`;
+    pedestal.onclick = () => openExhibit(exhibit.id);
+
+    const icon = getFileIcon(exhibit.filename);
+    const title = exhibit.title || exhibit.filename;
+    const author = exhibit.author || '佚名';
+    const year = exhibit.year || new Date().getFullYear();
+
+    pedestal.innerHTML = `
+      <div class="pedestal-number">No.${String(index + 1).padStart(3, '0')}</div>
+      <div class="spotlight-bulb"></div>
+      <div class="spotlight"></div>
+      <div class="glass-case">
+        <div class="exhibit-icon">${icon}</div>
+        <div class="exhibit-filename" title="${escapeHtml(exhibit.filename)}">${escapeHtml(truncate(exhibit.filename, 12))}</div>
+      </div>
+      <div class="pedestal-base"></div>
+      <div class="plaque">
+        <div class="plaque-title" title="${escapeHtml(title)}">${escapeHtml(truncate(title, 8))}</div>
+        <div class="plaque-sub">${escapeHtml(author)} · ${year}</div>
+      </div>
+    `;
+
+    container.appendChild(pedestal);
+  });
+
+  // 如果还有空位，显示空展位
+  const remaining = Math.max(0, 4 - (displayExhibits.length % 4));
+  if (remaining > 0 && remaining < 4 && displayExhibits.length < maxDisplay) {
+    for (let i = 0; i < remaining; i++) {
+      const empty = document.createElement('div');
+      empty.className = 'exhibit-pedestal empty-pedestal';
+      empty.style.animationDelay = `${(displayExhibits.length + i) * 0.08}s`;
+      empty.innerHTML = `
+        <div class="spotlight-bulb"></div>
+        <div class="spotlight"></div>
+        <div class="glass-case"></div>
+        <div class="pedestal-base"></div>
+        <div class="plaque"><div class="plaque-title">空展位</div></div>
+      `;
+      container.appendChild(empty);
+    }
+  }
+}
+
+// ========== 文件上传处理 ==========
+function handleFileUpload(event) {
+  const files = event.target.files;
+  if (!files || files.length === 0) return;
+
+  const exhibits = loadExhibits();
+
+  if (exhibits.length + files.length > 12) {
+    showToast(`展厅最多容纳 12 件藏品，当前已 ${exhibits.length} 件`, 'warn');
+    event.target.value = '';
+    return;
+  }
+
+  Array.from(files).forEach((file, idx) => {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const exhibit = {
+        id: generateId(),
+        filename: file.name,
+        size: file.size,
+        type: file.type || 'unknown',
+        content: e.target.result, // base64 或文本
+        title: '',
+        author: '',
+        year: new Date().getFullYear(),
+        description: '',
+        category: getFileCategory(file.name),
+        uploadedAt: new Date().toISOString(),
+        icon: getFileIcon(file.name)
+      };
+
+      exhibits.push(exhibit);
+      saveExhibits(exhibits);
+      renderExhibits();
+
+      // 第一个文件上传完成后，打开编辑弹窗
+      if (idx === 0) {
+        setTimeout(() => openExhibit(exhibit.id, true), 300);
+      }
+
+      showToast(`「${truncate(file.name, 16)}」已入库`, 'success');
+    };
+    reader.readAsDataURL(file);
+  });
+
+  event.target.value = '';
+}
+
+// ========== 打开展品（查看 / 编辑） ==========
+function openExhibit(id, isNew = false) {
+  const exhibits = loadExhibits();
+  const exhibit = exhibits.find(e => e.id === id);
+  if (!exhibit) return;
+
+  const overlay = document.getElementById('modalOverlay');
+  const panel = document.getElementById('modalPanel');
+
+  if (isNew || !exhibit.title) {
+    // 编辑模式
+    panel.innerHTML = `
+      <div class="modal-header">
+        <div class="modal-icon">${exhibit.icon}</div>
+        <div class="modal-title-group">
+          <div class="modal-title">为新藏品撰写铭牌</div>
+          <div class="modal-subtitle">${escapeHtml(exhibit.filename)} · ${formatSize(exhibit.size)}</div>
+        </div>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label">📌 藏品名称（铭牌标题）</label>
+        <input class="form-input" id="f_title" placeholder="例如：HTML审计工具 V6.1 源代码" value="${escapeHtml(exhibit.title)}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">👤 作者 / 来源</label>
+        <input class="form-input" id="f_author" placeholder="例如：共展" value="${escapeHtml(exhibit.author)}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">📅 年代 / 版本</label>
+        <input class="form-input" id="f_year" placeholder="例如：2026 / V3.0" value="${escapeHtml(String(exhibit.year))}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">🏷️ 分类</label>
+        <select class="form-select" id="f_category">
+          ${['代码','文档','图片','音视频','压缩包','数据','其他'].map(c =>
+            `<option value="${c}" ${exhibit.category === c ? 'selected' : ''}>${c}</option>`
+          ).join('')}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">📝 展品描述 / 创作背景</label>
+        <textarea class="form-textarea" id="f_desc" placeholder="写下这件藏品的来历、意义、背后的故事……">${escapeHtml(exhibit.description)}</textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-modal btn-cancel" onclick="closeModal()">稍后再说</button>
+        <button class="btn-modal btn-save" onclick="saveExhibit('${exhibit.id}')">✓ 铭牌落成</button>
+      </div>
+    `;
+  } else {
+    // 查看模式
+    panel.innerHTML = `
+      <div class="modal-header">
+        <div class="modal-icon">${exhibit.icon}</div>
+        <div class="modal-title-group">
+          <div class="modal-title">${escapeHtml(exhibit.title)}</div>
+          <div class="modal-subtitle">${escapeHtml(exhibit.filename)} · ${formatSize(exhibit.size)}</div>
+        </div>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div class="exhibit-info-display">
+        <div class="info-row">
+          <div class="info-label">作者</div>
+          <div class="info-value">${escapeHtml(exhibit.author) || '佚名'}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">年代</div>
+          <div class="info-value">${escapeHtml(String(exhibit.year))}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">分类</div>
+          <div class="info-value">${escapeHtml(exhibit.category)}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">入库时间</div>
+          <div class="info-value">${formatDate(exhibit.uploadedAt)}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">描述</div>
+          <div class="info-value description">${escapeHtml(exhibit.description) || '（暂无描述）'}</div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-modal btn-edit" onclick="openExhibit('${exhibit.id}', true)">✏️ 编辑铭牌</button>
+        <button class="btn-modal btn-delete" onclick="confirmRemoveExhibit('${exhibit.id}')">🗑️ 移出展厅</button>
+      </div>
+    `;
+  }
+
+  overlay.classList.add('active');
+}
+
+// ========== 保存展品信息 ==========
+function saveExhibit(id) {
+  const exhibits = loadExhibits();
+  const idx = exhibits.findIndex(e => e.id === id);
+  if (idx === -1) return;
+
+  const title = document.getElementById('f_title').value.trim();
+  const author = document.getElementById('f_author').value.trim();
+  const year = document.getElementById('f_year').value.trim();
+  const category = document.getElementById('f_category').value;
+  const desc = document.getElementById('f_desc').value.trim();
+
+  if (!title) {
+    showToast('请填写藏品名称', 'warn');
+    document.getElementById('f_title').focus();
+    return;
+  }
+
+  exhibits[idx].title = title;
+  exhibits[idx].author = author;
+  exhibits[idx].year = year;
+  exhibits[idx].category = category;
+  exhibits[idx].description = desc;
+
+  saveExhibits(exhibits);
+  renderExhibits();
+  closeModal();
+  showToast('铭牌已更新', 'success');
+}
+
+// ========== 删除展品 ==========
+function confirmRemoveExhibit(id) {
+  const exhibits = loadExhibits();
+  const exhibit = exhibits.find(e => e.id === id);
+  if (!exhibit) return;
+
+  showConfirm(`确定将「${truncate(exhibit.title || exhibit.filename, 20)}」移出展厅吗？`, () => {
+    const newExhibits = exhibits.filter(e => e.id !== id);
+    saveExhibits(newExhibits);
+    renderExhibits();
+    closeModal();
+    showToast('已移出展厅', 'info');
+  });
+}
+
+// ========== 清空展厅 ==========
+function confirmClearAll() {
+  const exhibits = loadExhibits();
+  if (exhibits.length === 0) {
+    showToast('展厅已经是空的了', 'info');
+    return;
+  }
+  showConfirm(`确定清空所有 ${exhibits.length} 件藏品吗？此操作不可恢复。`, () => {
+    localStorage.removeItem(STORAGE_KEY);
+    renderExhibits();
+    closeModal();
+    showToast('展厅已清空，等待新藏品入库', 'info');
+  }, '🗑️');
+}
+
+// ========== 导出馆藏 ==========
+function openExport() {
+  const exhibits = loadExhibits();
+  if (exhibits.length === 0) {
+    showToast('暂无藏品可导出', 'warn');
+    return;
+  }
+
+  const overlay = document.getElementById('modalOverlay');
+  const panel = document.getElementById('modalPanel');
+
+  let html = `<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<title>共展博物馆 · 馆藏目录</title>
+<style>
+body{font-family:"PingFang SC",sans-serif;background:#1a1408;color:#e0d8c8;padding:40px;max-width:800px;margin:0 auto;}
+h1{color:#e8c77e;text-align:center;letter-spacing:6px;border-bottom:1px solid #8b7335;padding-bottom:20px;}
+.item{margin:24px 0;padding:16px;background:rgba(201,169,110,0.05);border-left:3px solid #c9a96e;border-radius:0 8px 8px 0;}
+.item h3{color:#e8c77e;margin-bottom:6px;}
+.item p{font-size:13px;color:#b0a898;line-height:1.7;margin:4px 0;}
+.footer{text-align:center;margin-top:40px;font-size:12px;color:#6a6050;}
+</style></head><body>
+<h1>🏛️ 共展博物馆 · 馆藏目录</h1>
+`;
+
+  exhibits.forEach((e, i) => {
+    html += `<div class="item">
+<h3>${i+1}. ${escapeHtml(e.title || e.filename)}</h3>
+<p><strong>文件名：</strong>${escapeHtml(e.filename)}</p>
+<p><strong>作者：</strong>${escapeHtml(e.author || '佚名')}</p>
+<p><strong>年代：</strong>${escapeHtml(String(e.year))}</p>
+<p><strong>分类：</strong>${escapeHtml(e.category)}</p>
+<p><strong>入库时间：</strong>${formatDate(e.uploadedAt)}</p>
+<p><strong>描述：</strong>${escapeHtml(e.description || '（暂无）')}</p>
+</div>`;
+  });
+
+  html += `<div class="footer">共 ${exhibits.length} 件藏品 · 由共展博物馆离线生成</div></body></html>`;
+
+  const blob = new Blob([html], { type: 'text/html' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `共展博物馆_馆藏目录_${Date.now()}.html`;
+  a.click();
+  URL.revokeObjectURL(url);
+
+  showToast('馆藏目录已导出', 'success');
+}
+
+// ========== 工具函数 ==========
+function generateId() {
+  return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
+}
+
+function truncate(str, len) {
+  if (!str) return '';
+  return str.length > len ? str.substring(0, len) + '…' : str;
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  const div = document.createElement('div');
+  div.textContent = String(str);
+  return div.innerHTML;
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1048576).toFixed(1) + ' MB';
+}
+
+function formatDate(iso) {
+  try {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  } catch { return iso; }
+}
+
+// ========== Toast ==========
+function showToast(text, type = 'info') {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.textContent = text;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 3000);
+}
+
+// ========== 确认对话框 ==========
+let confirmCallback = null;
+function showConfirm(text, callback, icon = '⚠️') {
+  const overlay = document.getElementById('confirmOverlay');
+  document.getElementById('confirmText').textContent = text;
+  document.getElementById('confirmIcon').textContent = icon;
+  confirmCallback = callback;
+  overlay.classList.add('active');
+}
+
+function closeConfirm() {
+  document.getElementById('confirmOverlay').classList.remove('active');
+  confirmCallback = null;
+}
+
+document.getElementById('confirmOk').addEventListener('click', () => {
+  if (confirmCallback) confirmCallback();
+  closeConfirm();
+});
+
+// ========== 模态框控制 ==========
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('active');
+}
+
+// 点击遮罩关闭
+document.getElementById('modalOverlay').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) closeModal();
+});
+
+// ESC 关闭
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeModal();
+    closeConfirm();
+  }
+});
+
+// ========== 初始化 ==========
+renderExhibits();
+</script>
+
+</body>
+</html>

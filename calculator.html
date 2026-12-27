@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>计算器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #e8e8e8;
+    font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  }
+  .calculator {
+    width: 320px;
+    background: #f2f2f2;
+    border-radius: 8px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    overflow: hidden;
+    border: 1px solid #ccc;
+  }
+  /* 顶部显示区域 */
+  .display-area {
+    background: #1a1a1a;
+    padding: 20px 16px 12px;
+    min-height: 100px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: flex-end;
+  }
+  .display-history {
+    color: #888;
+    font-size: 14px;
+    min-height: 20px;
+    word-break: break-all;
+    text-align: right;
+    width: 100%;
+  }
+  .display-result {
+    color: #fff;
+    font-size: 42px;
+    font-weight: 300;
+    word-break: break-all;
+    text-align: right;
+    width: 100%;
+    line-height: 1.2;
+    min-height: 50px;
+  }
+  /* 按钮区域 */
+  .btn-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: #a0a0a0;
+    padding: 1px;
+  }
+  .btn {
+    border: none;
+    font-size: 20px;
+    padding: 18px 0;
+    cursor: pointer;
+    outline: none;
+    transition: background 0.1s;
+    font-family: 'Segoe UI', sans-serif;
+  }
+  .btn:active { transform: scale(0.97); }
+
+  /* 灰色功能键 */
+  .btn-gray {
+    background: #d4d4d4;
+    color: #000;
+  }
+  .btn-gray:hover { background: #c8c8c8; }
+  .btn-gray:active { background: #bbb; }
+
+  /* 橙色运算符键 */
+  .btn-orange {
+    background: #f5a623;
+    color: #fff;
+    font-size: 22px;
+  }
+  .btn-orange:hover { background: #e69a1a; }
+  .btn-orange:active { background: #d48e10; }
+  .btn-orange.active { background: #fff; color: #f5a623; }
+
+  /* 数字键 */
+  .btn-dark {
+    background: #e0e0e0;
+    color: #000;
+  }
+  .btn-dark:hover { background: #d5d5d5; }
+  .btn-dark:active { background: #c8c8c8; }
+
+  .btn-zero { grid-column: span 2; }
+</style>
+</head>
+<body>
+
+<div class="calculator">
+  <div class="display-area">
+    <div class="display-history" id="history"></div>
+    <div class="display-result" id="display">0</div>
+  </div>
+  <div class="btn-grid">
+    <button class="btn btn-gray" onclick="clearAll()">AC</button>
+    <button class="btn btn-gray" onclick="toggleSign()">±</button>
+    <button class="btn btn-gray" onclick="percent()">%</button>
+    <button class="btn btn-orange" onclick="setOp('÷')">÷</button>
+
+    <button class="btn btn-dark" onclick="inputNum('7')">7</button>
+    <button class="btn btn-dark" onclick="inputNum('8')">8</button>
+    <button class="btn btn-dark" onclick="inputNum('9')">9</button>
+    <button class="btn btn-orange" onclick="setOp('×')">×</button>
+
+    <button class="btn btn-dark" onclick="inputNum('4')">4</button>
+    <button class="btn btn-dark" onclick="inputNum('5')">5</button>
+    <button class="btn btn-dark" onclick="inputNum('6')">6</button>
+    <button class="btn btn-orange" onclick="setOp('−')">−</button>
+
+    <button class="btn btn-dark" onclick="inputNum('1')">1</button>
+    <button class="btn btn-dark" onclick="inputNum('2')">2</button>
+    <button class="btn btn-dark" onclick="inputNum('3')">3</button>
+    <button class="btn btn-orange" onclick="setOp('+')">+</button>
+
+    <button class="btn btn-dark btn-zero" onclick="inputNum('0')">0</button>
+    <button class="btn btn-dark" onclick="inputDot()">.</button>
+    <button class="btn btn-orange" onclick="calculate()">=</button>
+  </div>
+</div>
+
+<script>
+// ======== 状态 ========
+let currentInput = '0';
+let previousInput = '';
+let operator = '';
+let resetNext = false;
+
+const display = document.getElementById('display');
+const history = document.getElementById('history');
+
+function updateDisplay() {
+  display.textContent = currentInput;
+  if (previousInput && operator) {
+    history.textContent = previousInput + ' ' + operator;
+  } else {
+    history.textContent = '';
+  }
+}
+
+// ======== 核心：瞎算函数 ========
+// 根据输入生成一个"看起来合理"但完全错误的随机结果
+function randomResult(a, op, b) {
+  // 用输入的算式作为种子，保证同一个算式每次结果"稳定"（看起来更真实）
+  let seed = (a.toString() + op + b.toString()).split('').reduce((s, c) => s + c.charCodeAt(0), 0);
+  // 简单伪随机
+  let rand = ((seed * 9301 + 49297) % 233280) / 233280;
+
+  // 生成一些常见的"看起来像计算结果"的数字
+  // 有时候返回整数，有时候返回小数，有时候返回很大的数
+  let patterns = [
+    (a, b, r) => Math.round((a + b) * (0.3 + r * 1.5)),         // 加法但系数乱变
+    (a, b, r) => Math.round(Math.abs(a - b) * (0.1 + r * 3)),   // 减法乱来
+    (a, b, r) => Math.round(a * b * (0.05 + r * 0.5)),          // 乘法缩小
+    (a, b, r) => Math.round((a / (b || 1)) * (2 + r * 10)),     // 除法放大
+    (a, b, r) => Math.round(a + b + (r - 0.5) * 1000),          // 加一个随机大偏移
+    (a, b, r) => Math.round(Math.abs(a - b) * 100 * (1 + r)),   // 差放大
+    (a, b, r) => Math.round((a * b) / (1 + r * 20)),            // 乘除混合乱来
+    (a, b, r) => Math.round((a + b) * (r * 8)),                 // 和乘随机
+    (a, b, r) => Math.round(42 + r * 9999),                      // 完全无关的数
+    (a, b, r) => Math.round((a * 3.14 + b * 2.71) * (0.1 + r)), // 用无理数乱搞
+  ];
+
+  let fn = patterns[Math.floor(rand * patterns.length)];
+  let result = fn(a, b, rand);
+
+  // 偶尔返回负数、小数、很大的数
+  if (rand > 0.7 && rand < 0.75) result = -result;
+  if (rand > 0.8 && rand < 0.88) result = parseFloat((result / (1 + rand * 100)).toFixed(2 + Math.floor(rand * 4)));
+  if (rand > 0.92) result = result * (1000 + Math.floor(rand * 9000));
+
+  // 确保不返回 NaN 或 Infinity
+  if (!isFinite(result)) result = Math.floor(rand * 99999);
+
+  return result;
+}
+
+// ======== 输入处理 ========
+function inputNum(num) {
+  if (resetNext) {
+    currentInput = num;
+    resetNext = false;
+  } else {
+    currentInput = currentInput === '0' ? num : currentInput + num;
+  }
+  updateDisplay();
+}
+
+function inputDot() {
+  if (resetNext) {
+    currentInput = '0.';
+    resetNext = false;
+  } else if (!currentInput.includes('.')) {
+    currentInput += '.';
+  }
+  updateDisplay();
+}
+
+function setOp(op) {
+  if (previousInput && operator && !resetNext) {
+    // 连续运算
+    let a = parseFloat(previousInput);
+    let b = parseFloat(currentInput);
+    let r = randomResult(a, operator, b);
+    previousInput = r.toString();
+  } else {
+    previousInput = currentInput;
+  }
+  operator = op;
+  resetNext = true;
+  updateDisplay();
+}
+
+function calculate() {
+  if (!operator || previousInput === '') return;
+  let a = parseFloat(previousInput);
+  let b = parseFloat(currentInput);
+  let result = randomResult(a, operator, b);
+
+  // 显示历史
+  history.textContent = previousInput + ' ' + operator + ' ' + currentInput + ' =';
+  currentInput = result.toString();
+  previousInput = '';
+  operator = '';
+  resetNext = true;
+  updateDisplay();
+}
+
+function clearAll() {
+  currentInput = '0';
+  previousInput = '';
+  operator = '';
+  resetNext = false;
+  updateDisplay();
+}
+
+function toggleSign() {
+  let v = parseFloat(currentInput);
+  currentInput = (-v).toString();
+  updateDisplay();
+}
+
+function percent() {
+  let v = parseFloat(currentInput);
+  currentInput = (v / 100).toString();
+  updateDisplay();
+}
+
+// 键盘支持
+document.addEventListener('keydown', (e) => {
+  if (e.key >= '0' && e.key <= '9') inputNum(e.key);
+  else if (e.key === '.') inputDot();
+  else if (e.key === '+') setOp('+');
+  else if (e.key === '-') setOp('−');
+  else if (e.key === '*') setOp('×');
+  else if (e.key === '/') { e.preventDefault(); setOp('÷'); }
+  else if (e.key === 'Enter' || e.key === '=') calculate();
+  else if (e.key === 'Escape') clearAll();
+});
+</script>
+
+</body>
+</html>

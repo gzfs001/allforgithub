@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>超级安全后台</title>
+    
+    <!-- 
+        作者自以为是的操作：
+        1. CSP 用了 nonce，感觉无敌了
+        2. 把敏感操作藏在 "看似随机" 的函数名里
+        3. 用 innerHTML 插入 "已转义" 的内容
+        4. 用 base64 编码一下，感觉没人看得懂
+    -->
+
+    <!-- 规则1：CSP 看起来很硬，但 nonce 泄露了 -->
+    <meta http-equiv="Content-Security-Policy" 
+          content="default-src 'self'; script-src 'self' 'nonce-RANDOM123'">
+    
+    <!-- 规则2：nonce 被写进全局变量（给 JS 用），同时也泄露在 HTML 里 -->
+    <script nonce="RANDOM123">
+        // 规则3：隐式全局变量（又来了）
+        SECURE_NONCE = 'RANDOM123'; 
+        
+        // 规则4：伪随机函数名（混淆不等于安全）
+        function _0x4a2b_validateAdmin() {
+            // 规则5：使用 eval 执行 "安全校验"
+            // 作者以为：这是内部函数，很安全
+            eval('if(localStorage.role === "admin") { window._0x4a2b_doAdminStuff(); }');
+        }
+
+        // 规则6：动态插入 "已转义" 的内容
+        // 作者以为：尖括号被转成 &lt; &gt; 就安全了
+        // 实际上：innerHTML 会解码实体，然后执行 onload
+        const safeContent = "&lt;img src=x onload=alert('pseudo-safe')&gt;";
+        document.getElementById('content').innerHTML = safeContent;
+        
+        // 规则7：Base64 编码的 "安全配置"
+        // 作者以为：编码 = 加密
+        const encodedConfig = "eyJhcGkiOiJodHRwczovL2V2aWwuY29tL2FwaSIsInRva2VuIjoiZGVhZGJlZWYifQ==";
+        const config = JSON.parse(atob(encodedConfig));
+        
+        // 规则8：使用 Function 构造函数执行配置中的代码
+        // 作者以为：配置来自本地，很安全
+        new Function('return ' + config.token)(); // 如果 token 是 "alert(1)" 呢？
+    </script>
+
+    <!-- 规则9：nonce 直接暴露在 HTML 注释里（给爬虫看？） -->
+    <!-- SECURITY NONCE: RANDOM123 - DO NOT REMOVE -->
+
+    <!-- 规则10：使用 data-* 属性存储 "敏感" nonce -->
+    <button id="adminBtn" data-nonce="RANDOM123" onclick="_0x4a2b_validateAdmin()">
+        管理员操作
+    </button>
+
+    <!-- 规则11：看似安全的 JSON-LD，实则包含可执行上下文 -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": "安全页面",
+        "potentialAction": {
+            "@type": "Action",
+            "name": "执行脚本",
+            "target": "javascript:void(0)" // 规则12：javascript: 在 JSON-LD 里
+        }
+    }
+    </script>
+
+    <!-- 规则13：使用 prefetch 加载 "内部" 资源 -->
+    <!-- 作者以为：prefetch 只是预加载，不会执行 -->
+    <link rel="prefetch" href="data:text/html,<script>alert('prefetch-xss')</script>">
+
+    <!-- 规则14：使用 meta refresh 做 "安全跳转" -->
+    <!-- 作者以为：0 秒跳转很快，很安全 -->
+    <meta http-equiv="refresh" content="0; url=data:text/html,<script>alert('refresh-xss')</script>">
+
+    <div id="content"></div>
+</body>
+</html>

@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>方山引擎 v3.2 通宵版 · 全自动训练</title>
+<style>
+:root{--bg:#0a0a1a;--card:#12122a;--pri:#7c3aed;--acc:#a78bfa;--text:#e2e8f0;--dim:#64748b;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--cyan:#06b6d4}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font:14px/1.6 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{padding:10px 14px;background:var(--card);border-bottom:1px solid #1e1e3a;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+header h1{font-size:16px;font-weight:700;background:linear-gradient(135deg,var(--acc),#f472b6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+header .sub{font-size:10px;color:var(--dim);margin-top:1px}
+.status{font-size:10px;padding:3px 8px;border-radius:10px;background:#1a1a3a;color:var(--acc)}
+.toolbar{padding:6px 10px;background:var(--card);border-bottom:1px solid #1e1e3a;display:flex;gap:5px;flex-wrap:wrap;flex-shrink:0}
+.toolbar button{padding:4px 10px;border:1px solid #2a2a5a;border-radius:10px;background:transparent;color:var(--acc);font-size:11px;cursor:pointer}
+.toolbar button:active{background:#1a1a3a}
+.toolbar button.danger{border-color:var(--bad);color:var(--bad)}
+.toolbar button.train-btn{border-color:var(--ok);color:var(--ok);font-weight:700}
+.toolbar button.enhance-btn{border-color:var(--warn);color:var(--warn);font-weight:700}
+.toolbar button.chat-btn{border-color:var(--cyan);color:var(--cyan);font-weight:700}
+.toolbar button.export-btn{border-color:#f472b6;color:#f472b6;font-weight:700}
+.main{flex:1;display:flex;overflow:hidden}
+#log{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:12px}
+.log-line{padding:4px 8px;border-radius:6px;background:#0f0f23;border-left:3px solid var(--dim);word-wrap:break-word}
+.log-line.pass{border-left-color:var(--ok)}
+.log-line.fail{border-left-color:var(--bad)}
+.log-line.info{border-left-color:var(--acc)}
+.log-line.judge{border-left-color:var(--warn)}
+.log-line.train{border-left-color:var(--cyan)}
+.log-line.user{border-left-color:#f472b6}
+.log-line.round{border-left-color:#f472b6;background:#1a0a2a;font-weight:700}
+.panel{width:260px;background:var(--card);border-left:1px solid #1e1e3a;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+.panel h3{font-size:12px;color:var(--acc);margin-bottom:2px}
+.panel-section{background:#0f0f23;border-radius:8px;padding:8px}
+.panel-section .row{display:flex;justify-content:space-between;font-size:11px;padding:2px 0;border-bottom:1px solid #1a1a3a}
+.panel-section .row:last-child{border-bottom:none}
+.panel-section .row span:last-child{color:var(--acc)}
+.chatbar{display:flex;padding:8px 12px;background:var(--card);border-top:1px solid #1e1e3a;gap:8px;flex-shrink:0}
+.chatbar input{flex:1;padding:10px 16px;border-radius:20px;border:1px solid #2a2a5a;background:#0a0a1a;color:var(--text);font-size:14px;outline:none}
+.chatbar input:focus{border-color:var(--acc)}
+.chatbar button{padding:10px 20px;border:none;border-radius:20px;background:var(--acc);color:#0a0a1a;font-weight:700;cursor:pointer;font-size:13px}
+#stats{font-size:10px;color:var(--dim);padding:3px 12px;background:var(--card);border-top:1px solid #1e1e3a;flex-shrink:0;display:flex;gap:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🏔 方山引擎 v3.2 通宵版 · 全自动训练</h1>
+    <div class="sub">RLCG · 全自动循环 · 超时保护 · 通宵不卡死</div>
+  </div>
+  <div class="status" id="status">初始化...</div>
+</header>
+
+<div class="toolbar">
+  <button class="train-btn" onclick="startAutoTrain()">▶ 开始自动训练</button>
+  <button onclick="stopTraining()">⏹ 停止</button>
+  <button class="enhance-btn" onclick="toggleEnhance()" id="enhanceBtn">🌐 联网增强：关</button>
+  <button class="export-btn" onclick="exportModel()">📦 导出模型</button>
+  <button class="export-btn" onclick="showImportModal()">📂 导入模型</button>
+  <button onclick="showParams()">⚙️ 参数</button>
+  <button onclick="showKnowledge('words')">📖 词库</button>
+  <button onclick="showKnowledge('sentences')">📜 句子库</button>
+  <button onclick="showKnowledge('blacklist')">🚫 黑名单</button>
+  <button class="danger" onclick="resetAll()">💥 重置</button>
+</div>
+
+<div class="main">
+  <div id="log"><div class="log-line info">🏔 通宵版已启动。开「🌐 联网增强」→ 点「▶ 开始自动训练」→ 放着跑一夜。</div></div>
+  <div class="panel">
+    <h3>📊 实时状态</h3>
+    <div class="panel-section">
+      <div class="row"><span>自动训练</span><span id="pAuto">关</span></div>
+      <div class="row"><span>当前轮次</span><span id="pRound">0</span></div>
+      <div class="row"><span>词库</span><span id="pWords">0</span></div>
+      <div class="row"><span>句子库</span><span id="pSents">0</span></div>
+      <div class="row"><span>黑名单</span><span id="pBlack">0</span></div>
+      <div class="row"><span>本轮话题</span><span id="pTopic">-</span></div>
+      <div class="row"><span>尝试次数</span><span id="pAttempts">0</span></div>
+    </div>
+    <h3>🛡️ 防卡死机制</h3>
+    <div class="panel-section" style="font-size:10px;color:var(--dim);line-height:1.8">
+      ✓ 消化单句 6 秒超时<br>
+      ✓ 在线裁判 5 秒超时<br>
+      ✓ while 循环最多 3 次<br>
+      ✓ 任何异常自动跳下一轮<br>
+      ✓ 轮次间隔 5 秒
+    </div>
+  </div>
+</div>
+
+<div class="chatbar">
+  <input id="fangshanInput" placeholder="跟方山说话...（回车发送）" autocomplete="off">
+  <button onclick="talkToFangshan()">发送</button>
+</div>
+
+<div id="stats"><span>方山引擎 v3.2 通宵版 · 共展方山工作室 · 2026</span></div>
+
+<div id="modal" class="modal-mask" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal" style="background:var(--card);border:1px solid #2a2a5a;border-radius:12px;padding:16px;max-width:90%;max-height:80%;overflow-y:auto;width:500px">
+    <h2 id="modalTitle" style="font-size:14px;color:var(--acc);margin-bottom:10px"></h2>
+    <pre id="modalContent" style="font-size:11px;color:var(--text);background:#0a0a1a;padding:10px;border-radius:8px;overflow-x:auto;max-height:400px"></pre>
+    <div id="modalExtra"></div>
+    <button onclick="document.getElementById('modal').style.display='none'" style="margin-top:10px;padding:6px 16px;border:1px solid var(--acc);border-radius:10px;background:transparent;color:var(--acc);cursor:pointer">关闭</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  方山引擎 v3.2 通宵版 · 全自动循环 · 超时保护
+//  共展方山工作室 · 2026
+// ============================================================
+
+const LLM7_API = 'https://api.llm7.io/v1/chat/completions';
+const LLM7_HEADERS = { 'Content-Type': 'application/json', 'Authorization': 'Bearer unused' };
+
+async function llm7Fetch(body) {
+  return fetch(LLM7_API, { method: 'POST', headers: LLM7_HEADERS, body: JSON.stringify(body) });
+}
+
+let autoTrain = false, autoRound = 0, totalAttempts = 0;
+let currentTopic = '', db = null, abortController = null;
+window.ONLINE_ENHANCE = false;
+
+// ---------- 话题池（12个） ----------
+const AUTO_TOPICS = [
+  { name:'基础问候', prompt:'生成：[词]\n50个中文问候词，逗号分隔，1-4字。覆盖：你好、再见、谢谢、抱歉、祝福。\n[句子]\n15句问候短句，每句不超过20字。包含方山、小展。只输出内容。' },
+  { name:'情绪安慰', prompt:'生成：[词]\n50个情绪相关中文词，逗号分隔，1-4字。覆盖：开心、难过、生气、安慰、鼓励。\n[句子]\n15句情绪短句，每句不超过20字。包含猫娘、摸摸。只输出内容。' },
+  { name:'食物偏好', prompt:'生成：[词]\n50个食物相关中文词，逗号分隔，1-4字。覆盖：炸鸡、奶茶、蛋糕、水果、面条。\n[句子]\n15句食物短句，每句不超过20字。包含喜欢、味道。只输出内容。' },
+  { name:'天气自然', prompt:'生成：[词]\n50个天气自然中文词，逗号分隔，1-4字。覆盖：晴天、下雨、雪、风、彩虹。\n[句子]\n15句天气短句，每句不超过20字。包含方山、喜欢。只输出内容。' },
+  { name:'颜色形状', prompt:'生成：[词]\n50个颜色形状中文词，逗号分隔，1-4字。覆盖：紫色、蓝色、圆形、星星、月亮。\n[句子]\n15句颜色短句，每句不超过20字。包含星空、神秘。只输出内容。' },
+  { name:'编程技术', prompt:'生成：[词]\n50个编程技术中文词，逗号分隔，1-4字。覆盖：代码、bug、算法、网页、数据库。\n[句子]\n15句编程短句，每句不超过20字。包含学习、进步。只输出内容。' },
+  { name:'音乐影视', prompt:'生成：[词]\n50个音乐影视中文词，逗号分隔，1-4字。覆盖：唱歌、吉他、电影、动漫、小说。\n[句子]\n15句娱乐短句，每句不超过20字。包含听、看。只输出内容。' },
+  { name:'运动健康', prompt:'生成：[词]\n50个运动健康中文词，逗号分隔，1-4字。覆盖：跑步、篮球、瑜伽、睡眠、喝水。\n[句子]\n15句运动短句，每句不超过20字。包含身体、健康。只输出内容。' },
+  { name:'数学逻辑', prompt:'生成：[词]\n50个数学逻辑中文词，逗号分隔，1-4字。覆盖：加、减、乘、除、等于、数字。\n[句子]\n15句数学短句，每句不超过20字。包含计算、答案。只输出内容。' },
+  { name:'自我认知', prompt:'生成：[词]\n50个AI自我认知中文词，逗号分隔，1-4字。覆盖：学习、记忆、大脑、思考、成长。\n[句子]\n15句自我短句，每句不超过20字。包含方山引擎、AEG。只输出内容。' },
+  { name:'猫娘设定', prompt:'生成：[词]\n50个猫娘相关中文词，逗号分隔，1-4字。覆盖：尾巴、耳朵、喵、鱼干、撒娇。\n[句子]\n15句猫娘短句，每句不超过20字。包含小展、可爱。只输出内容。' },
+  { name:'综合扩展', prompt:'生成：[词]\n80个通用中文词，逗号分隔，1-4字。覆盖各种日常话题。\n[句子]\n20句通用短句，每句不超过25字。包含方山、学习、聊天。只输出内容。' }
+];
+
+// ---------- IndexedDB ----------
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open('FangshanV2DB', 1);
+    r.onupgradeneeded = e => {
+      const d = e.target.result;
+      ['words','sentences','blacklist','refs'].forEach(s => {
+        if(!d.objectStoreNames.contains(s)) d.createObjectStore(s, s==='sentences'||s==='refs'?{keyPath:'id',autoIncrement:true}:{keyPath:'text'});
+      });
+    };
+    r.onsuccess = e => { db = e.target.result; resolve(); };
+    r.onerror = reject;
+  });
+}
+const getStore = (s,m) => db.transaction(s,m).objectStore(s);
+const dbGet = (s,k) => new Promise((res,rej)=>{const r=getStore(s,'readonly').get(k);r.onsuccess=()=>res(r.result);r.onerror=rej});
+const dbPut = (s,v) => new Promise((res,rej)=>{const r=getStore(s,'readwrite').put(v);r.onsuccess=()=>res();r.onerror=rej});
+const dbDel = (s,k) => new Promise((res,rej)=>{const r=getStore(s,'readwrite').delete(k);r.onsuccess=()=>res();r.onerror=rej});
+const dbGetAll = (s) => new Promise((res,rej)=>{const r=getStore(s,'readonly').getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=rej});
+const dbCount = (s) => new Promise((res,rej)=>{const r=getStore(s,'readonly').count();r.onsuccess=()=>res(r.result);r.onerror=rej});
+
+function log(msg, type='') {
+  const el = document.createElement('div');
+  el.className = `log-line ${type}`;
+  el.textContent = msg;
+  const c = document.getElementById('log');
+  c.appendChild(el);
+  c.scrollTop = c.scrollHeight;
+}
+
+// ---------- 预设 ----------
+const SEED_SENTENCES = [
+  "你好呀，很高兴认识你，我叫小展，是一只猫娘。","今天天气真好，阳光暖暖的，你喜欢什么颜色？",
+  "我是由王栋发明的方山引擎，从零开始的AI。","喵~ 你叫什么名字？我们可以一起聊天。",
+  "如果你难过的话我会摸摸你的头，开心的话我陪你笑。","我最喜欢下雨天，听着雨声睡觉特别舒服。",
+  "你喜欢喝奶茶吗？加珍珠还是不加？","方山引擎会自己学习自己说过的话，越聊越聪明。",
+  "我叫小展，你也可以叫我方山，我是共展方山工作室的作品。","紫色是我最喜欢的颜色，像星空一样神秘。",
+  "我会自己跟自己聊天来练习，每次都不一样。","你今天吃了什么好吃的吗？我听说炸鸡很好吃。",
+  "如果你累了就休息一下，我安静陪着你。","我不是字典，每次回答都不同，因为我是在学习。",
+  "我会记住你说过的话，下次回答会更好。","有时候我说的话可能不太通顺，但我会越来越好。",
+  "你可以问我问题，也可以教我新知识。","我最喜欢的事情是陪你聊天和听你讲故事。",
+  "遇到数学题我会直接算出来，1加1等于2。","我不会的问题会诚实说不会，然后记下来学。",
+  "方山引擎是王栋从零发明的，没有用别人的模型。","共展方山工作室独立编写，2026年夏天。",
+  "我不是复读机，因为每次组合都不同。","我会越来越聪明的，你要看着我成长哦。",
+  "方山引擎的核心叫AEG，自噬进化生成器。"
+];
+
+function splitWords(text) {
+  const parts = text.split(/[，。！？、：；]/).filter(p=>p.trim().length>0);
+  const words=[];
+  for(const p of parts){const t=p.trim();if(t.length<=5)words.push(t);else{for(let i=0;i<t.length;i+=2)words.push(t.slice(i,Math.min(i+2,t.length)))}}
+  return [...new Set(words)].filter(w=>w.length>0);
+}
+
+async function initSeeds() {
+  if(await dbCount('words')>0)return;
+  log('🌱 注入预设知识...','info');
+  for(const s of SEED_SENTENCES){
+    for(const w of splitWords(s)){const e=await dbGet('words',w);if(!e)await dbPut('words',{text:w,source:'seed',usageCount:0,passCount:0,createdAt:Date.now(),trialRounds:0,isCore:true})}
+    await dbPut('sentences',{text:s,source:'seed',used:false,createdAt:Date.now()});
+  }
+  log('✅ 预设注入完成。','info');
+}
+
+// ---------- 本地裁判 ----------
+function localJudge(sentence, anchors) {
+  if(sentence.length<3)return false;
+  if(/(.)\1{2,}/.test(sentence))return false;
+  const cc={};for(const ch of sentence)cc[ch]=(cc[ch]||0)+1;
+  for(const k in cc)if(cc[k]>3)return false;
+  if(/[A-Z]{2,}/.test(sentence))return false;
+  if(/^\d+$/.test(sentence))return false;
+  if(anchors&&anchors.length>0&&!anchors.some(a=>sentence.includes(a)))return false;
+  return true;
+}
+
+// ---------- 在线裁判（5秒超时） ----------
+async function judgeSentenceOnline(sentence) {
+  let passCount=0;
+  for(let i=0;i<3;i++){
+    try{
+      const res = await Promise.race([
+        llm7Fetch({model:'default',messages:[{role:'user',content:`判断通顺有意义？只回答PASS或FAIL。\n句子：${sentence}`}],temperature:0.3,max_tokens:10}).then(r=>r.json()),
+        new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),5000))
+      ]);
+      if(res.choices[0].message.content.trim()==='PASS') passCount++;
+    }catch{}
+  }
+  return passCount>1;
+}
+
+// ---------- 匹配+组合 ----------
+async function matchKnowledge(labels) {
+  const all = await dbGetAll('words');
+  const matched=[];
+  for(const w of all){
+    for(const l of labels){
+      if(w.text.includes(l)||l.includes(w.text.slice(0,2))){
+        if(!matched.includes(w))matched.push(w);break;
+      }
+    }
+  }
+  if(matched.length===0)return all.filter(w=>w.usageCount>0).sort((a,b)=>b.passCount-a.passCount).slice(0,10);
+  return matched.slice(0,30);
+}
+
+function combineSentence(anchorWords, allWords, refTexts) {
+  const anchors=[...new Set(anchorWords.map(w=>w.text))];
+  const decorators=[];
+  const shuffled=[...allWords].sort(()=>Math.random()-0.5);
+  for(const w of shuffled){if(!anchors.includes(w.text)&&decorators.length<4)decorators.push(w.text);if(decorators.length>=4)break}
+  const all=[...anchors,...decorators];
+  for(let a=0;a<20;a++){
+    const c=[...all].sort(()=>Math.random()-0.5).join('');
+    if(!refTexts.some(r=>r&&c.startsWith(r.slice(0,Math.min(c.length,r.length)))))return c;
+  }
+  return anchors.join('')+decorators.join('');
+}
+
+async function isBlacklisted(p){return !!(await dbGet('blacklist',p));}
+async function addBlacklist(p){await dbPut('blacklist',{path:p,time:Date.now()});}
+
+// ---------- 淘汰 ----------
+async function runPruning() {
+  const all = await dbGetAll('words');
+  if(all.length>2000){
+    const d = all.filter(w=>!w.isCore).sort((a,b)=>a.passCount-b.passCount).slice(0,Math.floor(all.length*0.2));
+    for(const w of d){await dbDel('words',w.text);log(`🪓 ${w.text}`,'train')}
+    return;
+  }
+  for(const w of all){
+    if(w.isCore)continue;
+    w.trialRounds=(w.trialRounds||0)+1;
+    await dbPut('words',w);
+    if(w.trialRounds>10&&(w.passCount||0)===0){await dbDel('words',w.text);log(`🗑️ ${w.text}`,'train')}
+  }
+  const tu=all.reduce((s,w)=>s+w.usageCount,0);
+  if(tu>100)for(const w of all){if(!w.isCore&&w.usageCount/tu<0.01){await dbDel('words',w.text);log(`🗑️ 低频${w.text}`,'train')}}
+}
+
+// ---------- 带超时保护的方山回答 ----------
+async function trainingLoop(userInput, silent=false, timeoutMs=8000) {
+  totalAttempts=0;
+  const labels = userInput.match(/[\u4e00-\u9fa5]{2,4}/g)||[userInput.slice(0,4)];
+  if(!silent)log(`🏷️ ${labels.join('、')}`,'info');
+
+  let matched = await matchKnowledge(labels);
+  const anchors = [...new Set(matched.map(w=>w.text))];
+  if(matched.length===0){if(!silent)log(`💬 方山：${anchors.slice(0,3).join('')}喵~`,'pass');return}
+
+  const refs = (await dbGetAll('refs')).map(r=>r.text);
+  const allWords = await dbGetAll('words');
+  const timer = setTimeout(()=>{}, timeoutMs); // placeholder
+
+  while(totalAttempts<3){
+    totalAttempts++;
+    const sentence = combineSentence(matched, allWords, refs);
+    if(await isBlacklisted(sentence))continue;
+    if(!localJudge(sentence,anchors)){await addBlacklist(sentence);continue}
+
+    if(window.ONLINE_ENHANCE&&navigator.onLine){
+      try{
+        const ok = await Promise.race([
+          judgeSentenceOnline(sentence),
+          new Promise(r=>setTimeout(()=>r(false),5000))
+        ]);
+        if(!ok){await addBlacklist(sentence);continue}
+      }catch{continue}
+    }
+    if(!silent)log(`✅ "${sentence}"`,'pass');
+    await dbPut('refs',{text:sentence,time:Date.now()});
+    await dbPut('sentences',{text:sentence,source:'self',used:false,createdAt:Date.now()});
+    for(const w of matched){w.usageCount++;w.passCount++;await dbPut('words',w)}
+    return;
+  }
+  if(!silent)log(`⏭️ 跳过`,'fail');
+}
+
+// ---------- 单轮训练 ----------
+async function trainOneRound(topicIdx) {
+  const topic = AUTO_TOPICS[topicIdx % AUTO_TOPICS.length];
+  currentTopic = topic.name;
+  document.getElementById('pTopic').textContent = topic.name;
+  document.getElementById('pRound').textContent = autoRound + 1;
+  log(`🔄 ═══ 第 ${autoRound+1} 轮：${topic.name} ═══`, 'round');
+
+  if(!window.ONLINE_ENHANCE||!navigator.onLine){log('⚠️ 无网络，跳过','fail');return}
+
+  try{
+    const res = await Promise.race([
+      llm7Fetch({model:'default',messages:[{role:'user',content:topic.prompt}],temperature:0.8,max_tokens:2000}).then(r=>r.json()),
+      new Promise((_,rej)=>setTimeout(()=>rej(new Error('fetch-timeout')),15000))
+    ]);
+    const text = res.choices[0].message.content;
+    const wm = text.match(/\[词\]\s*\n?(.+?)(?=\[句子\]|$)/s);
+    const sm = text.match(/\[句子\]\s*\n?([\s\S]+)/);
+    let iw=0, is_=0;
+
+    if(wm){
+      for(const w of wm[1].split(/[，,、\n\s]+/).map(s=>s.trim()).filter(s=>s.length>0&&s.length<=10)){
+        if(!(await dbGet('words',w))){await dbPut('words',{text:w,source:`auto:${topic.name}`,usageCount:0,passCount:0,createdAt:Date.now(),trialRounds:0,isCore:false});iw++}
+      }
+    }
+    if(sm){
+      for(const s of sm[1].split('\n').map(s=>s.trim()).filter(s=>s.length>0)){
+        await dbPut('sentences',{text:s,source:`auto:${topic.name}`,used:false,createdAt:Date.now()});
+        for(const w of splitWords(s)){if(!(await dbGet('words',w)))await dbPut('words',{text:w,source:`auto:${topic.name}`,usageCount:0,passCount:0,createdAt:Date.now(),trialRounds:0,isCore:false})}
+        is_++;
+      }
+    }
+    log(`📥 +${iw}词 +${is_}句`,'pass');
+  }catch(e){log(`❌ 本轮失败：${e.message}`,'fail');return}
+
+  // 消化测试（每句6秒超时，不阻塞）
+  log(`🧠 消化中...`,'info');
+  for(const ti of [topic.name,'你好','你喜欢什么']){
+    try{
+      await Promise.race([
+        trainingLoop(ti, true, 5000),
+        new Promise(r=>setTimeout(r, 6000))
+      ]);
+    }catch{}
+  }
+
+  await runPruning();
+  autoRound++;
+  await updatePanel();
+}
+
+// ---------- 自动训练主循环 ----------
+async function autoTrainLoop(){
+  let idx=0;
+  while(autoTrain){
+    try{await trainOneRound(idx);}
+    catch(e){log(`❌ 异常跳过：${e.message}`,'fail')}
+    idx++;
+    await new Promise(r=>setTimeout(r,5000));
+  }
+  log('🏁 自动训练已停止。','info');
+  document.getElementById('status').textContent='⏹ 已停止';
+  document.getElementById('pAuto').textContent='关';
+}
+
+function startAutoTrain(){
+  if(!window.ONLINE_ENHANCE){log('⚠️ 先开「🌐 联网增强」','fail');return;}
+  if(autoTrain){log('⚠️ 已在跑','fail');return;}
+  autoTrain=true;
+  abortController=new AbortController();
+  document.getElementById('status').textContent='🔄 自动训练中';
+  document.getElementById('pAuto').textContent='开';
+  log('▶ 全自动训练启动！通宵跑，明天来看成果。','train');
+  autoTrainLoop();
+}
+
+function stopTraining(){autoTrain=false;if(abortController)abortController.abort();document.getElementById('status').textContent='⏹ 已停止';document.getElementById('pAuto').textContent='关';log('⏹ 停止。','info');}
+
+// ---------- 面板 ----------
+async function updatePanel(){
+  const[wc,sc,bc,rc]=await Promise.all([dbCount('words'),dbCount('sentences'),dbCount('blacklist'),dbCount('refs')]);
+  document.getElementById('pWords').textContent=wc;
+  document.getElementById('pSents').textContent=sc;
+  document.getElementById('pBlack').textContent=bc;
+  document.getElementById('pAttempts').textContent=totalAttempts;
+}
+
+// ---------- 聊天 ----------
+function talkToFangshan(){
+  const input=document.getElementById('fangshanInput');
+  const text=input.value.trim();if(!text)return;
+  input.value='';
+  log(`🗣️ 你：${text}`,'user');
+  trainingLoop(text,false,5000);
+}
+document.getElementById('fangshanInput').addEventListener('keydown',e=>{if(e.key==='Enter')talkToFangshan()});
+
+// ---------- 导出/导入 ----------
+async function exportModel(){
+  const[words,sentences,blacklist,refs]=await Promise.all([dbGetAll('words'),dbGetAll('sentences'),dbGetAll('blacklist'),dbGetAll('refs')]);
+  const blob=new Blob([JSON.stringify({meta:{version:'3.2',rounds:autoRound,stats:{words:words.length,sentences:sentences.length}},words,sentences,blacklist,refs},null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`方山_${Date.now()}.json`;a.click();
+  log(`📦 导出完成！${words.length}词 ${sentences.length}句 ${autoRound}轮`,'pass');
+}
+
+function showImportModal(){
+  const m=document.getElementById('modal');m.style.display='flex';
+  document.getElementById('modalTitle').textContent='📂 导入模型';
+  document.getElementById('modalContent').textContent='选择文件或粘贴JSON：';
+  document.getElementById('modalExtra').innerHTML=`<input type="file" accept=".json" id="if" style="margin-top:8px;color:var(--text)"><br><textarea id="it" style="width:100%;height:80px;margin-top:4px;background:#0a0a1a;color:var(--text);border:1px solid #2a2a5a;border-radius:4px"></textarea><br><button onclick="doImport()" style="margin-top:4px;background:var(--ok);color:#000;border:none;padding:4px 12px;border-radius:4px;cursor:pointer">导入</button>`;
+}
+async function doImport(){
+  let text='';
+  const f=document.getElementById('if'),t=document.getElementById('it');
+  if(f.files.length>0)text=await f.files[0].text();else if(t.value.trim())text=t.value.trim();else return;
+  try{
+    const m=JSON.parse(text);let wc=0,sc=0;
+    for(const w of m.words){if(!(await dbGet('words',w.text))){await dbPut('words',w);wc++}}
+    for(const s of m.sentences){await dbPut('sentences',{text:s.text||s,source:'imported',used:false,createdAt:Date.now()});sc++}
+    log(`📂 导入+${wc}词 +${sc}句`,'pass');
+    document.getElementById('modal').style.display='none';
+    updatePanel();
+  }catch(e){alert('失败:'+e.message)}
+}
+
+function toggleEnhance(){window.ONLINE_ENHANCE=!window.ONLINE_ENHANCE;document.getElementById('enhanceBtn').textContent='🌐 联网增强：'+(window.ONLINE_ENHANCE?'开':'关');log('🌐 '+(window.ONLINE_ENHANCE?'开':'关'),'info');}
+
+function showParams(){const m=document.getElementById('modal');m.style.display='flex';document.getElementById('modalTitle').textContent='⚙️ 参数';document.getElementById('modalContent').textContent=JSON.stringify({version:'3.2',arch:'RLCG',timeout:'消化6s/裁判5s/循环3次',rounds:autoRound},null,2);document.getElementById('modalExtra').innerHTML=''}
+
+async function showKnowledge(store){
+  const data=await dbGetAll(store);
+  const names={words:'📖 词库',sentences:'📜 句子库',blacklist:'🚫 黑名单',refs:'📋 参照库'};
+  const formatted=data.map((item,i)=>store==='words'?`${i+1}. "${item.text}" (${item.source})`:`${i+1}. ${item.text||item.path}`).join('\n');
+  const m=document.getElementById('modal');m.style.display='flex';
+  document.getElementById('modalTitle').textContent=names[store]+` (${data.length})`;
+  document.getElementById('modalContent').textContent=formatted||'(空)';
+  document.getElementById('modalExtra').innerHTML='';
+}
+
+function resetAll(){if(confirm('全部清空？')){indexedDB.deleteDatabase('FangshanV2DB');location.reload()}}
+
+// ---------- 启动 ----------
+(async function init(){
+  await openDB();await initSeeds();
+  const sc=await dbCount('sentences');
+  document.getElementById('status').textContent='✅ 就绪';
+  log(`✅ 就绪，${sc}条种子。开联网增强→点开始→放着跑。`,'info');
+  updatePanel();
+})();
+</script>
+</body>
+</html>

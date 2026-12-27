@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Gongzhan OS · 2nd Anniversary</title>
+<style>
+/* ========== 基础 ========== */
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; background: #0a192f; color: #fff; font-size: 16px; }
+button { font-family: inherit; }
+
+/* ========== 锁屏 ========== */
+.lock-screen { position: fixed; inset: 0; background: linear-gradient(180deg, #0f172a, #1e293b, #0f172a); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 30000; transition: opacity 0.5s; padding: 20px; }
+.lock-screen.hidden { opacity: 0; pointer-events: none; }
+.lock-time { font-size: clamp(48px, 14vw, 88px); font-weight: 100; letter-spacing: -3px; cursor: pointer; user-select: none; text-align: center; }
+.lock-date { font-size: clamp(14px, 4vw, 20px); color: rgba(255,255,255,0.7); margin-top: 6px; }
+.lock-hint { margin-top: 30px; font-size: clamp(12px, 3.5vw, 14px); color: rgba(255,255,255,0.45); animation: pulse 2s infinite; text-align: center; padding: 0 20px; }
+@keyframes pulse { 0%,100%{opacity:0.4} 50%{opacity:0.8} }
+.pin-panel { position: absolute; bottom: 0; left: 0; width: 100%; background: rgba(15,23,42,0.97); padding: 20px 16px 28px; transform: translateY(100%); transition: transform 0.3s; }
+.pin-panel.show { transform: translateY(0); }
+.pin-display { display: flex; justify-content: center; gap: 10px; margin-bottom: 14px; }
+.pin-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35); background: transparent; transition: 0.12s; }
+.pin-dot.filled { background: #3b82f6; border-color: #3b82f6; }
+.pin-keypad { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; max-width: 300px; margin: 0 auto; }
+.pin-key { height: 52px; border: none; border-radius: 26px; background: rgba(255,255,255,0.09); color: #fff; font-size: 22px; cursor: pointer; transition: 0.1s; user-select: none; -webkit-user-select: none; }
+.pin-key:active { background: rgba(255,255,255,0.22); transform: scale(0.93); }
+.pin-key.fn { font-size: 13px; color: rgba(255,255,255,0.5); }
+.pin-err { text-align: center; color: #ef4444; font-size: 13px; min-height: 18px; }
+
+/* ========== 桌面 ========== */
+#desktop { position: fixed; inset: 0; display: none; background: linear-gradient(135deg, #0060a8 0%, #1e1b4b 100%); }
+#desktop.active { display: block; }
+.desk-icons { position: absolute; top: max(60px, env(safe-area-inset-top, 20px)); left: 12px; display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 6px; z-index: 100; max-height: calc(100vh - 120px); overflow-y: auto; padding: 4px; }
+.desk-icon { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 8px; cursor: pointer; transition: 0.12s; min-height: 44px; min-width: 44px; }
+.desk-icon:hover, .desk-icon:active { background: rgba(255,255,255,0.13); }
+.desk-icon .di-img { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+.desk-icon .di-label { font-size: 11px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.6); white-space: nowrap; }
+
+/* ========== 任务栏 ========== */
+.taskbar { position: fixed; bottom: 0; left: 0; width: 100%; height: 52px; background: rgba(32,32,32,0.92); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-top: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; padding: 0 6px; gap: 2px; z-index: 20000; }
+.tb-btn { min-width: 44px; min-height: 44px; border: none; background: transparent; border-radius: 8px; color: #fff; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.12s; flex-shrink: 0; position: relative; }
+.tb-btn:hover { background: rgba(255,255,255,0.1); }
+.tb-btn.start svg { width: 22px; height: 22px; pointer-events: none; }
+.tb-sep { width: 1px; height: 24px; background: rgba(255,255,255,0.1); margin: 0 2px; flex-shrink: 0; }
+.tb-tray { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 11px; color: #ccc; padding-left: 4px; flex-shrink: 0; }
+.tb-time { text-align: right; line-height: 1.2; cursor: default; padding: 4px; }
+.tb-time .t { font-size: 12px; font-weight: 500; }
+.tb-time .d { font-size: 10px; opacity: 0.8; }
+
+/* ========== 通知徽章 ========== */
+.notif-badge { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; border-radius: 8px; background: #ef4444; color: #fff; font-size: 10px; font-weight: bold; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
+
+/* ========== 开始菜单 ========== */
+.start-menu { position: fixed; bottom: 56px; left: 50%; transform: translateX(-50%) scale(0.95); opacity: 0; pointer-events: none; transition: all 0.18s cubic-bezier(0.4,0,0.2,1); z-index: 21000; width: 90%; max-width: 440px; }
+.start-menu.show { transform: translateX(-50%) scale(1); opacity: 1; pointer-events: auto; }
+.sm-box { width: 100%; background: rgba(30,30,40,0.92); backdrop-filter: blur(32px); -webkit-backdrop-filter: blur(32px); border-radius: 14px; border: 1px solid rgba(255,255,255,0.1); padding: 12px; color: #fff; box-shadow: 0 24px 70px rgba(0,0,0,0.6); }
+.sm-search-row { display: flex; gap: 6px; margin-bottom: 10px; }
+.sm-search { width: 100%; padding: 10px 12px; border-radius: 8px; border: none; background: rgba(255,255,255,0.1); color: #fff; font-size: 14px; outline: none; }
+.sm-search::placeholder { color: #aaa; }
+.sm-section { font-size: 10px; color: #999; margin: 4px 0 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.sm-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px,1fr)); gap: 4px; }
+.sm-app { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; border-radius: 8px; cursor: pointer; transition: 0.12s; min-height: 64px; }
+.sm-app:hover, .sm-app:active { background: rgba(255,255,255,0.12); }
+.sm-app .sa-img { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.sm-app .sa-label { font-size: 10px; color: #ddd; text-align: center; max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-power { display: flex; justify-content: flex-end; margin-top: 8px; gap: 6px; }
+.sm-power button { background: rgba(255,255,255,0.08); border: none; color: #ccc; font-size: 18px; width: 36px; height: 36px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.12s; }
+.sm-power button:hover { background: rgba(255,255,255,0.18); }
+
+/* ========== 通知面板 ========== */
+.notif-panel { position: fixed; top: 0; right: -370px; width: 360px; max-width: 90vw; height: 100%; background: rgba(30,30,40,0.95); backdrop-filter: blur(32px); -webkit-backdrop-filter: blur(32px); z-index: 27500; transition: right 0.3s cubic-bezier(0.4,0,0.2,1); display: flex; flex-direction: column; box-shadow: -4px 0 24px rgba(0,0,0,0.4); border-left: 1px solid rgba(255,255,255,0.1); }
+.notif-panel.open { right: 0; }
+.notif-header { padding: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: space-between; }
+.notif-header h3 { font-size: 16px; color: #fff; }
+.notif-close { width: 36px; height: 36px; border: none; background: rgba(255,255,255,0.1); color: #fff; border-radius: 50%; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+.notif-close:active { background: rgba(255,255,255,0.2); }
+.notif-list { flex: 1; overflow-y: auto; padding: 8px; }
+.notif-item { background: rgba(255,255,255,0.07); border-radius: 10px; padding: 12px; margin-bottom: 8px; border-left: 3px solid #3b82f6; position: relative; }
+.notif-item .notif-title { font-size: 13px; font-weight: 600; color: #fff; margin-bottom: 2px; }
+.notif-item .notif-body { font-size: 12px; color: #ccc; }
+.notif-item .notif-time { font-size: 10px; color: #888; margin-top: 4px; }
+.notif-empty { text-align: center; padding: 40px 20px; color: #666; font-size: 14px; }
+.notif-clear-all { width: calc(100% - 32px); margin: 8px 16px 16px; padding: 10px; border: none; border-radius: 8px; background: rgba(239,68,68,0.2); color: #ef4444; font-size: 13px; cursor: pointer; font-weight: 500; }
+.notif-clear-all:active { background: rgba(239,68,68,0.35); }
+
+/* ========== 剪贴板面板 ========== */
+.clip-panel { position: fixed; top: 0; right: -370px; width: 360px; max-width: 90vw; height: 100%; background: rgba(30,30,40,0.95); backdrop-filter: blur(32px); -webkit-backdrop-filter: blur(32px); z-index: 28000; transition: right 0.3s cubic-bezier(0.4,0,0.2,1); display: flex; flex-direction: column; box-shadow: -4px 0 24px rgba(0,0,0,0.4); border-left: 1px solid rgba(255,255,255,0.1); }
+.clip-panel.open { right: 0; }
+.clip-header { padding: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: space-between; }
+.clip-header h3 { font-size: 16px; color: #fff; }
+.clip-close { width: 36px; height: 36px; border: none; background: rgba(255,255,255,0.1); color: #fff; border-radius: 50%; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+.clip-close:active { background: rgba(255,255,255,0.2); }
+.clip-list { flex: 1; overflow-y: auto; padding: 8px; }
+.clip-item { background: rgba(255,255,255,0.07); border-radius: 10px; padding: 12px; margin-bottom: 8px; cursor: pointer; transition: 0.12s; position: relative; }
+.clip-item:active { background: rgba(255,255,255,0.15); }
+.clip-item .clip-text { font-size: 13px; color: #ddd; word-break: break-all; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.clip-item .clip-time { font-size: 10px; color: #888; margin-top: 4px; }
+.clip-empty { text-align: center; padding: 40px 20px; color: #666; font-size: 14px; }
+.clip-clear-all { width: calc(100% - 32px); margin: 8px 16px 16px; padding: 10px; border: none; border-radius: 8px; background: rgba(239,68,68,0.2); color: #ef4444; font-size: 13px; cursor: pointer; font-weight: 500; }
+.clip-clear-all:active { background: rgba(239,68,68,0.35); }
+
+/* ========== 窗口 ========== */
+.win-window { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #1e1e1e; overflow: hidden; z-index: 10000; display: none; flex-direction: column; opacity: 0; transform: scale(0.96); transition: opacity 0.2s, transform 0.2s; }
+.win-window.show { display: flex; opacity: 1; transform: scale(1); }
+.win-window.maximized { top: 0 !important; left: 0 !important; width: 100% !important; height: 100% !important; border-radius: 0 !important; }
+.win-titlebar { display: flex; align-items: center; background: #2d2d30; padding: 0 10px; height: 44px; gap: 6px; cursor: grab; user-select: none; -webkit-user-select: none; position: relative; z-index: 2; flex-shrink: 0; }
+.win-titlebar:active { cursor: grabbing; }
+.win-ctrl { width: 16px; height: 16px; border-radius: 50%; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 9px; transition: 0.12s; flex-shrink: 0; }
+.win-ctrl.close { background: #e74c3c; }
+.win-ctrl.min { background: #f1c40f; }
+.win-ctrl.max { background: #2ecc71; }
+.win-ctrl:hover { filter: brightness(1.2); }
+.win-title { flex: 1; font-size: 13px; color: #ccc; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win-body { flex: 1; display: flex; flex-direction: column; overflow: auto; background: #f5f5f5; color: #212529; min-height: 0; }
+
+/* ========== 通用应用样式 ========== */
+.app-toolbar { display: flex; gap: 6px; padding: 8px; background: rgba(255,255,255,0.9); border-bottom: 1px solid #e0e0e0; flex-wrap: wrap; flex-shrink: 0; }
+.app-toolbar button { padding: 8px 14px; border: none; border-radius: 8px; background: #3b82f6; color: #fff; font-size: 13px; cursor: pointer; font-weight: 500; min-height: 36px; }
+.app-toolbar button:active { background: #2563eb; }
+.app-toolbar button.secondary { background: #6b7280; }
+.app-toolbar button.secondary:active { background: #4b5563; }
+.app-toolbar button.danger { background: #ef4444; }
+.app-toolbar button.danger:active { background: #dc2626; }
+
+.app-content { flex: 1; overflow: auto; padding: 12px; min-height: 0; }
+
+/* 笔记 */
+.note-list { display: flex; flex-direction: column; gap: 6px; }
+.note-item { background: #fff; border-radius: 8px; padding: 12px; cursor: pointer; border: 1px solid #e5e7eb; min-height: 52px; display: flex; align-items: center; justify-content: space-between; }
+.note-item:active { background: #f0f0f0; }
+.note-item .note-title { font-size: 14px; color: #212529; flex: 1; }
+.note-item .note-del { width: 32px; height: 32px; border: none; background: #fee2e2; color: #ef4444; border-radius: 6px; cursor: pointer; font-size: 14px; flex-shrink: 0; margin-left: 8px; }
+.note-editor { width: 100%; height: 100%; border: none; outline: none; resize: none; font-size: 15px; font-family: inherit; padding: 12px; background: #fff; color: #212529; min-height: 200px; }
+
+/* 天气 */
+.weather-card { background: linear-gradient(135deg, #3b82f6, #8b5cf6); border-radius: 16px; padding: 24px; color: #fff; text-align: center; margin-bottom: 12px; }
+.weather-temp { font-size: 56px; font-weight: 200; }
+.weather-desc { font-size: 16px; opacity: 0.9; margin-top: 4px; }
+.weather-loc { font-size: 13px; opacity: 0.7; margin-top: 2px; }
+.forecast-row { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0; }
+.forecast-item { background: rgba(255,255,255,0.9); border-radius: 10px; padding: 10px; min-width: 80px; text-align: center; flex-shrink: 0; }
+.forecast-item .fi-day { font-size: 12px; color: #666; margin-bottom: 4px; }
+.forecast-item .fi-temp { font-size: 14px; font-weight: 600; color: #333; }
+
+/* RSS */
+.rss-feeds { display: flex; flex-direction: column; gap: 8px; }
+.rss-item { background: #fff; border-radius: 10px; padding: 14px; border: 1px solid #e5e7eb; cursor: pointer; min-height: 60px; }
+.rss-item:active { background: #f0f0f0; }
+.rss-item .rss-title { font-size: 14px; font-weight: 600; color: #212529; margin-bottom: 4px; }
+.rss-item .rss-desc { font-size: 12px; color: #666; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rss-add-form { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.rss-add-form input { flex: 1; min-width: 120px; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 13px; outline: none; min-height: 36px; }
+.rss-add-form button { padding: 10px 16px; border: none; border-radius: 8px; background: #3b82f6; color: #fff; font-size: 13px; cursor: pointer; font-weight: 500; min-height: 36px; }
+
+/* 贪吃蛇 */
+.snake-canvas-wrap { display: flex; align-items: center; justify-content: center; padding: 12px; flex: 1; min-height: 200px; }
+.snake-canvas { border-radius: 8px; background: #1a1a2e; max-width: 100%; }
+.snake-score-bar { display: flex; justify-content: space-around; padding: 10px; background: rgba(255,255,255,0.9); font-size: 14px; font-weight: 600; color: #333; flex-shrink: 0; }
+.snake-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.7); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; gap: 12px; }
+.snake-overlay .so-text { font-size: 20px; color: #fff; font-weight: 600; }
+.snake-overlay button { padding: 10px 24px; border: none; border-radius: 10px; background: #10b981; color: #fff; font-size: 15px; cursor: pointer; font-weight: 500; min-height: 40px; }
+
+/* 番茄钟 */
+.tomato-display { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px 20px; flex: 1; min-height: 250px; }
+.tomato-circle { width: 200px; height: 200px; border-radius: 50%; background: conic-gradient(#ef4444 0%, #e5e7eb 0%); display: flex; align-items: center; justify-content: center; margin-bottom: 20px; position: relative; transition: background 0.3s; }
+.tomato-circle-inner { width: 160px; height: 160px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 36px; font-weight: 200; color: #212529; }
+.tomato-controls { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.tomato-btn { padding: 10px 24px; border: none; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer; min-height: 40px; }
+.tomato-btn.start { background: #ef4444; color: #fff; }
+.tomato-btn.pause { background: #f59e0b; color: #fff; }
+.tomato-btn.reset { background: #6b7280; color: #fff; }
+.tomato-mode-tabs { display: flex; gap: 6px; padding: 10px; background: rgba(255,255,255,0.9); flex-shrink: 0; }
+.tomato-mode-tabs button { flex: 1; padding: 8px; border: none; border-radius: 8px; background: #e5e7eb; color: #333; font-size: 12px; cursor: pointer; font-weight: 500; min-height: 36px; }
+.tomato-mode-tabs button.active { background: #ef4444; color: #fff; }
+
+/* 截图 */
+.screenshot-flash { position: fixed; inset: 0; background: #fff; z-index: 29000; opacity: 0; pointer-events: none; transition: opacity 0.1s; }
+.screenshot-flash.flash { opacity: 1; }
+
+/* 专注模式 */
+.focus-overlay { position: fixed; inset: 0; background: rgba(15,23,42,0.98); z-index: 28500; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+.focus-overlay.show { display: flex; }
+.focus-timer { font-size: clamp(48px, 12vw, 72px); font-weight: 100; color: #fff; margin-bottom: 12px; }
+.focus-label { font-size: 16px; color: rgba(255,255,255,0.7); margin-bottom: 24px; text-align: center; }
+.focus-exit { padding: 10px 28px; border: 2px solid rgba(255,255,255,0.3); border-radius: 12px; background: transparent; color: #fff; font-size: 14px; cursor: pointer; min-height: 40px; }
+.focus-exit:active { background: rgba(255,255,255,0.1); }
+
+/* 用户脚本 */
+.script-list { display: flex; flex-direction: column; gap: 6px; }
+.script-item { background: #fff; border-radius: 8px; padding: 12px; border: 1px solid #e5e7eb; min-height: 52px; display: flex; align-items: center; justify-content: space-between; }
+.script-item .script-name { font-size: 14px; color: #212529; flex: 1; }
+.script-item .script-toggle { width: 48px; height: 28px; border-radius: 14px; background: #e5e7eb; cursor: pointer; position: relative; transition: 0.2s; flex-shrink: 0; border: none; }
+.script-item .script-toggle.on { background: #10b981; }
+.script-item .script-toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+.script-item .script-toggle.on::after { left: 22px; }
+.script-editor { width: 100%; height: 200px; border: 1px solid #ddd; border-radius: 8px; padding: 10px; font-family: 'Consolas', monospace; font-size: 13px; resize: vertical; outline: none; }
+
+/* PWA 提示 */
+.pwa-toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.85); color: #fff; padding: 12px 20px; border-radius: 12px; font-size: 14px; z-index: 29500; display: none; align-items: center; gap: 10px; max-width: 90vw; }
+.pwa-toast.show { display: flex; }
+.pwa-toast button { padding: 6px 14px; border: none; border-radius: 6px; font-size: 13px; cursor: pointer; font-weight: 500; min-height: 32px; }
+.pwa-toast .pwa-install { background: #3b82f6; color: #fff; }
+.pwa-toast .pwa-dismiss { background: rgba(255,255,255,0.2); color: #fff; }
+
+/* 桌面小部件 */
+.widget-bar { position: fixed; top: 28px; right: 8px; z-index: 150; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+.widget-clock { background: rgba(0,0,0,0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 8px; padding: 4px 10px; font-size: 11px; color: #fff; text-align: right; line-height: 1.3; }
+.widget-weather { background: rgba(0,0,0,0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 8px; padding: 4px 10px; font-size: 11px; color: #fff; display: flex; align-items: center; gap: 4px; }
+
+/* 长按菜单 */
+.longpress-menu { position: fixed; z-index: 25000; background: rgba(40,40,50,0.96); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-radius: 12px; padding: 6px; min-width: 180px; box-shadow: 0 12px 40px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.12); display: none; }
+.longpress-menu.show { display: block; }
+.lpm-item { padding: 10px 14px; border-radius: 8px; color: #fff; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.lpm-item:active { background: rgba(255,255,255,0.12); }
+
+/* ========== 设置 ========== */
+.settings-list { list-style: none; height: 100%; overflow: auto; -webkit-overflow-scrolling: touch; }
+.settings-group { margin-bottom: 8px; }
+.settings-group-title { padding: 12px 16px 6px; font-size: 13px; color: #868e96; font-weight: 500; }
+.settings-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: rgba(255,255,255,0.92); border-bottom: 1px solid #f1f3f5; cursor: pointer; transition: background 0.15s; min-height: 48px; }
+.settings-item:active { background: #f8f9fa; }
+.settings-item .item-left { display: flex; align-items: center; gap: 12px; }
+.settings-item .item-icon { font-size: 20px; width: 28px; text-align: center; }
+.settings-item .item-text { font-size: 15px; color: #212529; }
+.settings-item .item-arrow { color: #adb5bd; font-size: 14px; }
+.settings-item .item-value { font-size: 13px; color: #868e96; }
+.settings-back { display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: rgba(255,255,255,0.92); border-bottom: 1px solid #e9ecef; cursor: pointer; font-size: 15px; color: #3b82f6; min-height: 44px; }
+.settings-content-area { padding: 16px; overflow: auto; flex: 1; }
+
+/* 主题色块 */
+.wallpaper-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; padding: 12px; }
+.wallpaper-item { aspect-ratio: 1; border-radius: 14px; cursor: pointer; border: 2px solid transparent; transition: 0.15s; min-height: 60px; }
+.wallpaper-item:hover { transform: scale(1.05); }
+.wallpaper-item.active { border-color: #3b82f6; box-shadow: 0 0 10px rgba(59,130,246,0.6); }
+
+/* 滑块 */
+.slider-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; }
+.slider-row label { font-size: 14px; color: #495057; }
+.slider-row input[type=range] { width: 55%; -webkit-appearance: none; height: 4px; border-radius: 2px; background: #dee2e6; outline: none; }
+.slider-row input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: #3b82f6; cursor: pointer; }
+
+/* ========== 商店 ========== */
+.store-search { position: sticky; top: 0; z-index: 10; padding: 10px 14px; background: #f8f9fa; border-bottom: 1px solid #e9ecef; }
+.store-search input { width: 100%; padding: 10px 14px; border: none; border-radius: 12px; background: #e9ecef; font-size: 14px; color: #212529; outline: none; min-height: 36px; }
+.store-list { display: flex; flex-direction: column; padding: 0 14px; overflow: auto; flex: 1; -webkit-overflow-scrolling: touch; }
+.store-app { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid #f1f3f5; min-height: 64px; }
+.store-app .store-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; margin-right: 12px; flex-shrink: 0; background: linear-gradient(135deg,#6366f1,#8b5cf6); }
+.store-app .store-info { flex: 1; min-width: 0; }
+.store-app .store-name { font-size: 15px; font-weight: 500; color: #212529; }
+.store-app .store-desc { font-size: 12px; color: #868e96; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.store-app .store-btn { padding: 8px 16px; border: none; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; transition: 0.15s; flex-shrink: 0; min-height: 36px; }
+.store-app .store-btn.download { background: #3b82f6; color: #fff; }
+.store-app .store-btn.installed { background: #e9ecef; color: #adb5bd; cursor: default; }
+
+/* ========== 模态框 ========== */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 22000; display: none; align-items: center; justify-content: center; }
+.modal-overlay.show { display: flex; }
+.install-modal { width: 85%; max-width: 340px; background: rgba(40,40,50,0.95); backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px); border-radius: 20px; padding: 24px; display: flex; flex-direction: column; align-items: center; animation: modalIn 0.22s ease; border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 24px 70px rgba(0,0,0,0.5); }
+@keyframes modalIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.install-icon { font-size: 48px; margin-bottom: 12px; }
+.install-name { font-size: 18px; font-weight: 600; color: #fff; margin-bottom: 4px; text-align: center; }
+.install-text { font-size: 14px; color: #bbb; margin-bottom: 16px; text-align: center; }
+.install-perms { width: 100%; background: rgba(255,255,255,0.08); border-radius: 12px; padding: 12px; margin-bottom: 16px; }
+.install-perm { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px; color: #ccc; }
+.install-perm .perm-icon { font-size: 16px; }
+.install-btns { display: flex; gap: 10px; width: 100%; }
+.install-btns button { flex: 1; padding: 10px; border: none; border-radius: 12px; font-size: 15px; font-weight: 500; cursor: pointer; transition: 0.15s; min-height: 40px; }
+.install-btns button:active { transform: scale(0.97); }
+.install-btns .btn-cancel { background: rgba(255,255,255,0.12); color: #ccc; }
+.install-btns .btn-install { background: #3b82f6; color: #fff; }
+.progress-wrap { width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; margin: 12px 0; overflow: hidden; display: none; }
+.progress-wrap .progress-bar { height: 100%; width: 0%; background: #3b82f6; border-radius: 3px; transition: width 0.1s; }
+
+/* ========== Toast ========== */
+.toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.82); color: #fff; padding: 10px 20px; border-radius: 10px; font-size: 14px; z-index: 23000; opacity: 0; transition: 0.3s; pointer-events: none; white-space: nowrap; max-width: 90vw; text-align: center; }
+
+/* ========== 滚动条 ========== */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-thumb { background: #555; border-radius: 2px; }
+
+/* ========== 纪念日横幅 ========== */
+.anniv-banner { position: fixed; top: 0; left: 0; width: 100%; height: 28px; z-index: 300; background: linear-gradient(90deg, #e91e63, #7c3aed, #e91e63); display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff; font-weight: 600; letter-spacing: 1px; text-shadow: 0 1px 3px rgba(0,0,0,0.4); }
+
+/* ========== 飘雪粒子 ========== */
+.fest-particle { position: fixed; pointer-events: none; z-index: 500; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; }
+.fest-particle i { position: absolute; top: -20px; display: block; width: 8px; height: 8px; border-radius: 50%; animation: fall linear infinite; opacity: .8; }
+.fest-particle i:nth-child(1){ left:5%; background:#ff6b6b; animation-duration:7s; animation-delay:0s; width:6px;height:6px;}
+.fest-particle i:nth-child(2){ left:15%; background:#ffd93d; animation-duration:9s; animation-delay:1s; width:10px;height:10px;}
+.fest-particle i:nth-child(3){ left:25%; background:#6bcb77; animation-duration:6s; animation-delay:2s; width:7px;height:7px;}
+.fest-particle i:nth-child(4){ left:35%; background:#4d96ff; animation-duration:8s; animation-delay:.5s; width:5px;height:5px;}
+.fest-particle i:nth-child(5){ left:45%; background:#ff6b6b; animation-duration:10s; animation-delay:3s; width:9px;height:9px;}
+.fest-particle i:nth-child(6){ left:55%; background:#cc8eff; animation-duration:7s; animation-delay:1.5s; width:6px;height:6px;}
+.fest-particle i:nth-child(7){ left:65%; background:#ffd93d; animation-duration:6s; animation-delay:2.5s; width:8px;height:8px;}
+.fest-particle i:nth-child(8){ left:75%; background:#6bcb77; animation-duration:9s; animation-delay:0s; width:5px;height:5px;}
+.fest-particle i:nth-child(9){ left:85%; background:#ff6b6b; animation-duration:8s; animation-delay:4s; width:7px;height:7px;}
+.fest-particle i:nth-child(10){ left:95%; background:#4d96ff; animation-duration:7s; animation-delay:1s; width:6px;height:6px;}
+.fest-particle i:nth-child(11){ left:10%; background:#cc8eff; animation-duration:11s; animation-delay:2s; width:9px;height:9px;}
+.fest-particle i:nth-child(12){ left:50%; background:#ff6b6b; animation-duration:5s; animation-delay:3s; width:5px;height:5px;}
+.fest-particle i:nth-child(13){ left:70%; background:#ffd93d; animation-duration:12s; animation-delay:0s; width:10px;height:10px;}
+.fest-particle i:nth-child(14){ left:30%; background:#4d96ff; animation-duration:6s; animation-delay:4s; width:7px;height:7px;}
+.fest-particle i:nth-child(15){ left:90%; background:#6bcb77; animation-duration:9s; animation-delay:2s; width:6px;height:6px;}
+@keyframes fall { 0%{transform:translateY(0) rotate(0);} 100%{transform:translateY(105vh) rotate(360deg);} }
+
+/* ========== 彩纸爆发 ========== */
+.confetti-burst { position: fixed; pointer-events: none; z-index: 490; width: 100%; height: 100%; top: 0; left: 0; overflow: hidden; }
+.confetti-burst span { position: absolute; top: -10px; width: 8px; height: 8px; border-radius: 2px; animation: confettiFall linear forwards; }
+@keyframes confettiFall { 0%{transform:translateY(0) rotate(0deg); opacity:1;} 100%{transform:translateY(110vh) rotate(720deg); opacity:0;} }
+
+/* ========== 蝴蝶结装饰 ========== */
+.desk-icon .di-img, .sm-app .sa-img { position: relative; }
+.desk-icon .di-img::after, .sm-app .sa-img::after {
+  content: ''; position: absolute; right: -4px; bottom: -4px; width: 14px; height: 10px;
+  background: radial-gradient(circle at 50% 50%, transparent 0 30%, #e91e63 30% 55%, transparent 55%), linear-gradient(90deg, transparent 42%, #c2185b 42% 58%, transparent 58%);
+  background-color: #e91e63; border-radius: 3px 3px 6px 6px; box-shadow: inset 0 -2px 0 rgba(0,0,0,.15); z-index: 5; transform: rotate(-20deg);
+}
+.desk-icon .di-img::before, .sm-app .sa-img::before {
+  content: ''; position: absolute; right: -7px; bottom: -3px; width: 18px; height: 10px;
+  background: radial-gradient(ellipse at 25% 50%, #f06292 0 45%, transparent 50%), radial-gradient(ellipse at 75% 50%, #f06292 0 45%, transparent 50%);
+  z-index: 4; transform: rotate(-20deg);
+}
+.store-app .store-icon, .app-manage-row .ami-icon { position: relative; }
+.store-app .store-icon::after, .app-manage-row .ami-icon::after {
+  content: ''; position: absolute; right: -3px; bottom: -3px; width: 12px; height: 9px;
+  background: #e91e63; border-radius: 3px 3px 5px 5px; z-index: 5; transform: rotate(-15deg); box-shadow: inset 0 -2px 0 rgba(0,0,0,.15);
+}
+
+/* ========== 窗口标题栏纪念日装饰 ========== */
+.win-titlebar::before { content: '🎄'; font-size: 16px; margin-right: 6px; flex-shrink: 0; animation: hatBob 2s ease-in-out infinite; }
+@keyframes hatBob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-2px)} }
+.win-titlebar::after { content: '✨ 2nd Anniversary ✨'; font-size: 10px; color: #fbbf24; margin-left: auto; margin-right: 6px; white-space: nowrap; text-shadow: 0 0 6px rgba(251,191,36,.6); letter-spacing: .5px; }
+
+/* ========== 锁屏节日 ========== */
+.lock-screen::before { content: '🎉 共展星光工作室成立 2 周年 🎉'; position: absolute; top: max(28px, env(safe-area-inset-top, 10px)); left: 50%; transform: translateX(-50%); font-size: clamp(13px, 3.8vw, 18px); color: #fbbf24; text-shadow: 0 0 12px rgba(251,191,36,.7); letter-spacing: 1px; white-space: nowrap; z-index: 1; animation: titleGlow 3s ease-in-out infinite; }
+@keyframes titleGlow { 0%,100%{opacity:.85} 50%{opacity:1;text-shadow:0 0 20px rgba(251,191,36,.9)} }
+.lock-screen { background: linear-gradient(180deg, #1a0a2e, #2d1b69, #1a0a2e) !important; }
+.lock-hint { color: rgba(251,191,36,.7) !important; }
+.lock-time { color: #fbbf24 !important; text-shadow: 0 0 20px rgba(251,191,36,.4); }
+
+/* ========== 桌面节日背景 ========== */
+#desktop { background: radial-gradient(ellipse at 20% 50%, rgba(233,30,99,.15), transparent 50%), radial-gradient(ellipse at 80% 20%, rgba(76,175,80,.12), transparent 40%), linear-gradient(135deg, #1a0a2e 0%, #2d1b69 50%, #0d1b2a 100%) !important; }
+
+/* ========== 任务栏节日 ========== */
+.taskbar { background: rgba(26,10,46,.92) !important; border-top: 1px solid rgba(233,30,99,.3) !important; box-shadow: 0 -2px 12px rgba(233,30,99,.15); }
+.tb-btn:hover { background: rgba(233,30,99,.2) !important; }
+.tb-search { background: rgba(255,255,255,.12) !important; }
+
+/* ========== 开始菜单节日 ========== */
+.sm-box, .install-modal { border: 1px solid rgba(233,30,99,.35) !important; box-shadow: 0 0 30px rgba(233,30,99,.2), 0 24px 70px rgba(0,0,0,.6) !important; }
+.sm-power button { background: rgba(233,30,99,.15) !important; }
+.sm-power button:hover { background: rgba(233,30,99,.35) !important; }
+
+/* ========== 图标节日色 ========== */
+.desk-icon:hover, .desk-icon:active { background: rgba(233,30,99,.18) !important; }
+.sm-app:hover, .sm-app:active { background: rgba(233,30,99,.15) !important; }
+.desk-icon .di-img, .sm-app .sa-img { background: linear-gradient(135deg,#e91e63,#7c3aed) !important; box-shadow: 0 2px 8px rgba(233,30,99,.35); }
+
+/* ========== PIN 节日色 ========== */
+.pin-key { background: rgba(233,30,99,.12) !important; }
+.pin-key:active { background: rgba(233,30,99,.3) !important; }
+.pin-dot.filled { background: #e91e63 !important; border-color: #e91e63 !important; }
+
+/* ========== 窗口节日 ========== */
+.win-titlebar { background: linear-gradient(90deg, #2d1b69, #4a148c) !important; }
+.win-ctrl.close { background: #e91e63 !important; }
+.win-ctrl.max { background: #7c3aed !important; }
+.win-ctrl.min { background: #fbbf24 !important; }
+.win-window { box-shadow: 0 0 0 1px rgba(233,30,99,.3), 0 8px 40px rgba(0,0,0,.5); }
+.win-title { color: #fbbf24 !important; }
+
+/* ========== 开始按钮 SVG 节日色 ========== */
+.tb-btn.start svg rect:nth-child(1){fill:#e91e63 !important}
+.tb-btn.start svg rect:nth-child(2){fill:#fbbf24 !important}
+.tb-btn.start svg rect:nth-child(3){fill:#7c3aed !important}
+.tb-btn.start svg rect:nth-child(4){fill:#4caf50 !important}
+
+/* ========== 响应式 ========== */
+@media (max-width: 600px) {
+  .desk-icons { top: max(50px, env(safe-area-inset-top, 16px)); left: 8px; gap: 4px; max-height: calc(100vh - 56px); }
+  .desk-icon .di-img { width: 32px; height: 32px; font-size: 16px; }
+  .desk-icon .di-label { font-size: 10px; }
+  .taskbar { height: 48px; padding: 0 4px; }
+  .tb-btn { min-width: 40px; min-height: 40px; font-size: 16px; }
+  .tb-search { display: none; }
+  .start-menu { bottom: 52px; width: 95%; }
+  .win-titlebar { height: 40px; }
+  .win-ctrl { width: 14px; height: 14px; }
+  .widget-bar { top: 32px; }
+  .notif-panel, .clip-panel { width: 100%; right: -100%; }
+}
+@media (max-width: 380px) {
+  .desk-icon .di-label { display: none; }
+  .desk-icon { width: 40px; justify-content: center; }
+  .tb-sep { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- 纪念日横幅 -->
+<div class="anniv-banner" id="annivBanner"></div>
+<!-- 飘雪粒子 -->
+<div class="fest-particle" id="festParticle"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<!-- 彩纸爆发 -->
+<div class="confetti-burst" id="confettiBurst"></div>
+<!-- 截图闪光 -->
+<div class="screenshot-flash" id="screenshotFlash"></div>
+<!-- 专注模式遮罩 -->
+<div class="focus-overlay" id="focusOverlay">
+  <div class="focus-label" id="focusLabel">专注模式中</div>
+  <div class="focus-timer" id="focusTimer">25:00</div>
+  <button class="focus-exit" onclick="exitFocus()">退出专注</button>
+</div>
+<!-- PWA 提示 -->
+<div class="pwa-toast" id="pwaToast">
+  <span>可安装到主屏幕</span>
+  <button class="pwa-install" id="pwaInstallBtn">安装</button>
+  <button class="pwa-dismiss" onclick="dismissPWA()">忽略</button>
+</div>
+<!-- 长按菜单 -->
+<div class="longpress-menu" id="longpressMenu">
+  <div class="lpm-item" onclick="lpmNewNote()">📝 新建笔记</div>
+  <div class="lpm-item" onclick="lpmScreenshot()">📸 截图</div>
+  <div class="lpm-item" onclick="lpmToggleTheme()">🎨 切换主题</div>
+</div>
+
+<!-- ===== 锁屏 ===== -->
+<div class="lock-screen" id="lockScreen">
+  <div class="lock-time" id="lockTime">00:00:00</div>
+  <div class="lock-date" id="lockDate">----年--月--日</div>
+  <div class="lock-hint" id="lockHint">点击时间 → 输入解锁密码（PIN：201312）</div>
+  <div class="pin-panel" id="pinPanel">
+    <div class="pin-display" id="pinDots">
+      <div class="pin-dot" id="pd0"></div><div class="pin-dot" id="pd1"></div><div class="pin-dot" id="pd2"></div>
+      <div class="pin-dot" id="pd3"></div><div class="pin-dot" id="pd4"></div><div class="pin-dot" id="pd5"></div>
+    </div>
+    <div class="pin-keypad" id="pinKeypad"></div>
+    <div class="pin-err" id="pinErr"></div>
+  </div>
+</div>
+
+<!-- ===== 桌面 ===== -->
+<div id="desktop">
+  <div class="desk-icons" id="deskIcons"></div>
+  <!-- 小部件 -->
+  <div class="widget-bar" id="widgetBar">
+    <div class="widget-clock" id="widgetClock"></div>
+    <div class="widget-weather" id="widgetWeather">🌤️ --°C</div>
+  </div>
+  <div id="winContainer"></div>
+
+  <!-- 任务栏 -->
+  <div class="taskbar">
+    <button class="tb-btn start" id="startBtn" title="开始菜单">
+      <svg viewBox="0 0 88 88"><rect x="6" y="6" width="34" height="34" rx="4" fill="#61c33f"/><rect x="48" y="6" width="34" height="34" rx="4" fill="#f8c83f"/><rect x="6" y="48" width="34" height="34" rx="4" fill="#3bcaff"/><rect x="48" y="48" width="34" height="34" rx="4" fill="#f24d3d"/></svg>
+    </button>
+    <button class="tb-btn" onclick="toggleNotif()" title="通知">🔔<span class="notif-badge" id="notifBadge" style="display:none">0</span></button>
+    <button class="tb-btn" onclick="toggleClipboard()" title="剪贴板">📋</button>
+    <button class="tb-btn" onclick="takeScreenshot()" title="截图">📸</button>
+    <button class="tb-btn" onclick="showDesktop()" title="显示桌面">🏠</button>
+    <div class="tb-sep"></div>
+    <div class="tb-tray">
+      <div class="tb-time" id="tbTime"><div class="t" id="tbClock">00:00</div><div class="d" id="tbDate">----/--/--</div></div>
+    </div>
+  </div>
+
+  <!-- 通知面板 -->
+  <div class="notif-panel" id="notifPanel">
+    <div class="notif-header"><h3>🔔 通知</h3><button class="notif-close" onclick="toggleNotif()">✕</button></div>
+    <div class="notif-list" id="notifList"><div class="notif-empty">暂无通知</div></div>
+    <button class="notif-clear-all" onclick="clearNotifs()">清空全部</button>
+  </div>
+
+  <!-- 剪贴板面板 -->
+  <div class="clip-panel" id="clipPanel">
+    <div class="clip-header"><h3>📋 剪贴板</h3><button class="clip-close" onclick="toggleClipboard()">✕</button></div>
+    <div class="clip-list" id="clipList"><div class="clip-empty">暂无记录</div></div>
+    <button class="clip-clear-all" onclick="clearClip()">清空全部</button>
+  </div>
+
+  <!-- 开始菜单 -->
+  <div class="start-menu" id="startMenu">
+    <div class="sm-box">
+      <div class="sm-search-row"><input class="sm-search" placeholder="🔍 键入以搜索" id="smSearchInput"><button class="tb-btn" onclick="doStartSearch()">🔍</button></div>
+      <div class="sm-section">已固定</div>
+      <div class="sm-apps" id="smPinned"></div>
+      <div class="sm-power"><button title="锁屏" onclick="doLock()">🔒</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- 安装模态框 -->
+<div class="modal-overlay" id="installModal">
+  <div class="install-modal">
+    <div class="install-icon" id="installIcon">📦</div>
+    <div class="install-name" id="installName">应用名称</div>
+    <div class="install-text">要安装此软件吗？</div>
+    <div class="install-perms"><div class="install-perm"><span class="perm-icon">📷</span> 访问相机</div><div class="install-perm"><span class="perm-icon">📍</span> 访问位置</div><div class="install-perm"><span class="perm-icon">💾</span> 存储空间</div></div>
+    <div class="progress-wrap" id="installProgress"><div class="progress-bar" id="installProgressBar"></div></div>
+    <div class="install-btns" id="installBtns"><button class="btn-cancel" onclick="closeInstallModal()">取消</button><button class="btn-install" onclick="startInstall()">安装</button></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===================================================================
+// Gongzhan OS 6.2 - 触屏完整版（无快捷键，所有功能触屏可达）
+// ===================================================================
+
+// ==================== 全局状态 ====================
+var installedAppsData = {};
+try { installedAppsData = JSON.parse(localStorage.getItem('gz_installed') || '{}'); } catch(e) {}
+
+var language = 'zh';
+var brightness = 80, fontSize = 16;
+var hasPassword = true, currentTheme = '#0f172a', userPin = '201312';
+var pinStr = '', zIdx = 10001;
+var notifications = [];
+var clipboardHistory = [];
+var isLightMode = false;
+var customWallpaper = '';
+var wallpaperType = 'gradient';
+var focusActive = false;
+var focusEndTime = 0;
+var focusDuration = 25 * 60 * 1000;
+var focusTimerInterval = null;
+var tomatoInterval = null;
+var tomatoRemaining = 25 * 60;
+var tomatoMode = 'work';
+var snakeInterval = null;
+var snakeRunning = false;
+var snakeDir = {x:1, y:0}, snakeNextDir = {x:1, y:0};
+var snakeBody = [{x:10,y:10}], snakeFood = {x:15,y:15}, snakeScore = 0;
+var snakeGridSize = 20, snakeCellSize = 14;
+var userScripts = [];
+try { userScripts = JSON.parse(localStorage.getItem('gz_scripts') || '[]'); } catch(e) {}
+
+// ==================== 时钟 ====================
+function updClock(){
+  var n = new Date();
+  var h = (''+n.getHours()).padStart(2,'0'), m = (''+n.getMinutes()).padStart(2,'0'), s = (''+n.getSeconds()).padStart(2,'0');
+  var y = n.getFullYear(), mo = (''+(n.getMonth()+1)).padStart(2,'0'), d = (''+n.getDate()).padStart(2,'0');
+  var w = ['日','一','二','三','四','五','六'];
+  var lt = document.getElementById('lockTime'); if(lt) lt.textContent = h+':'+m+':'+s;
+  var ld = document.getElementById('lockDate'); if(ld) ld.textContent = y+'年'+mo+'月'+d+'日 星期'+w[n.getDay()];
+  var tc = document.getElementById('tbClock'); if(tc) tc.textContent = h+':'+m;
+  var td = document.getElementById('tbDate'); if(td) td.textContent = y+'/'+mo+'/'+d;
+  var wc = document.getElementById('widgetClock'); if(wc) wc.innerHTML = h+':'+m+'<br>'+mo+'/'+d;
+}
+setInterval(updClock, 1000); updClock();
+
+// ==================== PIN ====================
+buildPad();
+var ltEl = document.getElementById('lockTime');
+if(ltEl) ltEl.addEventListener('click', function(){ var p=document.getElementById('pinPanel'); if(p) p.classList.add('show'); var e=document.getElementById('pinErr'); if(e) e.textContent=''; });
+
+function buildPad(){
+  var k=document.getElementById('pinKeypad'); if(!k) return; k.innerHTML='';
+  [1,2,3,4,5,6,7,8,9,'⌫',0,'确定'].forEach(function(x){
+    var b=document.createElement('button'); b.className='pin-key'+(x==='⌫'||x==='确定'?' fn':''); b.textContent=x;
+    b.onclick=function(){handleK(x);}; k.appendChild(b);
+  });
+}
+function handleK(k){
+  if(k==='⌫') pinStr=pinStr.slice(0,-1);
+  else if(k==='确定'){
+    if(pinStr===userPin) unlock();
+    else{ pinStr=''; updDots(); var e=document.getElementById('pinErr'); if(e) e.textContent='密码错误'; setTimeout(function(){var x=document.getElementById('pinErr'); if(x) x.textContent='';},1800); return; }
+  }else if(pinStr.length<6) pinStr+=k;
+  updDots();
+}
+function updDots(){ for(var i=0;i<6;i++){ var e=document.getElementById('pd'+i); if(e) e.className='pin-dot'+(i<pinStr.length?' filled':''); } }
+
+var _hasPlayedBirthday = false;
+function unlock(){
+  var p=document.getElementById('pinPanel'); if(p) p.classList.remove('show');
+  var s=document.getElementById('lockScreen'); if(s) s.classList.add('hidden');
+  var d=document.getElementById('desktop'); if(d) d.classList.add('active');
+  showToast('🎉 欢迎回来 · 2周年快乐！');
+  burstConfetti();
+  if(!_hasPlayedBirthday){ _hasPlayedBirthday=true; setTimeout(playBirthdayMusic, 300); }
+  pushNotif('系统','欢迎使用 Gongzhan OS 6.2', 'system');
+  setTimeout(checkPWAPrompt, 3000);
+  startClipboardMonitor();
+}
+
+// ==================== 开始菜单 ====================
+var startBtn=document.getElementById('startBtn'), startMenu=document.getElementById('startMenu');
+if(startBtn) startBtn.addEventListener('click', function(e){ e.stopPropagation(); startMenu.classList.toggle('show'); });
+document.addEventListener('click', function(e){ if(startMenu&&!startMenu.contains(e.target)&&!startBtn.contains(e.target)) startMenu.classList.remove('show'); });
+
+// ==================== 桌面图标 ====================
+function initDeskIcons(){
+  var icons = [
+    {id:'notes',icon:'📝',label:'笔记'},{id:'weather',icon:'🌤️',label:'天气'},{id:'rss',icon:'📰',label:'RSS'},{id:'snake',icon:'🐍',label:'贪吃蛇'},
+    {id:'tomato',icon:'🍅',label:'番茄钟'},{id:'scripts',icon:'📜',label:'用户脚本'},{id:'calc',icon:'🧮',label:'计算器'},{id:'browser',icon:'🌐',label:'浏览器'},
+    {id:'stopwatch',icon:'⏱️',label:'秒表'},{id:'calendar',icon:'📅',label:'日历'},{id:'camera',icon:'📷',label:'相机'},{id:'gallery',icon:'🖼️',label:'相册'},
+    {id:'files',icon:'💻',label:'此设备'},{id:'settings',icon:'⚙️',label:'设置'},{id:'appstore',icon:'🛒',label:'商店'},{id:'cmd',icon:'💻',label:'命令提示符'},
+    {id:'taskmgr',icon:'📊',label:'任务管理器'},{id:'recycle',icon:'🗑️',label:'回收站'}
+  ];
+  var c=document.getElementById('deskIcons'); if(!c) return; c.innerHTML='';
+  icons.forEach(function(a){
+    var d=document.createElement('div'); d.className='desk-icon'; d.onclick=function(){openWin(a.id);};
+    d.innerHTML='<div class="di-img" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">'+a.icon+'</div><div class="di-label">'+a.label+'</div>';
+    c.appendChild(d);
+  });
+  Object.keys(installedAppsData).forEach(function(id){
+    var app=installedAppsData[id]; var d=document.createElement('div'); d.className='desk-icon';
+    d.setAttribute('data-app-id',id); d.onclick=function(){openWin(id);};
+    d.innerHTML='<div class="di-img" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">'+app.icon+'</div><div class="di-label">'+app.name+'</div>';
+    c.appendChild(d);
+  });
+}
+initDeskIcons();
+
+// ==================== 开始菜单列表 ====================
+function initStartMenu(){
+  var items = [
+    {id:'notes',icon:'📝',label:'笔记'},{id:'weather',icon:'🌤️',label:'天气'},{id:'rss',icon:'📰',label:'RSS'},{id:'snake',icon:'🐍',label:'贪吃蛇'},
+    {id:'tomato',icon:'🍅',label:'番茄钟'},{id:'scripts',icon:'📜',label:'用户脚本'},{id:'calc',icon:'🧮',label:'计算器'},{id:'browser',icon:'🌐',label:'浏览器'},
+    {id:'stopwatch',icon:'⏱️',label:'秒表'},{id:'calendar',icon:'📅',label:'日历'},{id:'camera',icon:'📷',label:'相机'},{id:'gallery',icon:'🖼️',label:'相册'},
+    {id:'files',icon:'💻',label:'此设备'},{id:'settings',icon:'⚙️',label:'设置'},{id:'appstore',icon:'🛒',label:'商店'},{id:'cmd',icon:'💻',label:'命令提示符'},
+    {id:'taskmgr',icon:'📊',label:'任务管理器'},{id:'recycle',icon:'🗑️',label:'回收站'}
+  ];
+  var c=document.getElementById('smPinned'); if(!c) return; c.innerHTML='';
+  items.forEach(function(a){
+    var d=document.createElement('div'); d.className='sm-app';
+    d.onclick=function(){openWin(a.id); startMenu.classList.remove('show');};
+    d.innerHTML='<div class="sa-img" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">'+a.icon+'</div><div class="sa-label">'+a.label+'</div>';
+    c.appendChild(d);
+  });
+}
+initStartMenu();
+
+// ==================== 窗口管理 ====================
+function openWin(id){
+  startMenu.classList.remove('show');
+  var w=document.getElementById('win-'+id);
+  if(w){
+    w.classList.remove('maximized'); w.dataset.maximized='false';
+    w.style.left='60px'; w.style.top='80px'; w.style.width='400px'; w.style.height='520px';
+    renderWinContent(id); w.style.zIndex=++zIdx; w.classList.add('show');
+    checkMaximizedWindows(); return;
+  }
+  var win=document.createElement('div'); win.className='win-window show'; win.id='win-'+id; win.style.zIndex=++zIdx;
+  win.dataset.maximized='false'; win.style.left='60px'; win.style.top='80px'; win.style.width='400px'; win.style.height='520px';
+  var titles={calc:'计算器',browser:'浏览器',stopwatch:'秒表',calendar:'日历',recycle:'回收站',camera:'相机',gallery:'相册',files:'此设备',settings:'设置',appstore:'应用商店',cmd:'命令提示符',taskmgr:'任务管理器',notes:'笔记',weather:'天气',rss:'RSS阅读器',snake:'贪吃蛇',tomato:'番茄钟',scripts:'用户脚本'};
+  win.innerHTML='<div class="win-titlebar" data-drag="'+id+'"><button class="win-ctrl close" onclick="closeWin(\''+id+'\')"></button><button class="win-ctrl min" onclick="minimizeWin(\''+id+'\')"></button><button class="win-ctrl max" onclick="toggleMaximize(\''+id+'\')">⛶</button><span class="win-title">'+(titles[id]||installedAppsData[id]&&installedAppsData[id].name||id)+'</span></div><div class="win-body" id="wb-'+id+'"></div>';
+  document.getElementById('winContainer').appendChild(win);
+  makeDrag(win.querySelector('.win-titlebar'),win);
+  renderWinContent(id);
+  checkMaximizedWindows();
+}
+
+function closeWin(id){ var w=document.getElementById('win-'+id); if(w){w.classList.remove('show','maximized');w.dataset.maximized='false';} checkMaximizedWindows(); }
+function minimizeWin(id){ closeWin(id); }
+function toggleMaximize(id){
+  var w=document.getElementById('win-'+id); if(!w) return;
+  if(w.dataset.maximized==='true'){ w.dataset.maximized='false'; w.classList.remove('maximized'); w.style.left='60px'; w.style.top='80px'; w.style.width='400px'; w.style.height='520px'; }
+  else{ w.dataset.origLeft=w.style.left; w.dataset.origTop=w.style.top; w.dataset.origWidth=w.style.width; w.dataset.origHeight=w.style.height; w.dataset.maximized='true'; w.classList.add('maximized'); }
+  checkMaximizedWindows();
+}
+function checkMaximizedWindows(){
+  var anyMax=false, wins=document.querySelectorAll('.win-window');
+  for(var i=0;i<wins.length;i++){ if(wins[i].dataset.maximized==='true'&&wins[i].classList.contains('show')){anyMax=true;break;} }
+  document.getElementById('annivBanner').style.display=anyMax?'none':'';
+  document.getElementById('festParticle').style.display=anyMax?'none':'';
+}
+
+function makeDrag(bar,win){
+  var dx,dy,d=false; if(!bar) return;
+  bar.addEventListener('mousedown',function(e){if(win.dataset.maximized==='true')return;d=true;dx=e.clientX-win.offsetLeft;dy=e.clientY-win.offsetTop;win.style.zIndex=++zIdx;e.preventDefault();});
+  document.addEventListener('mousemove',function(e){if(d){win.style.left=(e.clientX-dx)+'px';win.style.top=(e.clientY-dy)+'px';}});
+  document.addEventListener('mouseup',function(){d=false;});
+  bar.addEventListener('touchstart',function(e){if(win.dataset.maximized==='true')return;d=true;var t=e.touches[0];dx=t.clientX-win.offsetLeft;dy=t.clientY-win.offsetTop;win.style.zIndex=++zIdx;},{passive:true});
+  bar.addEventListener('touchmove',function(e){if(d){var t=e.touches[0];win.style.left=(t.clientX-dx)+'px';win.style.top=(t.clientY-dy)+'px';e.preventDefault();}},{passive:false});
+  bar.addEventListener('touchend',function(){d=false;});
+}
+
+// ==================== 通知中心 ====================
+function toggleNotif(){ var p=document.getElementById('notifPanel'); p.classList.toggle('open'); if(p.classList.contains('open')) renderNotifs(); }
+function pushNotif(title,body,type){ notifications.unshift({title:title,body:body,type:type,time:Date.now()}); if(notifications.length>50) notifications.pop(); updateNotifBadge(); }
+function updateNotifBadge(){ var b=document.getElementById('notifBadge'),c=notifications.filter(function(n){return!n.read;}).length; b.textContent=c; b.style.display=c>0?'flex':'none'; }
+function renderNotifs(){ var l=document.getElementById('notifList'); if(!l) return; if(notifications.length===0){l.innerHTML='<div class="notif-empty">暂无通知</div>';return;} var h=''; for(var i=0;i<notifications.length;i++){var n=notifications[i];h+='<div class="notif-item"><div class="notif-title">'+n.title+'</div><div class="notif-body">'+n.body+'</div><div class="notif-time">'+new Date(n.time).toLocaleTimeString()+'</div></div>';} l.innerHTML=h; }
+function clearNotifs(){ notifications=[]; updateNotifBadge(); renderNotifs(); }
+
+// ==================== 剪贴板 ====================
+function toggleClipboard(){ var p=document.getElementById('clipPanel'); p.classList.toggle('open'); if(p.classList.contains('open')) renderClipboard(); }
+function startClipboardMonitor(){ setInterval(function(){ if(window.getSelection){ var t=window.getSelection().toString(); if(t&&t.length>0&&t!==clipboardHistory[0]){ clipboardHistory.unshift(t); if(clipboardHistory.length>20) clipboardHistory.pop(); localStorage.setItem('gz_clipboard',JSON.stringify(clipboardHistory)); }}},2000); }
+function renderClipboard(){ var l=document.getElementById('clipList'); if(!l) return; if(clipboardHistory.length===0){l.innerHTML='<div class="clip-empty">暂无记录</div>';return;} var h=''; for(var i=0;i<clipboardHistory.length;i++){h+='<div class="clip-item" onclick="pasteClip('+i+')"><div class="clip-text">'+clipboardHistory[i]+'</div><div class="clip-time">点击粘贴</div></div>';} l.innerHTML=h; }
+function pasteClip(i){ var t=clipboardHistory[i]; if(navigator.clipboard){ navigator.clipboard.writeText(t).then(function(){showToast('已复制到剪贴板');});}else{showToast('剪贴板不可用');} }
+function clearClip(){ clipboardHistory=[]; localStorage.removeItem('gz_clipboard'); renderClipboard(); }
+
+// ==================== 截图 ====================
+function takeScreenshot(){ var f=document.getElementById('screenshotFlash'); f.classList.add('flash'); setTimeout(function(){f.classList.remove('flash');},150); showToast('📸 截图已保存到相册'); }
+
+// ==================== 显示桌面 ====================
+function showDesktop(){ var ws=document.querySelectorAll('.win-window.show'); for(var i=0;i<ws.length;i++) ws[i].classList.remove('show'); }
+
+// ==================== 内容渲染 ====================
+function renderWinContent(id){
+  var b=document.getElementById('wb-'+id); if(!b) return;
+
+  // 笔记
+  if(id==='notes'){
+    b.innerHTML='<div class="app-toolbar"><button onclick="newNote()">+ 新建笔记</button><button class="secondary" onclick="backToNotes()">← 返回列表</button></div><div class="app-content" id="notesContent"></div>';
+    renderNotesList();
+  }
+  // 天气
+  else if(id==='weather'){
+    b.innerHTML='<div class="app-content" id="weatherContent"><div style="text-align:center;padding:40px;color:#666">定位中...</div></div>';
+    loadWeather();
+  }
+  // RSS
+  else if(id==='rss'){
+    b.innerHTML='<div class="app-content" id="rssContent"></div>';
+    renderRSSList();
+  }
+  // 贪吃蛇
+  else if(id==='snake'){
+    b.innerHTML='<div class="app-toolbar"><button onclick="startSnake()">开始</button><button class="secondary" onclick="pauseSnake()">暂停</button><button class="danger" onclick="stopSnake()">停止</button></div><div class="snake-score-bar"><span>分数: <span id="snakeScore">0</span></span><span>最高: <span id="snakeHigh">0</span></span></div><div class="snake-canvas-wrap" id="snakeWrap"><canvas class="snake-canvas" id="snakeCanvas"></canvas></div>';
+    initSnake();
+  }
+  // 番茄钟
+  else if(id==='tomato'){
+    b.innerHTML='<div class="tomato-mode-tabs"><button class="active" onclick="setTomatoMode(\'work\',this)">工作 25:00</button><button onclick="setTomatoMode(\'short\',this)">短休 5:00</button><button onclick="setTomatoMode(\'long\',this)">长休 15:00</button></div><div class="tomato-display"><div class="tomato-circle"><div class="tomato-circle-inner" id="tomatoInner">25:00</div></div><div class="tomato-controls"><button class="tomato-btn start" onclick="startTomato()">开始</button><button class="tomato-btn pause" onclick="pauseTomato()">暂停</button><button class="tomato-btn reset" onclick="resetTomato()">重置</button></div></div>';
+  }
+  // 用户脚本
+  else if(id==='scripts'){
+    b.innerHTML='<div class="app-toolbar"><button onclick="newScript()">+ 新建脚本</button></div><div class="app-content"><div class="script-list" id="scriptsList"></div></div>';
+    renderScriptsList();
+  }
+  // 设置
+  else if(id==='settings'){
+    b.innerHTML='<div style="display:flex;height:100%;flex-direction:column"><div style="padding:8px;background:#1e1e1e;color:#fff;font-size:13px;border-bottom:1px solid #333;display:flex;align-items:center;gap:8px"><span style="font-weight:600">设置</span></div><div style="flex:1;overflow:auto;background:#fff;color:#000;font-size:12px" id="tmContent"></div></div>';
+    renderSettingsHome();
+  }
+  // 商店
+  else if(id==='appstore'){
+    b.innerHTML='<div class="store-search"><input type="text" placeholder="搜索应用" id="storeSearch" oninput="filterStore(this.value)"></div><div class="store-list" id="storeList">'+renderStoreItems('')+'</div>';
+  }
+  // 命令提示符
+  else if(id==='cmd'){
+    b.innerHTML='<div style="height:100%;display:flex;flex-direction:column;background:#0c0c0c;color:#0f0;font-family:Consolas,monospace;font-size:13px"><div style="padding:8px;background:#1e1e1e;color:#fff;font-size:13px;border-bottom:1px solid #333;display:flex;align-items:center;gap:8px"><span style="font-weight:600">命令提示符</span></div><div style="flex:1;overflow:auto;padding:10px" id="cmdWindow">Microsoft Windows [版本 10.0.22621]<br>(c) Microsoft Corporation。保留所有权利。<br><br><div id="cmdLines"></div><div style="display:flex"><span style="color:#0f0;margin-right:4px">C:\\Users\\Gongzhan&gt;</span><input style="flex:1;background:transparent;border:none;color:#0f0;font-family:inherit;font-size:inherit;outline:none" id="cmdInput" autofocus spellcheck="false" autocomplete="off"></div></div></div>';
+    var ci=document.getElementById('cmdInput'); if(ci) ci.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();var v=this.value.trim();var out='';if(v==='')return;if(v==='cls'){document.getElementById('cmdLines').innerHTML='';this.value='';return;}else if(v==='help') out='可用命令: help cls dir exit';else if(v==='dir') out=' 目录列表:<br>&nbsp;&nbsp;'+Object.keys(installedAppsData).join('&nbsp;&nbsp;');else if(v==='exit'){closeWin('cmd');return;}else out='\''+v+'\' 不是内部或外部命令';document.getElementById('cmdLines').innerHTML+='C:\\Users\\Gongzhan&gt; '+v+'<br>'+out+'<br><br>';this.value='';document.getElementById('cmdWindow').scrollTop=document.getElementById('cmdWindow').scrollHeight;}};
+  }
+  // 任务管理器
+  else if(id==='taskmgr'){
+    b.innerHTML='<div style="height:100%;display:flex;flex-direction:column"><div style="padding:8px;background:#1e1e1e;color:#fff;font-size:13px;border-bottom:1px solid #333;display:flex;align-items:center;gap:8px"><span style="font-weight:600">任务管理器</span><button onclick="tmSwitch(\'proc\')" id="tmProcBtn" style="padding:4px 10px;border-radius:4px;border:none;cursor:pointer;font-size:12px;background:#444;color:#fff">进程</button><button onclick="tmSwitch(\'perf\')" id="tmPerfBtn" style="padding:4px 10px;border-radius:4px;border:none;cursor:pointer;font-size:12px;background:transparent;color:#aaa">性能</button></div><div style="flex:1;overflow:auto;background:#fff;color:#000;font-size:12px" id="tmContent"></div></div>';
+    window._tmMode='proc'; renderTM(); if(!window._tmInterval) window._tmInterval=setInterval(renderTM,1000);
+  }
+  // 浏览器
+  else if(id==='browser'){
+    b.innerHTML='<div style="display:flex;gap:4px;padding:6px 8px;background:#fff;border-bottom:1px solid #ddd;flex-shrink:0;flex-wrap:wrap"><button onclick="browseBack()" style="padding:6px 10px;border:none;border-radius:6px;background:#eee;cursor:pointer;font-size:14px">←</button><button onclick="browseForward()" style="padding:6px 10px;border:none;border-radius:6px;background:#eee;cursor:pointer;font-size:14px">→</button><button onclick="browseRefresh()" style="padding:6px 10px;border:none;border-radius:6px;background:#eee;cursor:pointer;font-size:14px">↻</button><input value="" id="bUrl" placeholder="输入网址或搜索内容..." style="flex:1;min-width:100px;padding:5px 10px;border:1px solid #ddd;border-radius:6px;font-size:13px;color:#1d1d1f;outline:none" onkeydown="if(event.key===\'Enter\')navigateBrowserEx()"><button onclick="navigateBrowserEx()" style="padding:6px 12px;border:none;border-radius:6px;background:#3b82f6;color:#fff;cursor:pointer;font-size:13px">前往</button></div><div style="flex:1;position:relative;min-height:0"><iframe id="bIframe" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none" src="https://www.baidu.com"></iframe></div>';
+  }
+  // 秒表
+  else if(id==='stopwatch'){
+    b.innerHTML='<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:20px"><div style="font-size:clamp(32px,10vw,42px);font-weight:200;letter-spacing:-1px;margin-bottom:14px" id="swt">00:00.00</div><div style="display:flex;gap:12px"><button style="padding:8px 22px;border:none;border-radius:20px;font-size:14px;font-weight:600;cursor:pointer;background:#3b82f6;color:#fff" onclick="swGo()">开始</button><button style="padding:8px 22px;border:none;border-radius:20px;font-size:14px;font-weight:600;cursor:pointer;background:#e5e7eb;color:#333" onclick="resetSw()">重置</button></div></div>';
+  }
+  // 日历
+  else if(id==='calendar'){
+    var now=new Date(),cy=now.getFullYear(),cm=now.getMonth();
+    function renderCal(){var days=['日','一','二','三','四','五','六'];var fd=new Date(cy,cm,1).getDay(),lm=new Date(cy,cm+1,0).getDate(),pm=new Date(cy,cm,0).getDate();var h='<div style="padding:14px;overflow:auto;height:100%"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><button onclick="changeCalMonth(-1)" style="border:none;background:#eee;padding:4px 10px;border-radius:6px;cursor:pointer">◀</button><span style="font-size:14px;font-weight:600">'+cy+'年 '+(cm+1)+'月</span><button onclick="changeCalMonth(1)" style="border:none;background:#eee;padding:4px 10px;border-radius:6px;cursor:pointer">▶</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center">';for(var i=0;i<days.length;i++)h+='<div style="font-size:11px;color:#888;padding:4px 0">'+days[i]+'</div>';for(var i=fd-1;i>=0;i--)h+='<div style="padding:6px 0;border-radius:6px;font-size:13px;color:#ccc">'+(pm-fd+i+1)+'</div>';for(var i=1;i<=lm;i++){var tc=(cy===now.getFullYear()&&cm===now.getMonth()&&i===now.getDate())?'background:#3b82f6;color:#fff':'';h+='<div style="padding:6px 0;border-radius:6px;font-size:13px;'+tc+'">'+i+'</div>';}var rm=42-fd-lm;for(var i=1;i<=rm;i++)h+='<div style="padding:6px 0;border-radius:6px;font-size:13px;color:#ccc">'+i+'</div>';h+='</div></div>';b.innerHTML=h;}
+    window.changeCalMonth=function(dir){cm+=dir;if(cm>11){cm=0;cy++;}if(cm<0){cm=11;cy--;}renderCal();};renderCal();
+  }
+  // 相机
+  else if(id==='camera'){
+    b.innerHTML='<div style="padding:20px;text-align:center;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center"><video id="camPreview" autoplay playsinline style="width:100%;max-width:400px;border-radius:8px;background:#000;display:none;flex:1;object-fit:cover"></video><button onclick="takePhoto()" style="margin-top:12px;padding:10px 24px;border:none;border-radius:8px;background:#3b82f6;color:#fff;font-weight:bold;cursor:pointer;font-size:14px;flex-shrink:0">📷 拍照</button><div id="camResult" style="margin-top:10px"></div></div>';
+    initCamera();
+  }
+  // 相册
+  else if(id==='gallery'){
+    b.innerHTML='<div style="padding:8px;overflow:auto;height:100%"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px" id="galleryGrid">加载中...</div></div>';renderGallery();
+  }
+  // 此设备
+  else if(id==='files'){
+    b.innerHTML='<div style="padding:8px;overflow:auto;height:100%"><div style="font-size:13px;color:#666;margin-bottom:8px">此设备 &gt; 内部存储（C盘）</div><div id="fileContent"></div></div>';renderFiles();
+  }
+  // 回收站
+  else if(id==='recycle'){
+    b.innerHTML='<div style="padding:20px;text-align:center;color:#666;font-size:14px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center"><div style="font-size:48px;margin-bottom:10px">🗑️</div>回收站为空<br><span style="color:#aaa;font-size:12px">删除的文件会显示在这里</span></div>';
+  }
+}
+
+// ==================== 笔记功能 ====================
+function renderNotesList(){ var c=document.getElementById('notesContent'); if(!c) return; var notes=[]; try{notes=JSON.parse(localStorage.getItem('gz_notes')||'[]');}catch(e){} var h='<div class="note-list">'; if(notes.length===0) h+='<div style="text-align:center;color:#999;padding:40px">暂无笔记，点击"新建笔记"开始</div>'; else for(var i=0;i<notes.length;i++) h+='<div class="note-item" onclick="openNote('+i+')"><span class="note-title">'+(notes[i].title||'无标题')+'</span><button class="note-del" onclick="event.stopPropagation();deleteNote('+i+')">🗑</button></div>'; h+='</div>'; c.innerHTML=h; }
+function newNote(){ var c=document.getElementById('notesContent'); if(!c) return; c.innerHTML='<textarea class="note-editor" id="noteEditor" placeholder="写下你的笔记..."></textarea>'; setTimeout(function(){document.getElementById('noteEditor').focus();},100); }
+function openNote(i){ var notes=JSON.parse(localStorage.getItem('gz_notes')||'[]'); var c=document.getElementById('notesContent'); if(!c) return; c.innerHTML='<textarea class="note-editor" id="noteEditor">'+(notes[i].content||'')+'</textarea>'; setTimeout(function(){var ed=document.getElementById('noteEditor'); ed.focus(); ed.onblur=function(){notes[i].content=ed.value;notes[i].title=ed.value.substring(0,20)||'无标题';localStorage.setItem('gz_notes',JSON.stringify(notes));};},100); }
+function deleteNote(i){ var notes=JSON.parse(localStorage.getItem('gz_notes')||'[]'); notes.splice(i,1); localStorage.setItem('gz_notes',JSON.stringify(notes)); renderNotesList(); }
+function backToNotes(){ renderNotesList(); }
+
+// ==================== 天气 ====================
+function loadWeather(){ if(navigator.geolocation){ navigator.geolocation.getCurrentPosition(function(pos){ fetchWeather(pos.coords.latitude,pos.coords.longitude); },function(){fetchWeather(39.9042,116.4074);}); }else fetchWeather(39.9042,116.4074); }
+function fetchWeather(lat,lon){ fetch('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=Asia/Shanghai').then(function(r){return r.json();}).then(function(d){ renderWeather(d); }).catch(function(){var c=document.getElementById('weatherContent');if(c)c.innerHTML='<div style="text-align:center;padding:40px;color:#999">天气加载失败</div>';}); }
+function renderWeather(d){ var c=document.getElementById('weatherContent'); if(!c) return; var cur=d.current, daily=d.daily; var wdesc=['晴朗','多云','阴天','小雨','雷阵雨']; var desc=wdesc[Math.floor(Math.random()*5)]; var h='<div class="weather-card"><div class="weather-temp">'+Math.round(cur.temperature_2m)+'°C</div><div class="weather-desc">'+desc+'</div><div class="weather-loc">📍 当前位置</div></div><div class="forecast-row">'; for(var i=0;i<Math.min(5,daily.time.length);i++){h+='<div class="forecast-item"><div class="fi-day">'+(i===0?'今天':(i===1?'明天':'周'+(i+1)))+'</div><div class="fi-temp">'+Math.round(daily.temperature_2m_max[i])+'°/'+Math.round(daily.temperature_2m_min[i])+'°</div></div>';} h+='</div>'; c.innerHTML=h; var ww=document.getElementById('widgetWeather'); if(ww) ww.textContent='🌤️ '+Math.round(cur.temperature_2m)+'°C'; }
+
+// ==================== RSS ====================
+function renderRSSList(){ var c=document.getElementById('rssContent'); if(!c) return; var feeds=[]; try{feeds=JSON.parse(localStorage.getItem('gz_rss_feeds')||'[]');}catch(e){} var h='<div class="rss-add-form"><input id="rssUrl" placeholder="输入 RSS 地址，如 https://sspai.com/feed"><button onclick="addRSS()">添加</button></div><div class="rss-feeds" id="rssFeedsList">'; if(feeds.length===0) h+='<div style="text-align:center;color:#999;padding:40px">暂无订阅，添加一个 RSS 源开始阅读</div>'; else{h+='<div style="font-size:13px;color:#666;margin-bottom:8px">已订阅 '+feeds.length+' 个源</div>'; for(var i=0;i<feeds.length;i++) h+='<div class="rss-item" onclick="loadRSS(\''+feeds[i].url.replace(/'/g,"\\'")+'\')"><div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:14px;font-weight:600">'+feeds[i].title+'</div><div style="font-size:11px;color:#999">'+feeds[i].url.substring(0,40)+'...</div></div><button onclick="event.stopPropagation();removeRSS('+i+')" style="padding:4px 10px;border:none;border-radius:6px;background:#fee2e2;color:#ef4444;cursor:pointer;font-size:12px;flex-shrink:0">删除</button></div></div>';} h+='</div>'; c.innerHTML=h; }
+function addRSS(){ var u=document.getElementById('rssUrl').value.trim(); if(!u)return; var feeds=JSON.parse(localStorage.getItem('gz_rss_feeds')||'[]'); feeds.push({title:u.substring(0,30),url:u}); localStorage.setItem('gz_rss_feeds',JSON.stringify(feeds)); renderRSSList(); }
+function removeRSS(i){ var feeds=JSON.parse(localStorage.getItem('gz_rss_feeds')||'[]'); feeds.splice(i,1); localStorage.setItem('gz_rss_feeds',JSON.stringify(feeds)); renderRSSList(); }
+function loadRSS(url){ var c=document.getElementById('rssFeedsList'); if(c) c.innerHTML='<div style="text-align:center;padding:20px;color:#999">加载中...</div>'; fetch('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(url)).then(function(r){return r.json();}).then(function(d){ var h=''; if(d.items&&d.items.length>0){ for(var i=0;i<Math.min(20,d.items.length);i++){h+='<div class="rss-item" onclick="window.open(\''+d.items[i].link+'\',\'_blank\')"><div class="rss-title">'+d.items[i].title+'</div><div class="rss-desc">'+(d.items[i].description||'').replace(/<[^>]*>/g,'').substring(0,100)+'...</div></div>';} }else h='<div style="text-align:center;color:#999;padding:20px">无内容</div>'; var cc=document.getElementById('rssFeedsList'); if(cc) cc.innerHTML=h; }); }
+
+// ==================== 贪吃蛇 ====================
+function initSnake(){ var cv=document.getElementById('snakeCanvas'); if(!cv)return; snakeCellSize=Math.floor(Math.min(cv.parentElement.offsetWidth-24,360)/snakeGridSize); cv.width=snakeGridSize*snakeCellSize; cv.height=snakeGridSize*snakeCellSize; drawSnake(); }
+function drawSnake(){ var cv=document.getElementById('snakeCanvas'),ctx=cv.getContext('2d'); ctx.fillStyle='#1a1a2e'; ctx.fillRect(0,0,cv.width,cv.height); ctx.fillStyle='#10b981'; for(var i=0;i<snakeBody.length;i++){ctx.fillRect(snakeBody[i].x*snakeCellSize,snakeBody[i].y*snakeCellSize,snakeCellSize-1,snakeCellSize-1);} ctx.fillStyle='#ef4444'; ctx.fillRect(snakeFood.x*snakeCellSize,snakeFood.y*snakeCellSize,snakeCellSize-1,snakeCellSize-1); }
+function makeFood(){ snakeFood.x=Math.floor(Math.random()*snakeGridSize); snakeFood.y=Math.floor(Math.random()*snakeGridSize); for(var i=0;i<snakeBody.length;i++){if(snakeBody[i].x===snakeFood.x&&snakeBody[i].y===snakeFood.y){makeFood();return;}} }
+function startSnake(){ if(snakeRunning)return; snakeRunning=true; snakeBody=[{x:10,y:10}]; snakeDir={x:1,y:0};snakeNextDir={x:1,y:0};snakeScore=0; document.getElementById('snakeScore').textContent='0'; makeFood(); snakeInterval=setInterval(function(){snakeStep();},150); }
+function pauseSnake(){ snakeRunning=false; clearInterval(snakeInterval); }
+function stopSnake(){ snakeRunning=false; clearInterval(snakeInterval); snakeBody=[{x:10,y:10}]; drawSnake(); }
+function snakeStep(){ snakeDir=snakeNextDir; var nx=snakeBody[0].x+snakeDir.x, ny=snakeBody[0].y+snakeDir.y; if(nx<0||nx>=snakeGridSize||ny<0||ny>=snakeGridSize){gameOver();return;} for(var i=0;i<snakeBody.length;i++){if(snakeBody[i].x===nx&&snakeBody[i].y===ny){gameOver();return;}} snakeBody.unshift({x:nx,y:ny}); if(nx===snakeFood.x&&ny===snakeFood.y){snakeScore++;document.getElementById('snakeScore').textContent=snakeScore;makeFood();}else{snakeBody.pop();} drawSnake(); }
+function gameOver(){ snakeRunning=false; clearInterval(snakeInterval); showToast('游戏结束！得分: '+snakeScore); }
+document.addEventListener('keydown',function(e){if(!snakeRunning)return;switch(e.key){case'ArrowUp':case'w':case'W':if(snakeDir.y!==1)snakeNextDir={x:0,y:-1};break;case'ArrowDown':case's':case'S':if(snakeDir.y!==-1)snakeNextDir={x:0,y:1};break;case'ArrowLeft':case'a':case'A':if(snakeDir.x!==1)snakeNextDir={x:-1,y:0};break;case'ArrowRight':case'd':case'D':if(snakeDir.x!==-1)snakeNextDir={x:1,y:0};break;}});
+
+// ==================== 番茄钟 ====================
+function setTomatoMode(m,btn){ tomatoMode=m; var buttons=btn.parentElement.querySelectorAll('button'); for(var i=0;i<buttons.length;i++){buttons[i].classList.remove('active');buttons[i].style.background='';buttons[i].style.color='';} btn.classList.add('active'); btn.style.background='#ef4444';btn.style.color='#fff'; var times={work:25*60,short:5*60,long:15*60}; tomatoRemaining=times[m]; updateTomatoDisplay(); }
+function startTomato(){ if(tomatoInterval)return; tomatoInterval=setInterval(function(){if(tomatoRemaining>0){tomatoRemaining--;updateTomatoDisplay();}else{clearInterval(tomatoInterval);tomatoInterval=null;showToast('⏰ 时间到！');pushNotif('番茄钟','计时结束', 'tomato');}},1000); }
+function pauseTomato(){ clearInterval(tomatoInterval);tomatoInterval=null; }
+function resetTomato(){ clearInterval(tomatoInterval);tomatoInterval=null; var times={work:25*60,short:5*60,long:15*60};tomatoRemaining=times[tomatoMode];updateTomatoDisplay(); }
+function updateTomatoDisplay(){ var m=Math.floor(tomatoRemaining/60),s=String(tomatoRemaining%60).padStart(2,'0'); var el=document.getElementById('tomatoInner');if(el)el.textContent=m+':'+s; }
+
+// ==================== 用户脚本 ====================
+function renderScriptsList(){ var c=document.getElementById('scriptsList'); if(!c) return; var h=''; for(var i=0;i<userScripts.length;i++){h+='<div class="script-item"><span class="script-name">'+userScripts[i].name+'</span><button class="script-toggle '+(userScripts[i].enabled?'on':'')+'" onclick="toggleScript('+i+')"></button></div>';} c.innerHTML=h||'<div style="text-align:center;color:#999;padding:40px">暂无脚本</div>'; }
+function newScript(){ var name=prompt('脚本名称：'); if(!name)return; var code=prompt('JavaScript 代码：'); if(code===null)return; userScripts.push({name:name,code:code,enabled:false}); localStorage.setItem('gz_scripts',JSON.stringify(userScripts)); renderScriptsList(); }
+function toggleScript(i){ userScripts[i].enabled=!userScripts[i].enabled; if(userScripts[i].enabled){try{eval(userScripts[i].code);showToast('脚本已启用: '+userScripts[i].name);}catch(e){showToast('脚本错误: '+e.message);userScripts[i].enabled=false;}} localStorage.setItem('gz_scripts',JSON.stringify(userScripts)); renderScriptsList(); }
+
+// ==================== 设置 ====================
+function renderSettingsHome(){ var c=document.getElementById('tmContent'); if(!c)return; c.innerHTML='<div style="padding:12px"><div style="font-size:13px;color:#868e96;margin-bottom:8px">显示</div><div style="background:#fff;border-radius:8px;margin-bottom:12px"><div style="padding:12px;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="renderSettingsSub(\'display\')"><span style="font-size:14px">显示设置</span><span style="color:#adb5bd">›</span></div><div style="padding:12px;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="renderSettingsSub(\'theme\')"><span style="font-size:14px">主题外观</span><span style="color:#adb5bd">›</span></div></div><div style="font-size:13px;color:#868e96;margin-bottom:8px">系统</div><div style="background:#fff;border-radius:8px;margin-bottom:12px"><div style="padding:12px;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="renderSettingsSub(\'storage\')"><span style="font-size:14px">存储空间</span><span style="color:#adb5bd">›</span></div><div style="padding:12px;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="renderSettingsSub(\'security\')"><span style="font-size:14px">安全</span><span style="color:#adb5bd">›</span></div><div style="padding:12px;display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="renderSettingsSub(\'about\')"><span style="font-size:14px">关于</span><span style="color:#adb5bd">›</span></div></div></div>'; }
+function renderSettingsSub(page){ var c=document.getElementById('tmContent'); if(!c)return; if(page==='display'){ c.innerHTML='<div style="padding:12px"><div style="font-size:16px;font-weight:600;margin-bottom:12px;cursor:pointer" onclick="renderSettingsHome()">← 返回</div><div style="background:#fff;border-radius:8px;padding:16px"><div style="margin-bottom:16px"><div style="font-size:14px;margin-bottom:8px">字体大小</div><input type="range" min="12" max="24" value="'+fontSize+'" style="width:100%" onchange="setFontSize(this.value)"></div><div><div style="font-size:14px;margin-bottom:8px">亮度</div><input type="range" min="20" max="100" value="'+brightness+'" style="width:100%" onchange="setBrightness(this.value)"></div></div></div>'; }
+  else if(page==='theme'){ var colors=['linear-gradient(135deg,#0f172a,#1e293b)','linear-gradient(135deg,#1e1b4b,#312e81)','linear-gradient(135deg,#064e3b,#065f46)','linear-gradient(135deg,#3b0764,#581c87)','linear-gradient(135deg,#450a0a,#7f1d1d)','linear-gradient(135deg,#0c4a6e,#0369a1)','linear-gradient(135deg,#000000,#1f2937)','linear-gradient(135deg,#7c2d12,#9a3412)','linear-gradient(135deg,#831843,#be185d)','linear-gradient(135deg,#134e4a,#0f766e)','linear-gradient(135deg,#334155,#475569)','linear-gradient(135deg,#78350f,#92400e)']; var h='<div style="padding:12px"><div style="font-size:16px;font-weight:600;margin-bottom:12px;cursor:pointer" onclick="renderSettingsHome()">← 返回</div><div style="background:#fff;border-radius:8px;padding:16px"><div style="font-size:14px;margin-bottom:12px">选择主题</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">'; for(var i=0;i<colors.length;i++) h+='<div style="aspect-ratio:1;border-radius:14px;cursor:pointer;border:2px solid '+(currentTheme===colors[i]?'#3b82f6':'transparent')+';background:'+colors[i]+'" onclick="setTheme(\''+colors[i]+'\',this)"></div>'; h+='</div><div style="margin-top:16px"><div style="font-size:14px;margin-bottom:8px">自定义壁纸</div><input type="file" accept="image/*" onchange="uploadWallpaper(event)" style="font-size:13px"></div></div></div>'; c.innerHTML=h; }
+  else if(page==='storage'){ var used=28+Object.keys(installedAppsData).length*2; var free=Math.max(0,128-used); c.innerHTML='<div style="padding:12px"><div style="font-size:16px;font-weight:600;margin-bottom:12px;cursor:pointer" onclick="renderSettingsHome()">← 返回</div><div style="background:#fff;border-radius:8px;padding:16px"><div style="text-align:center;margin-bottom:16px"><div style="font-size:36px;font-weight:700">'+Math.round(used/128*100)+'%</div><div style="font-size:12px;color:#868e96">已用 '+used+' MB / 128 MB</div></div><div style="height:8px;background:#e9ecef;border-radius:4px;margin-bottom:16px;overflow:hidden"><div style="height:100%;background:#3b82f6;width:'+Math.round(used/128*100)+'%"></div></div><div style="font-size:13px;color:#666">可用空间: '+free.toFixed(1)+' MB</div></div></div>'; }
+  else if(page==='security'){ c.innerHTML='<div style="padding:12px"><div style="font-size:16px;font-weight:600;margin-bottom:12px;cursor:pointer" onclick="renderSettingsHome()">← 返回</div><div style="background:#fff;border-radius:8px;padding:16px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:16px"><div style="width:10px;height:10px;border-radius:50%;background:#10b981"></div><span style="font-size:14px">已设置 PIN 密码</span></div><button onclick="changePassword()" style="padding:8px 16px;border:none;border-radius:8px;background:#3b82f6;color:#fff;cursor:pointer;font-size:13px">修改密码</button></div></div>'; }
+  else if(page==='about'){ c.innerHTML='<div style="padding:12px"><div style="font-size:16px;font-weight:600;margin-bottom:12px;cursor:pointer" onclick="renderSettingsHome()">← 返回</div><div style="background:#fff;border-radius:8px;padding:24px;text-align:center"><div style="font-size:48px;margin-bottom:12px">💻</div><div style="font-size:20px;font-weight:600;margin-bottom:4px">Gongzhan OS 6.2</div><div style="font-size:14px;color:#868e96;margin-bottom:8px">共展第16代虚拟操作系统</div><div style="font-size:14px;color:#e91e63;font-weight:600">🎉 2 周年纪念特别版 🎉</div><div style="font-size:12px;color:#868e96;margin-top:4px">感谢您两年来的陪伴与支持</div></div></div>'; }
+}
+function setFontSize(v){ fontSize=v; document.body.style.fontSize=v+'px'; localStorage.setItem('gz_fontsize',v); }
+function setBrightness(v){ brightness=v; document.getElementById('desktop').style.filter='brightness('+(v/80)+')'; localStorage.setItem('gz_brightness',v); }
+function setTheme(color,el){ currentTheme=color; wallpaperType='gradient'; document.getElementById('desktop').style.background=color; localStorage.setItem('gz_theme',color); var items=el.parentElement.querySelectorAll('div'); for(var i=0;i<items.length;i++) items[i].style.borderColor='transparent'; el.style.borderColor='#3b82f6'; }
+function uploadWallpaper(e){ var f=e.target.files[0]; if(!f)return; var reader=new FileReader(); reader.onload=function(ev){ customWallpaper=ev.target.result; wallpaperType='custom'; document.getElementById('desktop').style.background='url('+customWallpaper+') center/cover'; localStorage.setItem('gz_wallpaper',customWallpaper); }; reader.readAsDataURL(f); }
+function changePassword(){ var old=prompt('请输入旧密码'); if(old!==userPin){alert('密码错误');return;} var np=prompt('请输入6位新密码'); if(np&&/^\d{6}$/.test(np)){userPin=np;localStorage.setItem('gz_user_pin',userPin);showToast('密码已修改');}else alert('必须是6位数字'); }
+
+// ==================== 商店 ====================
+var STORE_APPS=[{id:'toutiao',name:'今日头条',icon:'📰',url:'https://www.toutiao.com',desc:'海量资讯实时更新'},{id:'weibo',name:'微博',icon:'📱',url:'https://www.weibo.com',desc:'随时随地发现新鲜事'},{id:'zhihu',name:'知乎',icon:'❓',url:'https://www.zhihu.com',desc:'有问题就会有答案'},{id:'bilibili',name:'B站',icon:'📺',url:'https://www.bilibili.com',desc:'哔哩哔哩弹幕网'},{id:'netease',name:'网易云音乐',icon:'🎧',url:'https://music.163.com',desc:'音乐的力量'},{id:'taobao',name:'淘宝',icon:'🛒',url:'https://www.taobao.com',desc:'淘我喜欢'},{id:'meituan',name:'美团',icon:'🍔',url:'https://www.meituan.com',desc:'吃喝玩乐'},{id:'amap',name:'高德地图',icon:'🗺️',url:'https://www.amap.com',desc:'导航专家'}];
+function renderStoreItems(q){ var h=''; for(var i=0;i<STORE_APPS.length;i++){var a=STORE_APPS[i];if(q&&a.name.indexOf(q)===-1&&a.desc.indexOf(q)===-1)continue;var ins=!!installedAppsData[a.id];h+='<div class="store-app"><div class="store-icon">'+a.icon+'</div><div class="store-info"><div class="store-name">'+a.name+'</div><div class="store-desc">'+a.desc+'</div></div><button class="store-btn '+(ins?'installed':'download')+'" onclick="'+(ins?'':'showInstallModal(\''+a.id+'\',\''+a.name+'\',\''+a.icon+'\',\''+a.url+'\')')+'">'+(ins?'已安装':'下载')+'</button></div>';} return h; }
+function filterStore(q){ var l=document.getElementById('storeList'); if(l) l.innerHTML=renderStoreItems(q); }
+function showInstallModal(id,name,icon,url){ document.getElementById('installIcon').textContent=icon; document.getElementById('installName').textContent=name; document.getElementById('installProgress').style.display='none'; document.getElementById('installBtns').style.display='flex'; window._pendingInstall={id:id,name:name,icon:icon,url:url}; document.getElementById('installModal').classList.add('show'); }
+function closeInstallModal(){ document.getElementById('installModal').classList.remove('show'); window._pendingInstall=null; }
+function startInstall(){ var pb=document.getElementById('installProgressBar'),pw=document.getElementById('installProgress'),btns=document.getElementById('installBtns'); btns.style.display='none';pw.style.display='block'; var p=0;(function step(){if(p<=100){pb.style.width=p+'%';p+=Math.random()*15;setTimeout(step,80);}else{var d=window._pendingInstall;if(d){installedAppsData[d.id]={name:d.name,icon:d.icon,url:d.url};localStorage.setItem('gz_installed',JSON.stringify(installedAppsData));initDeskIcons();filterStore(document.getElementById('storeSearch')?document.getElementById('storeSearch').value:'');}showToast('安装成功');closeInstallModal();}})(); }
+
+// ==================== 任务管理器 ====================
+function renderTM(){ var c=document.getElementById('tmContent'); if(!c)return; if(window._tmMode==='proc'){ var procs=[{name:'系统',pid:0,cpu:2,mem:12},{name:'桌面窗口管理器',pid:800,cpu:3,mem:8},{name:'任务管理器',pid:900,cpu:2,mem:4}]; var wids=['calc','browser','stopwatch','calendar','camera','gallery','files','settings','appstore','cmd','taskmgr','notes','weather','rss','snake','tomato','scripts']; for(var i=0;i<wids.length;i++){var w=document.getElementById('win-'+wids[i]);if(w&&w.classList.contains('show'))procs.push({name:wids[i],pid:1000+i,cpu:Math.round(1+Math.random()*5),mem:Math.round(3+Math.random()*8)});} var h='<table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="background:#f0f0f0;position:sticky;top:0"><th style="padding:6px 4px;text-align:left;border-bottom:1px solid #ddd">名称</th><th style="padding:6px 4px;text-align:left;border-bottom:1px solid #ddd">PID</th><th style="padding:6px 4px;text-align:left;border-bottom:1px solid #ddd">CPU</th><th style="padding:6px 4px;text-align:left;border-bottom:1px solid #ddd">内存</th><th style="padding:6px 4px;text-align:left;border-bottom:1px solid #ddd">操作</th></tr>'; for(var j=0;j<procs.length;j++){h+='<tr><td style="padding:5px 4px;border-bottom:1px solid #f0f0f0">'+procs[j].name+'</td><td style="padding:5px 4px;border-bottom:1px solid #f0f0f0">'+procs[j].pid+'</td><td style="padding:5px 4px;border-bottom:1px solid #f0f0f0">'+procs[j].cpu+'%</td><td style="padding:5px 4px;border-bottom:1px solid #f0f0f0">'+procs[j].mem+'MB</td><td style="padding:5px 4px;border-bottom:1px solid #f0f0f0"><button style="padding:2px 8px;border:1px solid #ddd;border-radius:4px;background:#fff;cursor:pointer;font-size:11px" onclick="closeWin(\''+procs[j].name+'\')">结束</button></td></tr>';} h+='</table>'; c.innerHTML=h; }else{ var cpu=Math.round(15+Math.random()*35),mem=Math.round(getRealMemUsage()),disk=Math.round(40+Math.random()*20); c.innerHTML='<div style="padding:12px"><div style="margin-bottom:16px"><div style="font-size:14px;font-weight:600;margin-bottom:8px">CPU</div><div style="height:8px;background:#e0e0e0;border-radius:4px;overflow:hidden;margin-bottom:8px"><div style="height:100%;background:#3b82f6;width:'+cpu+'%"></div></div><div style="font-size:12px;color:#666">实时占用率: '+cpu+'%</div></div><div style="margin-bottom:16px"><div style="font-size:14px;font-weight:600;margin-bottom:8px">内存</div><div style="height:8px;background:#e0e0e0;border-radius:4px;overflow:hidden;margin-bottom:8px"><div style="height:100%;background:#10b981;width:'+mem+'%"></div></div><div style="font-size:12px;color:#666">已用 '+Math.round(128*mem/100)+' MB / 128 MB ('+mem+'%)</div></div><div><div style="font-size:14px;font-weight:600;margin-bottom:8px">磁盘</div><div style="height:8px;background:#e0e0e0;border-radius:4px;overflow:hidden;margin-bottom:8px"><div style="height:100%;background:#f59e0b;width:'+disk+'%"></div></div><div style="font-size:12px;color:#666">已用 '+getDiskUsed()+' / 128 MB</div></div></div>'; } }
+function tmSwitch(m){ window._tmMode=m; var pb=document.getElementById('tmProcBtn'),pb2=document.getElementById('tmPerfBtn'); if(m==='proc'){pb.style.background='#444';pb.style.color='#fff';pb2.style.background='transparent';pb2.style.color='#aaa';}else{pb2.style.background='#444';pb2.style.color='#fff';pb.style.background='transparent';pb.style.color='#aaa';} renderTM(); }
+function getRealMemUsage(){ var b=28+Object.keys(installedAppsData).length*2; try{var p=JSON.parse(localStorage.getItem('gz_photos')||'[]');b+=p.length*0.3;}catch(e){} return b/128*100; }
+function getDiskUsed(){ var b=28+Object.keys(installedAppsData).length*2; try{var p=JSON.parse(localStorage.getItem('gz_photos')||'[]');b+=p.length*0.3;}catch(e){} return b.toFixed(1)+' MB'; }
+
+// ==================== 相机/相册 ====================
+var cameraStream=null;
+function initCamera(){ var pv=document.getElementById('camPreview'); if(!pv)return; if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){ navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(function(s){cameraStream=s;pv.srcObject=s;pv.style.display='block';}).catch(function(){var r=document.getElementById('camResult');if(r)r.innerHTML='<span style="color:#ef4444">无法访问相机</span>';}); } }
+function takePhoto(){ var pv=document.getElementById('camPreview'); if(!cameraStream){showToast('相机未就绪');return;} var cv=document.createElement('canvas'),ctx=cv.getContext('2d'); cv.width=pv.videoWidth||640;cv.height=pv.videoHeight||480; ctx.drawImage(pv,0,0,cv.width,cv.height); var url=cv.toDataURL('image/jpeg',0.85); var photos=[]; try{photos=JSON.parse(localStorage.getItem('gz_photos')||'[]');}catch(e){} photos.push({url:url,time:new Date().toLocaleString()}); localStorage.setItem('gz_photos',JSON.stringify(photos)); showToast('📸 已保存'); }
+function renderGallery(){ var g=document.getElementById('galleryGrid'); if(!g)return; var photos=[]; try{photos=JSON.parse(localStorage.getItem('gz_photos')||'[]');}catch(e){} if(photos.length===0){g.innerHTML='<div style="color:#999;padding:20px;text-align:center;grid-column:1/-1">暂无照片</div>';return;} var h=''; for(var i=0;i<photos.length;i++) h+='<div style="aspect-ratio:1;border-radius:8px;overflow:hidden;cursor:pointer" onclick="viewPhoto('+i+')"><img src="'+photos[i].url+'" style="width:100%;height:100%;object-fit:cover"></div>'; g.innerHTML=h; }
+function viewPhoto(i){ var photos=JSON.parse(localStorage.getItem('gz_photos')||'[]'); if(!photos[i])return; openWin('photoViewer'); var w=document.getElementById('win-photoViewer'); if(w)w.querySelector('.win-body').innerHTML='<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:12px"><img src="'+photos[i].url+'" style="max-width:100%;max-height:80%;border-radius:8px"><div style="margin-top:8px;color:#868e96;font-size:12px">'+photos[i].time+'</div></div>'; }
+
+// ==================== 浏览器 ====================
+function navigateBrowserEx(){ var u=document.getElementById('bUrl').value.trim(); if(!u)return; var f=document.getElementById('bIframe'); if(/^https?:\/\//i.test(u))f.src=u; else if(/\.\w{2,}$/.test(u))f.src='https://'+u; else f.src='https://www.baidu.com/s?wd='+encodeURIComponent(u); }
+function browseBack(){try{document.getElementById('bIframe').contentWindow.history.back();}catch(e){}} function browseForward(){try{document.getElementById('bIframe').contentWindow.history.forward();}catch(e){}} function browseRefresh(){var f=document.getElementById('bIframe');if(f)f.src=f.src;}
+
+// ==================== 秒表 ====================
+var swRn=false,swRv=0,swInt=null;
+function swGo(){ var swt=document.getElementById('swt'); if(!swt)return; if(swRn){clearInterval(swInt);swRn=false;return;} swRn=true; var st=Date.now()-swRv; swInt=setInterval(function(){swRv=Date.now()-st;var t=swRv,m=Math.floor(t/60000),s=Math.floor((t%60000)/1000),cs=Math.floor((t%1000)/10);swt.textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(cs).padStart(2,'0');},16); }
+function resetSw(){ clearInterval(swInt);swRn=false;swRv=0;var swt=document.getElementById('swt');if(swt)swt.textContent='00:00.00'; }
+
+// ==================== 此设备 ====================
+function renderFiles(){ var c=document.getElementById('fileContent'); if(!c)return; var photos=[]; try{photos=JSON.parse(localStorage.getItem('gz_photos')||'[]');}catch(e){} var appKeys=Object.keys(installedAppsData); var totalSize=28+appKeys.length*2+photos.length*0.3+0.5; var freeSize=Math.max(0,128-totalSize); c.innerHTML='<div style="font-size:12px;color:#666;margin-bottom:8px">存储摘要：已用 '+totalSize.toFixed(1)+' MB / 128 MB | 可用 '+freeSize.toFixed(1)+' MB</div><div style="display:flex;flex-direction:column;gap:6px"><div style="padding:10px;background:#fff;border-radius:8px;cursor:pointer">📁 DCIM（相机） - '+(photos.length*0.3).toFixed(1)+' MB</div><div style="padding:10px;background:#fff;border-radius:8px;cursor:pointer">📁 图片 - 0.5 MB</div><div style="padding:10px;background:#fff;border-radius:8px;cursor:pointer">📁 下载 - 1.2 MB</div><div style="padding:10px;background:#fff;border-radius:8px;cursor:pointer">📄 gz_installed.json - '+(appKeys.length*0.05).toFixed(2)+' MB</div></div>'; }
+
+// ==================== 搜索 ====================
+function doStartSearch(){ var v=document.getElementById('smSearchInput').value.trim(); if(!v)return; openWin('browser'); setTimeout(function(){var bu=document.getElementById('bUrl');if(bu){bu.value=v;navigateBrowserEx();}},200); }
+
+// ==================== 生日快乐音乐 ====================
+function playBirthdayMusic(){ var AC=window.AudioContext||window.webkitAudioContext; if(!AC)return; var ctx=new AC(); var melody=[['C4',0.75],['C4',0.25],['D4',1],['C4',1],['F4',1],['E4',1],['C4',0.75],['C4',0.25],['D4',1],['C4',1],['G4',1],['F4',1],['C4',0.75],['C4',0.25],['C5',1],['A4',1],['F4',1],['E4',1],['D4',1],['Bb4',0.75],['Bb4',0.25],['A4',1],['F4',1],['G4',1],['F4',1]]; var freqMap={}; var names=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B']; for(var o=2;o<=6;o++){for(var n=0;n<12;n++){var nn=names[n].replace('b','#');freqMap[names[n]+o]=440*Math.pow(2,(n-9)/12)*Math.pow(2,o-4);if(nn!==names[n])freqMap[nn+o]=freqMap[names[n]+o];}} var chords=[[['C4','E4','G4'],2],[['F4','A4','C5'],2],[['C4','E4','G4'],2],[['F4','A4','C5'],2],[['C4','E4','G4'],2],[['A3','C4','E4'],2],[['F4','A4','C5'],2],[['Bb3','D4','F4'],2]]; var bpm=100,beat=60/bpm,now=ctx.currentTime+0.1; melody.forEach(function(note){ var name=note[0],dur=note[1]*beat,freq=freqMap[name]||440; var osc=ctx.createOscillator(),gain=ctx.createGain(); osc.type='sine';osc.frequency.value=freq; osc.connect(gain);gain.connect(ctx.destination); gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(0.28,now+0.08);gain.gain.setValueAtTime(0.28,now+dur*0.4);gain.gain.linearRampToValueAtTime(0,now+dur*0.95); osc.start(now);osc.stop(now+dur); var osc2=ctx.createOscillator(),gain2=ctx.createGain(); osc2.type='triangle';osc2.frequency.value=freq*2; osc2.connect(gain2);gain2.connect(ctx.destination); gain2.gain.setValueAtTime(0,now);gain2.gain.linearRampToValueAtTime(0.04,now+0.02);gain2.gain.linearRampToValueAtTime(0,now+dur*0.8); osc2.start(now);osc2.stop(now+dur); now+=dur;}); var cnow=ctx.currentTime+0.1; chords.forEach(function(ch){ var notes=ch[0]; notes.forEach(function(n){ var freq=freqMap[n]||440; var osc=ctx.createOscillator(),gain=ctx.createGain(); osc.type='sine';osc.frequency.value=freq; osc.connect(gain);gain.connect(ctx.destination); gain.gain.setValueAtTime(0,cnow);gain.gain.linearRampToValueAtTime(0.06,cnow+0.1);gain.gain.setValueAtTime(0.06,cnow+ch[1]*beat*0.8);gain.gain.linearRampToValueAtTime(0,cnow+ch[1]*beat); osc.start(cnow);osc.stop(cnow+ch[1]*beat);}); cnow+=ch[1]*beat;}); var totalDur=melody.reduce(function(s,n){return s+n[1]*beat;},0)+0.5; setTimeout(function(){try{ctx.close();}catch(e){}},totalDur*1000+500); }
+
+// ==================== 彩纸 ====================
+function burstConfetti(){ var colors=['#e91e63','#fbbf24','#7c3aed','#4caf50','#ff6b6b','#4d96ff','#ffd93d']; var c=document.getElementById('confettiBurst'); if(!c)return; c.innerHTML=''; for(var i=0;i<40;i++){var s=document.createElement('span');s.style.left=Math.random()*100+'%';s.style.background=colors[Math.floor(Math.random()*colors.length)];s.style.animationDuration=(1.5+Math.random()*2)+'s';s.style.animationDelay=Math.random()+'s';s.style.width=(5+Math.random()*8)+'px';s.style.height=(5+Math.random()*8)+'px';c.appendChild(s);} setTimeout(function(){c.innerHTML='';},4000); }
+
+// ==================== 横幅 ====================
+(function(){ var el=document.getElementById('annivBanner'); if(el) el.textContent='🎉 共展星光工作室成立 2 周年纪念版 ✨ 感谢一路同行 🎉'; })();
+
+// ==================== 锁屏 ====================
+function doLock(){ startMenu.classList.remove('show'); document.getElementById('desktop').classList.remove('active'); document.getElementById('lockScreen').classList.remove('hidden'); document.getElementById('pinPanel').classList.remove('show'); pinStr=''; updDots(); }
+
+// ==================== Toast ====================
+function showToast(msg){ var t=document.getElementById('toast'); if(!t)return; t.textContent=msg; t.classList.add('show'); setTimeout(function(){t.classList.remove('show');},2000); }
+
+// ==================== PWA ====================
+var deferredPrompt;
+window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); deferredPrompt=e; setTimeout(function(){var p=document.getElementById('pwaToast');if(p)p.classList.add('show');},5000); });
+function dismissPWA(){ var p=document.getElementById('pwaToast'); if(p)p.classList.remove('show'); }
+document.getElementById('pwaInstallBtn').addEventListener('click',function(){ if(deferredPrompt){deferredPrompt.prompt();deferredPrompt.userChoice.then(function(){deferredPrompt=null;dismissPWA();});} });
+function checkPWAPrompt(){ if(window.matchMedia('(display-mode: standalone)').matches) return; }
+
+// ==================== 长按菜单 ====================
+var longpressTimer=null;
+document.getElementById('desktop').addEventListener('contextmenu',function(e){ e.preventDefault(); });
+document.getElementById('desktop').addEventListener('touchstart',function(e){ if(e.target.closest('.desk-icon'))return; longpressTimer=setTimeout(function(){ showLongpressMenu(e.touches[0].clientX,e.touches[0].clientY); },600); },{passive:true});
+document.getElementById('desktop').addEventListener('touchmove',function(){ clearTimeout(longpressTimer); },{passive:true});
+document.getElementById('desktop').addEventListener('touchend',function(){ clearTimeout(longpressTimer); },{passive:true});
+function showLongpressMenu(x,y){ var m=document.getElementById('longpressMenu'); m.style.left=x+'px'; m.style.top=y+'px'; m.classList.add('show'); }
+document.addEventListener('click',function(){ document.getElementById('longpressMenu').classList.remove('show'); });
+function lpmNewNote(){ document.getElementById('longpressMenu').classList.remove('show'); openWin('notes'); setTimeout(function(){newNote();},300); }
+function lpmScreenshot(){ document.getElementById('longpressMenu').classList.remove('show'); takeScreenshot(); }
+function lpmToggleTheme(){ document.getElementById('longpressMenu').classList.remove('show'); isLightMode=!isLightMode; document.getElementById('desktop').style.filter=isLightMode?'brightness(1.3) hue-rotate(180deg)':'none'; showToast(isLightMode?'已切换到浅色模式':'已切换到深色模式'); }
+</script>
+</body>
+</html>

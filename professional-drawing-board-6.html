@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>专业画板</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  h1 {
+    color: #fff;
+    font-size: 28px;
+    margin: 18px 0 10px;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    letter-spacing: 4px;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+    background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(12px);
+    border-radius: 16px;
+    padding: 12px 20px;
+    margin-bottom: 12px;
+    border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  }
+
+  .toolbar label {
+    color: #ccc;
+    font-size: 13px;
+    margin-right: 4px;
+  }
+
+  .toolbar select, .toolbar button {
+    padding: 7px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.25s;
+    outline: none;
+  }
+
+  .toolbar select:hover, .toolbar button:hover {
+    background: rgba(255,255,255,0.2);
+    transform: translateY(-1px);
+  }
+
+  .toolbar button.active {
+    background: #e94560;
+    border-color: #e94560;
+    box-shadow: 0 0 12px rgba(233,69,96,0.5);
+  }
+
+  .toolbar button#saveBtn {
+    background: linear-gradient(135deg, #00b894, #00a382);
+    border: none;
+    font-weight: bold;
+    padding: 8px 20px;
+  }
+  .toolbar button#saveBtn:hover {
+    box-shadow: 0 0 16px rgba(0,184,148,0.5);
+  }
+
+  .toolbar button#clearBtn {
+    background: linear-gradient(135deg, #e17055, #d63031);
+    border: none;
+    font-weight: bold;
+    padding: 8px 20px;
+  }
+  .toolbar button#clearBtn:hover {
+    box-shadow: 0 0 16px rgba(214,48,49,0.5);
+  }
+
+  .size-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .size-wrapper input[type=range] {
+    width: 90px;
+    accent-color: #e94560;
+  }
+  .size-value {
+    color: #fff;
+    font-size: 13px;
+    min-width: 28px;
+    text-align: center;
+  }
+
+  .color-panel {
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    gap: 5px;
+    background: rgba(255,255,255,0.06);
+    backdrop-filter: blur(12px);
+    border-radius: 14px;
+    padding: 12px 16px;
+    margin-bottom: 12px;
+    border: 1px solid rgba(255,255,255,0.1);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  }
+
+  .color-swatch {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .color-swatch:hover {
+    transform: scale(1.25);
+    box-shadow: 0 0 10px rgba(255,255,255,0.4);
+  }
+  .color-swatch.active {
+    border-color: #fff;
+    box-shadow: 0 0 0 3px rgba(233,69,96,0.7), 0 0 12px rgba(233,69,96,0.4);
+    transform: scale(1.2);
+  }
+
+  .canvas-wrapper {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.35);
+    border: 2px solid rgba(255,255,255,0.1);
+    background: #fff;
+  }
+
+  canvas {
+    display: block;
+    cursor: crosshair;
+  }
+
+  .status-bar {
+    color: rgba(255,255,255,0.5);
+    font-size: 12px;
+    margin-top: 8px;
+    letter-spacing: 1px;
+  }
+
+  /* 画笔光标预览 */
+  .brush-cursor {
+    position: fixed;
+    pointer-events: none;
+    border-radius: 50%;
+    border: 2px solid rgba(0,0,0,0.4);
+    transform: translate(-50%, -50%);
+    z-index: 9999;
+    display: none;
+    mix-blend-mode: difference;
+  }
+
+  @media (max-width: 700px) {
+    .color-panel { grid-template-columns: repeat(8, 1fr); }
+    .toolbar { padding: 8px 10px; gap: 6px; }
+    h1 { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<h1>🎨 专业画板</h1>
+
+<!-- 工具栏 -->
+<div class="toolbar">
+  <label>画笔：</label>
+  <select id="brushType">
+    <option value="watercolor">水彩笔</option>
+    <option value="brush">毛笔</option>
+    <option value="sign">签字笔</option>
+    <option value="neutral">中性笔</option>
+    <option value="marker">马克笔</option>
+    <option value="liner">勾线笔</option>
+  </select>
+
+  <div class="size-wrapper">
+    <label>粗细：</label>
+    <input type="range" id="brushSize" min="1" max="80" value="8">
+    <span class="size-value" id="sizeValue">8</span>
+  </div>
+
+  <button id="eraserBtn" title="橡皮擦">🧹 橡皮擦</button>
+  <button id="clearBtn" title="清空画布">🗑️ 清空</button>
+  <button id="undoBtn" title="撤销">↩️ 撤销</button>
+  <button id="saveBtn" title="保存图片">💾 保存本地</button>
+</div>
+
+<!-- 颜色面板 -->
+<div class="color-panel" id="colorPanel"></div>
+
+<!-- 画布 -->
+<div class="canvas-wrapper">
+  <canvas id="canvas" width="900" height="560"></canvas>
+</div>
+
+<div class="status-bar" id="statusBar">画笔：水彩笔 | 颜色：#000000 | 大小：8</div>
+
+<!-- 画笔光标 -->
+<div class="brush-cursor" id="brushCursor"></div>
+
+<script>
+(() => {
+  /* ====== 元素 ====== */
+  const canvas  = document.getElementById('canvas');
+  const ctx     = canvas.getContext('2d');
+  const wrap    = document.querySelector('.canvas-wrapper');
+  const cursor  = document.getElementById('brushCursor');
+
+  const brushTypeEl  = document.getElementById('brushType');
+  const brushSizeEl  = document.getElementById('brushSize');
+  const sizeValueEl  = document.getElementById('sizeValue');
+  const eraserBtn    = document.getElementById('eraserBtn');
+  const clearBtn     = document.getElementById('clearBtn');
+  const undoBtn      = document.getElementById('undoBtn');
+  const saveBtn      = document.getElementById('saveBtn');
+  const colorPanel   = document.getElementById('colorPanel');
+  const statusBar    = document.getElementById('statusBar');
+
+  /* ====== 32 种颜色 ====== */
+  const colors = [
+    '#000000','#ffffff','#c0c0c0','#808080',
+    '#ff0000','#ff4500','#ff6347','#ff7f50',
+    '#ffa500','#ffd700','#ffff00','#adff2f',
+    '#00ff00','#32cd32','#00fa9a','#00ffff',
+    '#1e90ff','#0000ff','#4169e1','#8a2be2',
+    '#9400d3','#ff00ff','#ff69b4','#ff1493',
+    '#8b0000','#a0522d','#d2691e','#cd853f',
+    '#f5deb3','#f0e68c','#e6e6fa','#b0c4de'
+  ];
+
+  /* ====== 状态 ====== */
+  let drawing     = false;
+  let isEraser    = false;
+  let currentColor= '#000000';
+  let brushType   = 'watercolor';
+  let brushSize   = 8;
+  let lastX, lastY;
+  let history     = [];
+  let redoStack   = [];
+
+  /* ====== 初始化画布 ====== */
+  function initCanvas() {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    saveHistory();
+  }
+
+  /* ====== 颜色面板 ====== */
+  function buildColorPanel() {
+    colors.forEach(c => {
+      const el = document.createElement('div');
+      el.className = 'color-swatch' + (c === currentColor ? ' active' : '');
+      el.style.background = c;
+      // 白色需要边框可见
+      if (c === '#ffffff') el.style.border = '2px solid #ccc';
+      el.addEventListener('click', () => {
+        if (isEraser) toggleEraser();
+        currentColor = c;
+        document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
+        el.classList.add('active');
+        updateStatus();
+      });
+      colorPanel.appendChild(el);
+    });
+  }
+
+  /* ====== 画笔配置 ====== */
+  function getBrushConfig(type) {
+    const configs = {
+      watercolor: { globalAlpha: 0.35, lineCap: 'round', lineJoin: 'round', composite: 'source-over' },
+      brush:      { globalAlpha: 0.6,  lineCap: 'round', lineJoin: 'round', composite: 'source-over' },
+      sign:       { globalAlpha: 0.9,  lineCap: 'round', lineJoin: 'round', composite: 'source-over' },
+      neutral:    { globalAlpha: 1.0,  lineCap: 'round', lineJoin: 'round', composite: 'source-over' },
+      marker:     { globalAlpha: 0.55, lineCap: 'butt',  lineJoin: 'round', composite: 'source-over' },
+      liner:      { globalAlpha: 1.0,  lineCap: 'round', lineJoin: 'round', composite: 'source-over' }
+    };
+    return configs[type] || configs.watercolor;
+  }
+
+  /* ====== 绘图核心 ====== */
+  function startDraw(e) {
+    drawing = true;
+    const pos = getPos(e);
+    lastX = pos.x;
+    lastY = pos.y;
+
+    if (isEraser) {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(lastX, lastY, brushSize / 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const cfg = getBrushConfig(brushType);
+      ctx.globalCompositeOperation = cfg.composite;
+      ctx.globalAlpha = cfg.globalAlpha;
+      ctx.strokeStyle = currentColor;
+      ctx.lineCap = cfg.lineCap;
+      ctx.lineJoin = cfg.lineJoin;
+      ctx.lineWidth = brushSize;
+      ctx.beginPath();
+      ctx.moveTo(lastX, lastY);
+    }
+  }
+
+  function draw(e) {
+    if (!drawing) return;
+    const pos = getPos(e);
+
+    if (isEraser) {
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, brushSize / 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // 水彩 / 毛笔额外加水彩扩散效果
+      if (brushType === 'watercolor' || brushType === 'brush') {
+        const offset = (Math.random() - 0.5) * brushSize * 0.4;
+        ctx.lineTo(pos.x + offset, pos.y + offset);
+      } else {
+        ctx.lineTo(pos.x, pos.y);
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(pos.x, pos.y);
+    }
+    lastX = pos.x;
+    lastY = pos.y;
+  }
+
+  function endDraw() {
+    if (!drawing) return;
+    drawing = false;
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    saveHistory();
+  }
+
+  function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    if (e.touches) {
+      return {
+        x: (e.touches[0].clientX - rect.left) * scaleX,
+        y: (e.touches[0].clientY - rect.top) * scaleY
+      };
+    }
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY
+    };
+  }
+
+  /* ====== 历史记录 (撤销) ====== */
+  function saveHistory() {
+    history.push(canvas.toDataURL());
+    redoStack = [];
+    if (history.length > 40) history.shift();
+  }
+
+  function undo() {
+    if (history.length <= 1) return;
+    redoStack.push(history.pop());
+    const img = new Image();
+    img.onload = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0);
+    };
+    img.src = history[history.length - 1];
+  }
+
+  /* ====== 橡皮擦 ====== */
+  function toggleEraser() {
+    isEraser = !isEraser;
+    eraserBtn.classList.toggle('active', isEraser);
+    canvas.style.cursor = isEraser ? 'cell' : 'crosshair';
+    updateStatus();
+  }
+
+  /* ====== 自定义画笔光标 ====== */
+  function updateCursor(e) {
+    if (e.touches) {
+      cursor.style.left = e.touches[0].clientX + 'px';
+      cursor.style.top  = e.touches[0].clientY + 'px';
+    } else {
+      cursor.style.left = e.clientX + 'px';
+      cursor.style.top  = e.clientY + 'px';
+    }
+    const size = isEraser ? brushSize * 2 : brushSize;
+    cursor.style.width  = size + 'px';
+    cursor.style.height = size + 'px';
+    cursor.style.display = 'block';
+  }
+
+  /* ====== 状态栏 ====== */
+  function updateStatus() {
+    const brushLabel = { watercolor:'水彩笔', brush:'毛笔', sign:'签字笔', neutral:'中性笔', marker:'马克笔', liner:'勾线笔' };
+    const mode = isEraser ? '橡皮擦' : brushLabel[brushType] || brushType;
+    statusBar.textContent = `画笔：${mode} | 颜色：${isEraser ? '—' : currentColor} | 大小：${brushSize}`;
+  }
+
+  /* ====== 事件绑定 ====== */
+  // 鼠标
+  canvas.addEventListener('mousedown', startDraw);
+  canvas.addEventListener('mousemove', (e) => { draw(e); updateCursor(e); });
+  canvas.addEventListener('mouseup', endDraw);
+  canvas.addEventListener('mouseleave', () => { endDraw(); cursor.style.display = 'none'; });
+  canvas.addEventListener('mouseenter', (e) => { cursor.style.display = 'block'; updateCursor(e); });
+
+  // 触摸
+  canvas.addEventListener('touchstart', (e) => { e.preventDefault(); startDraw(e); updateCursor(e); }, { passive: false });
+  canvas.addEventListener('touchmove',  (e) => { e.preventDefault(); draw(e); updateCursor(e); }, { passive: false });
+  canvas.addEventListener('touchend',    (e) => { e.preventDefault(); endDraw(); }, { passive: false });
+
+  // 工具栏
+  brushTypeEl.addEventListener('change', () => {
+    brushType = brushTypeEl.value;
+    if (isEraser) toggleEraser();
+    updateStatus();
+  });
+
+  brushSizeEl.addEventListener('input', () => {
+    brushSize = +brushSizeEl.value;
+    sizeValueEl.textContent = brushSize;
+    updateStatus();
+  });
+
+  eraserBtn.addEventListener('click', toggleEraser);
+
+  clearBtn.addEventListener('click', () => {
+    if (!confirm('确定要清空画布吗？')) return;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    saveHistory();
+  });
+
+  undoBtn.addEventListener('click', undo);
+
+  saveBtn.addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.download = '我的画作_' + Date.now() + '.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  });
+
+  /* ====== 键盘快捷键 ====== */
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.key === 'z') { e.preventDefault(); undo(); }
+    if (e.key === 'e' || e.key === 'E') toggleEraser();
+    if (e.key === 's' && e.ctrlKey) { e.preventDefault(); saveBtn.click(); }
+  });
+
+  /* ====== 初始化 ====== */
+  buildColorPanel();
+  initCanvas();
+  updateStatus();
+})();
+</script>
+</body>
+</html>

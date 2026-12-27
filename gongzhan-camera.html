@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,minimum-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>共展相机</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;position:fixed;touch-action:pan-x pan-y;font-family:'PingFang SC','Microsoft YaHei',sans-serif;background:#0a0a0a;color:#fff;user-select:none;-webkit-user-select:none}
+
+/* ===== 主容器 ===== */
+.app{width:100vw;height:100vh;display:flex;flex-direction:column;background:#0a0a0a;position:relative}
+
+/* ===== 顶部状态栏 ===== */
+.top-bar{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:rgba(0,0,0,0.6);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);z-index:100;flex-shrink:0}
+.top-bar .left,.top-bar .right{display:flex;align-items:center;gap:12px}
+.top-bar .icon-btn{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;border:none;color:#fff;transition:all .2s}
+.top-bar .icon-btn:active{background:rgba(255,255,255,0.25);transform:scale(0.92)}
+.top-bar .title{font-size:15px;font-weight:600;letter-spacing:2px;color:#f0e6d2}
+.top-bar .title small{display:block;font-size:9px;color:#c0a080;letter-spacing:1px;font-weight:400;text-align:center}
+
+/* ===== 取景器区域 ===== */
+.viewfinder{flex:1;position:relative;overflow:hidden;background:#000}
+.viewfinder video,.viewfinder canvas{width:100%;height:100%;object-fit:cover;display:block}
+.viewfinder .canvas-edit{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;display:none}
+
+/* 对焦框 */
+.focus-frame{position:absolute;width:70px;height:70px;border:2px solid rgba(255,255,255,0.8);border-radius:4px;display:none;pointer-events:none;z-index:50;animation:focusFade 1.2s ease-out}
+.focus-frame::before,.focus-frame::after{content:'';position:absolute;background:rgba(255,255,255,0.9)}
+.focus-frame::before{top:-6px;left:50%;width:2px;height:6px;transform:translateX(-50%)}
+.focus-frame::after{top:50%;left:-6px;width:6px;height:2px;transform:translateY(-50%)}
+@keyframes focusFade{0%{opacity:0;transform:scale(1.4)}40%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(0.8)}}
+
+/* 网格线 */
+.grid-lines{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:10;display:none}
+.grid-lines.show{display:block}
+.grid-lines .hline,.grid-lines .vline{position:absolute;background:rgba(255,255,255,0.18)}
+.grid-lines .hline{left:0;width:100%;height:1px}
+.grid-lines .vline{top:0;height:100%;width:1px}
+.grid-lines .hline:nth-child(1){top:33.33%}
+.grid-lines .hline:nth-child(2){top:66.66%}
+.grid-lines .vline:nth-child(3){left:33.33%}
+.grid-lines .vline:nth-child(4){left:66.66%}
+
+/* 拍摄提示文字 */
+.capture-hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:14px;color:rgba(255,255,255,0.5);letter-spacing:3px;pointer-events:none;z-index:10;display:none}
+.capture-hint.show{display:block;animation:hintPulse 2s ease-in-out infinite}
+@keyframes hintPulse{0%,100%{opacity:0.3}50%{opacity:0.7}}
+
+/* 水印预览 */
+.watermark-preview{position:absolute;bottom:20px;right:16px;font-size:11px;color:rgba(255,255,255,0.6);pointer-events:none;z-index:15;text-shadow:0 1px 3px rgba(0,0,0,0.8);line-height:1.6;text-align:right}
+.watermark-preview .wm-line{white-space:nowrap}
+
+/* 贴纸层 */
+.sticker-layer{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:20}
+.sticker{position:absolute;font-size:42px;pointer-events:auto;cursor:move;user-select:none;-webkit-user-select:none;touch-action:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.4));transition:transform .15s}
+.sticker:active{transform:scale(1.15)}
+.sticker .delete-btn{position:absolute;top:-10px;right:-10px;width:22px;height:22px;border-radius:50%;background:rgba(255,50,50,0.9);color:#fff;font-size:12px;display:none;align-items:center;justify-content:center;cursor:pointer;border:none}
+.sticker:hover .delete-btn,.sticker.active .delete-btn{display:flex}
+.sticker .resize-handle{position:absolute;bottom:-8px;right:-8px;width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,0.85);border:2px solid #4a90d9;display:none;cursor:se-resize}
+.sticker:hover .resize-handle,.sticker.active .resize-handle{display:block}
+
+/* ===== 底部控制栏 ===== */
+.bottom-bar{background:linear-gradient(180deg,rgba(0,0,0,0.0) 0%,rgba(0,0,0,0.85) 40%,#0a0a0a 100%);padding:14px 12px 20px;z-index:100;flex-shrink:0}
+.bottom-bar .mode-tabs{display:flex;justify-content:center;gap:6px;margin-bottom:14px}
+.bottom-bar .mode-tab{padding:6px 14px;border-radius:20px;font-size:12px;cursor:pointer;border:1px solid rgba(255,255,255,0.2);background:transparent;color:rgba(255,255,255,0.6);transition:all .25s;white-space:nowrap}
+.bottom-bar .mode-tab.active{background:linear-gradient(135deg,#d4a44a,#c9a96e);color:#1a1a1a;font-weight:600;border-color:transparent;box-shadow:0 2px 10px rgba(212,164,74,0.3)}
+
+/* 拍照行 */
+.capture-row{display:flex;align-items:center;justify-content:space-around;padding:0 10px}
+.capture-row .side-btn{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;border:none;color:#fff;transition:all .2s}
+.capture-row .side-btn:active{background:rgba(255,255,255,0.25);transform:scale(0.9)}
+.capture-row .shutter{width:72px;height:72px;border-radius:50%;border:3px solid rgba(255,255,255,0.9);background:rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .15s;position:relative}
+.capture-row .shutter::after{content:'';width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,0.92);transition:all .15s}
+.capture-row .shutter:active{transform:scale(0.93)}
+.capture-row .shutter:active::after{background:#fff;box-shadow:0 0 20px rgba(255,255,255,0.6)}
+.capture-row .shutter.video::after{width:30px;height:30px;border-radius:6px;background:#ff3b3b}
+
+/* ===== 缩略图 ===== */
+.thumb-strip{display:flex;gap:8px;overflow-x:auto;padding:8px 12px;background:rgba(0,0,0,0.5);scrollbar-width:none}
+.thumb-strip::-webkit-scrollbar{display:none}
+.thumb-item{flex-shrink:0;width:52px;height:52px;border-radius:8px;overflow:hidden;cursor:pointer;border:2px solid transparent;position:relative;background:#222}
+.thumb-item img,.thumb-item canvas{width:100%;height:100%;object-fit:cover}
+.thumb-item.active{border-color:#d4a44a;box-shadow:0 0 8px rgba(212,164,74,0.4)}
+.thumb-item .thumb-delete{position:absolute;top:0;right:0;width:16px;height:16px;background:rgba(0,0,0,0.7);color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;border-radius:0 0 0 6px;cursor:pointer}
+
+/* ===== 面板（滤镜/贴纸/水印/设置） ===== */
+.panel{position:fixed;bottom:0;left:0;width:100%;max-height:55vh;background:linear-gradient(180deg,#1c1c2e 0%,#0f0f1a 100%);border-radius:20px 20px 0 0;padding:16px;z-index:200;transform:translateY(100%);transition:transform .35s cubic-bezier(0.32,0.72,0,1);overflow-y:auto;box-shadow:0 -8px 30px rgba(0,0,0,0.5)}
+.panel.open{transform:translateY(0)}
+.panel .panel-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;position:sticky;top:0;background:inherit;z-index:5;padding-bottom:8px}
+.panel .panel-header h3{font-size:15px;color:#f0e6d2;letter-spacing:1px}
+.panel .panel-header .close-btn{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:center;cursor:pointer;border:none;color:#fff;font-size:14px}
+.panel .panel-header .close-btn:active{background:rgba(255,255,255,0.25)}
+
+/* 滤镜网格 */
+.filter-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.filter-item{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}
+.filter-preview{width:64px;height:64px;border-radius:12px;overflow:hidden;border:2px solid transparent;position:relative;background:#222}
+.filter-preview canvas,.filter-preview img{width:100%;height:100%;object-fit:cover}
+.filter-preview.active{border-color:#d4a44a;box-shadow:0 0 10px rgba(212,164,74,0.35)}
+.filter-item .filter-name{font-size:11px;color:rgba(255,255,255,0.7)}
+
+/* 贴纸网格 */
+.sticker-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.sticker-item{width:52px;height:52px;border-radius:12px;background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:28px;cursor:pointer;transition:all .2s;border:1px solid rgba(255,255,255,0.08)}
+.sticker-item:active{background:rgba(255,255,255,0.18);transform:scale(0.9)}
+.sticker-item:hover{background:rgba(255,255,255,0.12)}
+
+/* 水印设置 */
+.watermark-form{display:flex;flex-direction:column;gap:12px}
+.watermark-form label{font-size:12px;color:rgba(255,255,255,0.6);margin-bottom:4px;display:block}
+.watermark-form input,.watermark-form textarea,.watermark-form select{width:100%;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);color:#fff;font-size:14px;outline:none;font-family:inherit}
+.watermark-form input:focus,.watermark-form textarea:focus{border-color:#d4a44a;box-shadow:0 0 0 2px rgba(212,164,74,0.15)}
+.watermark-form textarea{resize:none;height:60px}
+.watermark-form .row{display:flex;gap:10px}
+.watermark-form .row>div{flex:1}
+.watermark-form .toggle-row{display:flex;justify-content:space-between;align-items:center}
+.watermark-form .toggle-row span{font-size:13px;color:rgba(255,255,255,0.7)}
+.switch{position:relative;width:44px;height:24px;border-radius:12px;background:rgba(255,255,255,0.15);cursor:pointer;transition:all .25s;border:none;padding:0}
+.switch.on{background:linear-gradient(135deg,#d4a44a,#c9a96e)}
+.switch::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:all .25s;box-shadow:0 1px 3px rgba(0,0,0,0.3)}
+.switch.on::after{left:22px}
+
+/* 颜色选择器 */
+.color-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.color-dot{width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:all .2s}
+.color-dot.active{border-color:#fff;transform:scale(1.15);box-shadow:0 0 6px rgba(255,255,255,0.3)}
+
+/* ===== 闪光动画 ===== */
+.flash-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:#fff;z-index:999;opacity:0;pointer-events:none}
+.flash-overlay.flash{animation:flashAnim .35s ease-out}
+@keyframes flashAnim{0%{opacity:0}20%{opacity:0.85}100%{opacity:0}}
+
+/* ===== 照片预览弹窗 ===== */
+.photo-modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.92);z-index:300;display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+.photo-modal.show{display:flex;animation:fadeIn .25s ease-out}
+.photo-modal img,.photo-modal canvas{max-width:100%;max-height:70vh;border-radius:12px;box-shadow:0 8px 40px rgba(0,0,0,0.6)}
+.photo-modal .modal-actions{display:flex;gap:16px;margin-top:20px}
+.photo-modal .modal-actions button{padding:10px 24px;border-radius:12px;font-size:14px;cursor:pointer;border:none;font-weight:600;transition:all .2s}
+.photo-modal .btn-save{background:linear-gradient(135deg,#d4a44a,#c9a96e);color:#1a1a1a}
+.photo-modal .btn-save:active{transform:scale(0.95)}
+.photo-modal .btn-close{background:rgba(255,255,255,0.12);color:#fff}
+.photo-modal .btn-close:active{background:rgba(255,255,255,0.25)}
+
+/* ===== Toast ===== */
+.toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.8);background:rgba(0,0,0,0.8);backdrop-filter:blur(8px);padding:12px 24px;border-radius:12px;font-size:14px;color:#fff;z-index:500;opacity:0;pointer-events:none;transition:all .3s}
+.toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+
+/* ===== 小屏适配 ===== */
+@media(max-width:360px){
+.filter-grid{grid-template-columns:repeat(4,1fr);gap:6px}
+.filter-preview{width:56px;height:56px}
+.sticker-grid{grid-template-columns:repeat(5,1fr);gap:6px}
+.sticker-item{width:46px;height:46px;font-size:24px}
+}
+@media(max-height:640px){
+.bottom-bar{padding:8px 12px 12px}
+.capture-row .shutter{width:62px;height:62px}
+.capture-row .shutter::after{width:50px;height:50px}
+}
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+<!-- 顶部状态栏 -->
+<div class="top-bar">
+<div class="left">
+<button class="icon-btn" id="btnGrid" title="网格线">⊞</button>
+<button class="icon-btn" id="btnFlash" title="闪光灯">⚡</button>
+</div>
+<div class="title">共展相机<small>GONGZHAN CAM</small></div>
+<div class="right">
+<button class="icon-btn" id="btnSwitch" title="切换摄像头">🔄</button>
+<button class="icon-btn" id="btnSettings" title="设置">⚙</button>
+</div>
+</div>
+
+<!-- 取景器 -->
+<div class="viewfinder" id="viewfinder">
+<video id="video" autoplay playsinline muted></video>
+<canvas id="canvasEdit" class="canvas-edit"></canvas>
+
+<!-- 网格线 -->
+<div class="grid-lines" id="gridLines">
+<div class="hline"></div><div class="hline"></div>
+<div class="vline"></div><div class="vline"></div>
+</div>
+
+<!-- 对焦框 -->
+<div class="focus-frame" id="focusFrame"></div>
+
+<!-- 提示 -->
+<div class="capture-hint" id="captureHint">轻触屏幕对焦</div>
+
+<!-- 水印预览 -->
+<div class="watermark-preview" id="watermarkPreview"></div>
+
+<!-- 贴纸层 -->
+<div class="sticker-layer" id="stickerLayer"></div>
+</div>
+
+<!-- 缩略图条 -->
+<div class="thumb-strip" id="thumbStrip"></div>
+
+<!-- 底部控制栏 -->
+<div class="bottom-bar">
+<div class="mode-tabs" id="modeTabs">
+<div class="mode-tab active" data-mode="filter">🎨 滤镜</div>
+<div class="mode-tab" data-mode="sticker">✨ 贴纸</div>
+<div class="mode-tab" data-mode="watermark">🔖 水印</div>
+<div class="mode-tab" data-mode="settings">⚙ 设置</div>
+</div>
+<div class="capture-row">
+<button class="side-btn" id="btnGallery" title="相册">🖼</button>
+<button class="shutter" id="btnShutter" title="拍照"></button>
+<button class="side-btn" id="btnEdit" title="编辑当前照片">✏</button>
+</div>
+</div>
+</div>
+
+<!-- 面板 -->
+<div class="panel" id="panel">
+<div class="panel-header">
+<h3 id="panelTitle">滤镜</h3>
+<button class="close-btn" id="btnClosePanel">✕</button>
+</div>
+<div id="panelBody"></div>
+</div>
+
+<!-- 闪光覆盖 -->
+<div class="flash-overlay" id="flashOverlay"></div>
+
+<!-- 照片预览弹窗 -->
+<div class="photo-modal" id="photoModal">
+<canvas id="modalCanvas"></canvas>
+<div class="modal-actions">
+<button class="btn-close" id="btnModalClose">关闭</button>
+<button class="btn-save" id="btnModalSave">保存到相册</button>
+</div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== 全局状态 =====
+const state = {
+videoStream:null,
+currentCamera:'environment',
+photos:[],
+currentFilter:'normal',
+stickers:[],
+stickerId:0,
+watermark:{
+enabled:true,
+text:'共展相机 · GONGZHAN CAM',
+subtext:'',
+color:'#ffffff',
+size:14,
+position:'bottom-right',
+opacity:70
+},
+flash:false,
+grid:false,
+activeSticker:null,
+editingPhoto:null
+};
+
+// ===== DOM =====
+const $ = (id)=>document.getElementById(id);
+const video=$('video'),canvasEdit=$('canvasEdit'),ctxEdit=canvasEdit.getContext('2d');
+const viewfinder=$('viewfinder'),focusFrame=$('focusFrame'),gridLines=$('gridLines');
+const captureHint=$('captureHint'),watermarkPreview=$('watermarkPreview');
+const stickerLayer=$('stickerLayer'),thumbStrip=$('thumbStrip');
+const panel=$('panel'),panelBody=$('panelBody'),panelTitle=$('panelTitle');
+const flashOverlay=$('flashOverlay'),photoModal=$('photoModal'),modalCanvas=$('modalCanvas');
+const ctxModal=modalCanvas.getContext('2d');
+
+// ===== Toast =====
+function showToast(msg){
+const t=$('toast');t.textContent=msg;t.classList.add('show');
+clearTimeout(showToast._t);showToast._t=setTimeout(()=>t.classList.remove('show'),1800);
+}
+
+// ===== 相机初始化 =====
+async function initCamera(facing='environment'){
+try{
+if(state.videoStream){state.videoStream.getTracks().forEach(t=>t.stop())}
+const constraints={
+video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}},
+audio:false
+};
+state.videoStream=await navigator.mediaDevices.getUserMedia(constraints);
+video.srcObject=state.videoStream;
+state.currentCamera=facing;
+captureHint.classList.add('show');
+setTimeout(()=>captureHint.classList.remove('show'),3000);
+}catch(e){
+showToast('无法访问摄像头：'+e.message);
+console.error(e);
+}
+}
+
+// ===== 对焦 =====
+function doFocus(x,y){
+focusFrame.style.left=(x-35)+'px';
+focusFrame.style.top=(y-35)+'px';
+focusFrame.style.display='block';
+focusFrame.style.animation='none';
+void focusFrame.offsetWidth;
+focusFrame.style.animation='focusFade 1.2s ease-out';
+setTimeout(()=>focusFrame.style.display='none',1200);
+}
+
+// 视频区点击对焦
+viewfinder.addEventListener('click',(e)=>{
+const rect=viewfinder.getBoundingClientRect();
+doFocus(e.clientX-rect.left,e.clientY-rect.top);
+});
+
+// ===== 拍照 =====
+function takePhoto(){
+if(!state.videoStream)return;
+const w=video.videoWidth||1280,h=video.videoHeight||720;
+const c=document.createElement('canvas');c.width=w;c.height=h;
+const ctx=c.getContext('2d');
+ctx.drawImage(video,0,0,w,h);
+
+// 应用滤镜
+applyFilterToCanvas(ctx,c,state.currentFilter);
+
+// 应用水印
+if(state.watermark.enabled)drawWatermark(ctx,c,state.watermark);
+
+const photoData=c.toDataURL('image/jpeg',0.92);
+const photo={id:Date.now(),data:photoData,filter:state.currentFilter,timestamp:new Date().toLocaleString('zh-CN'),stickerCount:state.stickers.length};
+state.photos.unshift(photo);
+renderThumbs();
+updateWatermarkPreview();
+
+// 闪光
+flashOverlay.classList.remove('flash');void flashOverlay.offsetWidth;flashOverlay.classList.add('flash');
+
+// 打开预览
+openPhotoModal(photo);
+showToast('📸 已拍摄');
+}
+
+// ===== 滤镜定义 =====
+const FILTERS=[
+{id:'normal',name:'原图',apply:(ctx,c)=>{}},
+{id:'mono',name:'黑白',apply:(ctx,c)=>{const id=ctx.getImageData(0,0,c.width,c.height);for(let i=0;i<id.data.length;i+=4){const g=id.data[i]*0.299+id.data[i+1]*0.587+id.data[i+2]*0.114;id.data[i]=id.data[i+1]=id.data[i+2]=g}ctx.putImageData(id,0,0)}},
+{id:'sepia',name:'复古',apply:(ctx,c)=>{const id=ctx.getImageData(0,0,c.width,c.height);for(let i=0;i<id.data.length;i+=4){const r=id.data[i],g=id.data[i+1],b=id.data[i+2];id.data[i]=Math.min(255,r*0.393+g*0.769+b*0.189);id.data[i+1]=Math.min(255,r*0.349+g*0.686+b*0.168);id.data[i+2]=Math.min(255,r*0.272+g*0.534+b*0.131)}ctx.putImageData(id,0,0)}},
+{id:'vivid',name:'鲜艳',apply:(ctx,c)=>{const id=ctx.getImageData(0,0,c.width,c.height);for(let i=0;i<id.data.length;i+=4){for(let ch=0;ch<3;ch++){let v=id.data[i+ch];v=Math.pow(v/255,0.7)*255;id.data[i+ch]=v}}ctx.putImageData(id,0,0)}},
+{id:'cool',name:'冷调',apply:(ctx,c)=>{const id=ctx.getImageData(0,0,c.width,c.height);for(let i=0;i<id.data.length;i+=4){id.data[0]=Math.min(255,id.data[0]*1.1);id.data[2]=Math.min(255,id.data[2]*1.15)}ctx.putImageData(id,0,0)}},
+{id:'warm',name:'暖调',apply:(ctx,c)=>{const id=ctx.getImageData(0,0,c.width,c.height);for(let i=0;i<id.data.length;i+=4){id.data[0]=Math.min(255,id.data[0]*1.15);id.data[1]=Math.min(255,id.data[1]*1.05)}ctx.putImageData(id,0,0)}},
+{id:'noir',name:'暗调',apply:(ctx,c)=>{const id=ctx.getImageData(0,0,c.width,c.height);for(let i=0;i<id.data.length;i+=4){const g=id.data[i]*0.299+id.data[i+1]*0.587+id.data[i+2]*0.114;const v=Math.pow(g/255,1.5)*255;id.data[i]=id.data[i+1]=id.data[i+2]=v}ctx.putImageData(id,0,0)}},
+{id:'fade',name:'胶片',apply:(ctx,c)=>{const id=ctx.getImageData(0,0,c.width,c.height);for(let i=0;i<id.data.length;i+=4){for(let ch=0;ch<3;ch++){let v=id.data[i+ch];v=v*0.85+30;id.data[i+ch]=Math.min(255,v)}}ctx.putImageData(id,0,0)}},
+{id:'cyan',name:'青橙',apply:(ctx,c)=>{const id=ctx.getImageData(0,0,c.width,c.height);for(let i=0;i<id.data.length;i+=4){const r=id.data[i],g=id.data[i+1],b=id.data[i+2];const lum=r*0.299+g*0.587+b*0.114;if(lum>128){id.data[i]=Math.min(255,r*1.2);id.data[1]=g*0.85;id.data[2]=b*0.6}else{id.data[0]=r*0.6;id.data[1]=g*0.85;id.data[2]=Math.min(255,b*1.2)}ctx.putImageData(id,0,0)}},
+{id:'blur',name:'柔光',apply:(ctx,c)=>{const tmp=ctx.getImageData(0,0,c.width,c.height);const w=c.width,h=c.height;const out=ctx.createImageData(w,h);for(let y=1;y<h-1;y++){for(let x=1;x<w-1;x++){for(let ch=0;ch<3;ch++){let sum=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)sum+=tmp.data[((y+dy)*w+(x+dx))*4+ch];out.data[(y*w+x)*4+ch]=sum/9}}out.data[(y*w+x)*4+3]=255}ctx.putImageData(out,0,0)}},
+{id:'invert',name:'负片',apply:(ctx,c)=>{const id=ctx.getImageData(0,0,c.width,c.height);for(let i=0;i<id.data.length;i+=4){id.data[i]=255-id.data[i];id.data[i+1]=255-id.data[i+1];id.data[i+2]=255-id.data[i+2]}ctx.putImageData(id,0,0)}},
+{id:'vignette',name:'暗角',apply:(ctx,c)=>{const id=ctx.getImageData(0,0,c.width,c.height);const cx=c.width/2,cy=c.height/2,maxR=Math.sqrt(cx*cx+cy*cy);for(let y=0;y<c.height;y++){for(let x=0;x<c.width;x++){const idx=(y*c.width+x)*4;const dist=Math.sqrt((x-cx)**2+(y-cy)**2);const factor=1-Math.pow(dist/maxR,2)*0.5;for(let ch=0;ch<3;ch++)id.data[idx+ch]*=factor}}ctx.putImageData(id,0,0)}},
+];
+
+function applyFilterToCanvas(ctx,c,filterId){
+const f=FILTERS.find(f=>f.id===filterId);
+if(f&&f.id!=='normal')f.apply(ctx,c);
+}
+
+// ===== 水印绘制 =====
+function drawWatermark(ctx,c,wm){
+const {text,subtext,color,size,position,opacity}=wm;
+ctx.save();
+ctx.globalAlpha=opacity/100;
+ctx.fillStyle=color;
+ctx.font=`${size}px "PingFang SC","Microsoft YaHei",sans-serif`;
+ctx.shadowColor='rgba(0,0,0,0.6)';
+ctx.shadowBlur=4;
+ctx.shadowOffsetY=1;
+
+const padding=20;
+let x,y,align='right';
+const lines=[text];
+if(subtext)lines.push(subtext);
+const lineHeight=size*1.5;
+const totalH=lines.length*lineHeight;
+
+switch(position){
+case'bottom-right':x=c.width-padding;y=c.height-padding;align='right';break;
+case'bottom-left':x=padding;y=c.height-padding;align='left';break;
+case'top-right':x=c.width-padding;y=padding+size;align='right';break;
+case'top-left':x=padding;y=padding+size;align='left';break;
+case'center':x=c.width/2;y=c.height-padding;align='center';break;
+}
+ctx.textAlign=align;
+ctx.textBaseline='bottom';
+lines.forEach((line,i)=>{
+ctx.fillText(line,x,y-totalH+(i+1)*lineHeight);
+});
+ctx.restore();
+}
+
+// ===== 水印预览（取景器中） =====
+function updateWatermarkPreview(){
+if(!state.watermark.enabled){watermarkPreview.innerHTML='';return}
+const wm=state.watermark;
+const lines=[`<span class="wm-line" style="color:${wm.color};font-size:${Math.max(11,wm.size*0.7)}px">${wm.text}</span>`];
+if(wm.subtext)lines.push(`<span class="wm-line" style="color:${wm.color};font-size:${Math.max(9,wm.size*0.55)}px;opacity:0.8">${wm.subtext}</span>`);
+watermarkPreview.innerHTML=lines.join('');
+}
+
+// ===== 贴纸 =====
+const STICKER_PACKS=[
+{icon:'⭐',name:'星星'},{icon:'❤️',name:'爱心'},{icon:'🎉',name:'庆祝'},{icon:'🔥',name:'火'},{icon:'✨',name:'闪光'},
+{icon:'🌸',name:'樱花'},{icon:'🌙',name:'月亮'},{icon:'☀️',name:'太阳'},{icon:'⚡',name:'闪电'},{icon:'🎵',name:'音符'},
+{icon:'📷',name:'相机'},{icon:'🏷️',name:'标签'},{icon:'💎',name:'钻石'},{icon:'🌈',name:'彩虹'},{icon:'🦋',name:'蝴蝶'},
+{icon:'🍀',name:'四叶草'},{icon:'🎀',name:'蝴蝶结'},{icon:'👑',name:'皇冠'},{icon:'🐱',name:'猫'},{icon:'🌟',name:'大星'},
+];
+
+function addSticker(emoji){
+const rect=viewfinder.getBoundingClientRect();
+const sticker={
+id:++state.stickerId,
+emoji,
+x:rect.width/2-21,
+y:rect.height/2-21,
+size:42,
+rotation:0
+};
+state.stickers.push(sticker);
+renderStickers();
+showToast('贴纸已添加，拖动可移动');
+}
+
+function renderStickers(){
+stickerLayer.innerHTML=state.stickers.map(s=>`
+<div class="sticker${state.activeSticker===s.id?' active':''}" data-id="${s.id}" style="left:${s.x}px;top:${s.y}px;font-size:${s.size}px;transform:rotate(${s.rotation}deg)">
+${s.emoji}
+<button class="delete-btn" data-del="${s.id}">✕</button>
+<div class="resize-handle" data-resize="${s.id}"></div>
+</div>`).join('');
+
+// 删除按钮
+stickerLayer.querySelectorAll('.delete-btn').forEach(btn=>{
+btn.addEventListener('click',(e)=>{
+e.stopPropagation();
+const id=+btn.dataset.del;
+state.stickers=state.stickers.filter(s=>s.id!==id);
+if(state.activeSticker===id)state.activeSticker=null;
+renderStickers();
+});
+});
+
+// 贴纸拖动
+stickerLayer.querySelectorAll('.sticker').forEach(el=>{
+const id=+el.dataset.id;
+let startX,startY,origX,origY;
+el.addEventListener('touchstart',(e)=>{
+e.preventDefault();
+state.activeSticker=id;
+renderStickers();
+const touch=e.touches[0];
+startX=touch.clientX;startY=touch.clientY;
+const s=state.stickers.find(s=>s.id===id);
+origX=s.x;origY=s.y;
+el.dataset.dragging='true';
+},{passive:false});
+el.addEventListener('touchmove',(e)=>{
+e.preventDefault();
+if(el.dataset.dragging!=='true')return;
+const touch=e.touches[0];
+const dx=touch.clientX-startX;
+const dy=touch.clientY-startY;
+const s=state.stickers.find(s=>s.id===id);
+s.x=Math.max(0,Math.min(origX+dx,viewfinder.clientWidth-40));
+s.y=Math.max(0,Math.min(origY+dy,viewfinder.clientHeight-40));
+el.style.left=s.x+'px';
+el.style.top=s.y+'px';
+},{passive:false});
+el.addEventListener('touchend',()=>{el.dataset.dragging='false'});
+// 鼠标拖动
+el.addEventListener('mousedown',(e)=>{
+e.preventDefault();
+state.activeSticker=id;
+renderStickers();
+startX=e.clientX;startY=e.clientY;
+const s=state.stickers.find(s=>s.id===id);
+origX=s.x;origY=s.y;
+const move=(ev)=>{
+const dx=ev.clientX-startX;
+const dy=ev.clientY-startY;
+s.x=Math.max(0,Math.min(origX+dx,viewfinder.clientWidth-40));
+s.y=Math.max(0,Math.min(origY+dy,viewfinder.clientHeight-40));
+el.style.left=s.x+'px';
+el.style.top=s.y+'px';
+};
+const up=()=>{document.removeEventListener('mousemove',move);document.removeEventListener('mouseup',up)};
+document.addEventListener('mousemove',move);
+document.addEventListener('mouseup',up);
+});
+});
+}
+
+// ===== 缩略图 =====
+function renderThumbs(){
+thumbStrip.innerHTML=state.photos.slice(0,20).map((p,i)=>`
+<div class="thumb-item${i===0?' active':''}" data-idx="${i}">
+<img src="${p.data}" alt="">
+<div class="thumb-delete" data-del="${p.id}">✕</div>
+</div>`).join('');
+thumbStrip.querySelectorAll('.thumb-item').forEach(el=>{
+el.addEventListener('click',()=>{
+const idx=+el.dataset.idx;
+openPhotoModal(state.photos[idx]);
+thumbStrip.querySelectorAll('.thumb-item').forEach(t=>t.classList.remove('active'));
+el.classList.add('active');
+});
+});
+thumbStrip.querySelectorAll('.thumb-delete').forEach(btn=>{
+btn.addEventListener('click',(e)=>{
+e.stopPropagation();
+const id=+btn.dataset.del;
+state.photos=state.photos.filter(p=>p.id!==id);
+renderThumbs();
+});
+});
+}
+
+// ===== 照片预览弹窗 =====
+function openPhotoModal(photo){
+photoModal.classList.add('show');
+const img=new Image();
+img.onload=()=>{
+modalCanvas.width=img.width;
+modalCanvas.height=img.height;
+ctxModal.drawImage(img,0,0);
+};
+img.src=photo.data;
+}
+
+function closePhotoModal(){
+photoModal.classList.remove('show');
+}
+
+// 保存照片
+function savePhoto(){
+modalCanvas.toBlob((blob)=>{
+const url=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=url;
+a.download=`共展相机_${Date.now()}.jpg`;
+document.body.appendChild(a);a.click();document.body.removeChild(a);
+URL.revokeObjectURL(url);
+showToast('✅ 已保存到相册');
+},'image/jpeg',0.92);
+}
+
+// ===== 面板管理 =====
+function openPanel(mode){
+const titles={filter:'🎨 滤镜',sticker:'✨ 贴纸',watermark:'🔖 水印设置',settings:'⚙ 设置'};
+panelTitle.textContent=titles[mode]||'面板';
+panelBody.innerHTML=getPanelContent(mode);
+panel.classList.add('open');
+bindPanelEvents(mode);
+}
+
+function closePanel(){
+panel.classList.remove('open');
+}
+
+function getPanelContent(mode){
+if(mode==='filter'){
+return `<div class="filter-grid" id="filterGrid">
+${FILTERS.map(f=>`
+<div class="filter-item" data-filter="${f.id}">
+<div class="filter-preview${state.currentFilter===f.id?' active':''}" data-f="${f.id}">
+<canvas width="100" height="100" class="mini-canvas" data-fc="${f.id}"></canvas>
+</div>
+<span class="filter-name">${f.name}</span>
+</div>`).join('')}
+</div>`;
+}
+if(mode==='sticker'){
+return `<div class="sticker-grid">
+${STICKER_PACKS.map(s=>`<div class="sticker-item" data-emoji="${s.icon}" title="${s.name}">${s.icon}</div>`).join('')}
+</div><div style="margin-top:14px;padding:10px;background:rgba(255,255,255,0.05);border-radius:10px;font-size:12px;color:rgba(255,255,255,0.5);line-height:1.6">点击贴纸添加到画面中，拖动可移动位置，点击贴纸可删除。</div>`;
+}
+if(mode==='watermark'){
+const wm=state.watermark;
+const colors=['#ffffff','#000000','#d4a44a','#ff6b6b','#4ecdc4','#a78bfa','#fbbf24','#60a5fa'];
+return `<div class="watermark-form">
+<div class="toggle-row"><span>🔖 启用水印</span><button class="switch${wm.enabled?' on':''}" id="wmToggle"></button></div>
+<div><label>主文字</label><input type="text" id="wmText" value="${wm.text}" placeholder="如：共展相机"></div>
+<div><label>副文字（可选）</label><input type="text" id="wmSub" value="${wm.subtext}" placeholder="如：2026.08.19"></div>
+<div class="row">
+<div><label>字号</label><input type="number" id="wmSize" value="${wm.size}" min="10" max="40"></div>
+<div><label>透明度</label><input type="number" id="wmOpacity" value="${wm.opacity}" min="20" max="100"></div>
+</div>
+<div><label>位置</label><select id="wmPos">
+<option value="bottom-right"${wm.position==='bottom-right'?' selected':''}>右下角</option>
+<option value="bottom-left"${wm.position==='bottom-left'?' selected':''}>左下角</option>
+<option value="top-right"${wm.position==='top-right'?' selected':''}>右上角</option>
+<option value="top-left"${wm.position==='top-left'?' selected':''}>左上角</option>
+<option value="center"${wm.position==='center'?' selected':''}>底部居中</option>
+</select></div>
+<div><label>颜色</label><div class="color-row">
+${colors.map(c=>`<div class="color-dot${wm.color===c?' active':''}" data-color="${c}" style="background:${c}"></div>`).join('')}
+</div></div>
+<button style="margin-top:6px;padding:10px;border-radius:10px;background:linear-gradient(135deg,#d4a44a,#c9a96e);color:#1a1a1a;border:none;font-size:14px;font-weight:600;cursor:pointer" id="wmApply">应用水印</button>
+</div>`;
+}
+if(mode==='settings'){
+return `<div class="watermark-form">
+<div class="toggle-row"><span>⚡ 闪光灯（屏幕补光）</span><button class="switch${state.flash?' on':''}" id="flashToggle"></button></div>
+<div class="toggle-row"><span>⊞ 网格线辅助</span><button class="switch${state.grid?' on':''}" id="gridToggle"></button></div>
+<div style="margin-top:10px;padding:10px;background:rgba(255,255,255,0.05);border-radius:10px;font-size:12px;color:rgba(255,255,255,0.5);line-height:1.8">
+📸 共展相机 v1.0<br>
+📷 支持滤镜/贴纸/水印<br>
+💾 照片本地保存，不上传<br>
+📱 适配移动端 & 桌面端
+</div>
+</div>`;
+}
+return '';
+}
+
+function bindPanelEvents(mode){
+if(mode==='filter'){
+// 生成滤镜预览缩略图
+const minis=panelBody.querySelectorAll('.mini-canvas');
+minis.forEach(mc=>{
+const fId=mc.dataset.fc;
+const mctx=mc.getContext('2d');
+// 画一个渐变彩色方块作为预览
+const grd=mctx.createLinearGradient(0,0,100,100);
+grd.addColorStop(0,'#ff6b6b');grd.addColorStop(0.5,'#4ecdc4');grd.addColorStop(1,'#a78bfa');
+mctx.fillStyle=grd;mctx.fillRect(0,0,100,100);
+// 画个人脸简影
+mctx.fillStyle='rgba(255,255,255,0.3)';
+mctx.beginPath();mctx.arc(50,42,18,0,Math.PI*2);mctx.fill();
+mctx.fillRect(35,62,30,30);
+// 应用滤镜
+const tempC=document.createElement('canvas');tempC.width=100;tempC.height=100;
+const tctx=tempC.getContext('2d');tctx.drawImage(mc,0,0);
+const f=FILTERS.find(f=>f.id===fId);
+if(f&&f.id!=='normal'){
+const id=tctx.getImageData(0,0,100,100);
+// 简化版：直接用相同算法但缩小
+const smallData=id.data;
+if(fId==='mono'){for(let i=0;i<smallData.length;i+=4){const g=smallData[i]*0.299+smallData[i+1]*0.587+smallData[i+2]*0.114;smallData[i]=smallData[i+1]=smallData[i+2]=g}}
+else if(fId==='sepia'){for(let i=0;i<smallData.length;i+=4){const r=smallData[i],g=smallData[i+1],b=smallData[i+2];smallData[i]=Math.min(255,r*0.393+g*0.769+b*0.189);smallData[i+1]=Math.min(255,r*0.349+g*0.686+b*0.168);smallData[i+2]=Math.min(255,r*0.272+g*0.534+b*0.131)}}
+else if(fId==='vivid'){for(let i=0;i<smallData.length;i+=4){for(let ch=0;ch<3;ch++){smallData[i+ch]=Math.pow(smallData[i+ch]/255,0.7)*255}}}
+else if(fId==='cool'){for(let i=0;i<smallData.length;i+=4){smallData[0]=Math.min(255,smallData[0]*1.1);smallData[2]=Math.min(255,smallData[2]*1.15)}}
+else if(fId==='warm'){for(let i=0;i<smallData.length;i+=4){smallData[0]=Math.min(255,smallData[0]*1.15);smallData[1]=Math.min(255,smallData[1]*1.05)}}
+else if(fId==='noir'){for(let i=0;i<smallData.length;i+=4){const g=smallData[i]*0.299+smallData[i+1]*0.587+smallData[i+2]*0.114;const v=Math.pow(g/255,1.5)*255;smallData[i]=smallData[i+1]=smallData[i+2]=v}}
+else if(fId==='fade'){for(let i=0;i<smallData.length;i+=4){for(let ch=0;ch<3;ch++){smallData[i+ch]=smallData[i+ch]*0.85+30}}}
+else if(fId==='invert'){for(let i=0;i<smallData.length;i+=4){smallData[i]=255-smallData[i];smallData[i+1]=255-smallData[i+1];smallData[i+2]=255-smallData[i+2]}}
+else if(fId==='vignette'){const cx=50,cy=50,maxR=70;for(let y=0;y<100;y++){for(let x=0;x<100;x++){const idx=(y*100+x)*4;const dist=Math.sqrt((x-cx)**2+(y-cy)**2);const factor=1-Math.pow(dist/maxR,2)*0.5;for(let ch=0;ch<3;ch++)smallData[idx+ch]*=factor}}}
+mctx.putImageData(id,0,0);
+}
+});
+// 点击选择滤镜
+panelBody.querySelectorAll('.filter-preview').forEach(el=>{
+el.addEventListener('click',()=>{
+state.currentFilter=el.dataset.f;
+panelBody.querySelectorAll('.filter-preview').forEach(p=>p.classList.remove('active'));
+el.classList.add('active');
+showToast('滤镜：'+FILTERS.find(f=>f.id===state.currentFilter).name);
+});
+});
+}
+if(mode==='sticker'){
+panelBody.querySelectorAll('.sticker-item').forEach(el=>{
+el.addEventListener('click',()=>{
+addSticker(el.dataset.emoji);
+});
+});
+}
+if(mode==='watermark'){
+panelBody.querySelectorAll('.color-dot').forEach(el=>{
+el.addEventListener('click',()=>{
+panelBody.querySelectorAll('.color-dot').forEach(c=>c.classList.remove('active'));
+el.classList.add('active');
+});
+});
+$('wmToggle').addEventListener('click',()=>{
+state.watermark.enabled=!$('wmToggle').classList.contains('on');
+$('wmToggle').classList.toggle('on',state.watermark.enabled);
+updateWatermarkPreview();
+});
+$('wmApply').addEventListener('click',()=>{
+state.watermark.text=$('wmText').value||'共展相机';
+state.watermark.subtext=$('wmSub').value||'';
+state.watermark.size=+($('wmSize').value)||14;
+state.watermark.opacity=+($('wmOpacity').value)||70;
+state.watermark.position=$('wmPos').value||'bottom-right';
+const activeColor=panelBody.querySelector('.color-dot.active');
+if(activeColor)state.watermark.color=activeColor.dataset.color;
+updateWatermarkPreview();
+showToast('✅ 水印已更新');
+});
+updateWatermarkPreview();
+}
+if(mode==='settings'){
+$('flashToggle').addEventListener('click',()=>{
+state.flash=!$('flashToggle').classList.contains('on');
+$('flashToggle').classList.toggle('on',state.flash);
+if(state.flash){
+viewfinder.style.boxShadow='inset 0 0 100px rgba(255,255,200,0.3)';
+showToast('闪光灯：开（屏幕补光）');
+}else{
+viewfinder.style.boxShadow='none';
+showToast('闪光灯：关');
+}
+});
+$('gridToggle').addEventListener('click',()=>{
+state.grid=!$('gridToggle').classList.contains('on');
+$('gridToggle').classList.toggle('on',state.grid);
+gridLines.classList.toggle('show',state.grid);
+});
+}
+}
+
+// ===== 事件绑定 =====
+$('btnShutter').addEventListener('click',takePhoto);
+
+$('btnGrid').addEventListener('click',()=>{
+state.grid=!state.grid;
+gridLines.classList.toggle('show',state.grid);
+showToast(state.grid?'网格线：开':'网格线：关');
+});
+
+$('btnFlash').addEventListener('click',()=>{
+state.flash=!state.flash;
+showToast(state.flash?'闪光灯：开':'闪光灯：关');
+if(state.flash){
+viewfinder.style.boxShadow='inset 0 0 100px rgba(255,255,200,0.3)';
+}else{
+viewfinder.style.boxShadow='none';
+}
+});
+
+$('btnSwitch').addEventListener('click',()=>{
+const next=state.currentCamera==='environment'?'user':'environment';
+showToast('切换摄像头...');
+initCamera(next);
+});
+
+$('btnSettings').addEventListener('click',()=>openPanel('settings'));
+$('btnClosePanel').addEventListener('click',closePanel);
+
+$('btnGallery').addEventListener('click',()=>{
+if(state.photos.length===0){showToast('相册为空，先拍一张吧');return}
+openPhotoModal(state.photos[0]);
+thumbStrip.querySelectorAll('.thumb-item').forEach(t=>t.classList.remove('active'));
+thumbStrip.querySelector('.thumb-item')?.classList.add('active');
+});
+
+$('btnEdit').addEventListener('click',()=>{
+if(state.photos.length===0){showToast('没有可编辑的照片');return}
+showToast('选择下方照片查看/保存');
+});
+
+$('btnModalClose').addEventListener('click',closePhotoModal);
+$('btnModalSave').addEventListener('click',savePhoto);
+
+// 模式切换
+document.querySelectorAll('.mode-tab').forEach(tab=>{
+tab.addEventListener('click',()=>{
+document.querySelectorAll('.mode-tab').forEach(t=>t.classList.remove('active'));
+tab.classList.add('active');
+openPanel(tab.dataset.mode);
+});
+});
+
+// 点击取景器外部关闭面板
+viewfinder.addEventListener('click',()=>{
+if(panel.classList.contains('open'))closePanel();
+});
+
+// 阻止双击缩放
+let lastTouchEnd=0;
+document.addEventListener('touchend',(e)=>{
+const now=Date.now();
+if(now-lastTouchEnd<300){
+e.preventDefault();
+}
+lastTouchEnd=now;
+},{passive:false});
+
+// ===== 初始化 =====
+async function init(){
+await initCamera('environment');
+updateWatermarkPreview();
+showToast('📷 共展相机已就绪');
+}
+
+// 页面卸载时释放摄像头
+window.addEventListener('beforeunload',()=>{
+if(state.videoStream)state.videoStream.getTracks().forEach(t=>t.stop());
+});
+
+// 启动
+init().catch(e=>showToast('初始化失败：'+e.message));
+</script>
+</body>
+</html>

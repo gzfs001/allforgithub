@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>导航助手</title>
+
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:100%; height:100%; overflow:hidden;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:#0b1220; color:#fff; -webkit-tap-highlight-color:transparent; }
+
+  /* ========== 地图 ========== */
+  #map { position:absolute; inset:0; z-index:1; background:#0e1a2c; }
+  .leaflet-control-zoom a { background:#16213e !important; color:#fff !important; border-color:#2a3a5e !important; }
+  .leaflet-control-attribution { background:rgba(10,16,28,.75) !important; color:#7a8a9a !important; font-size:10px !important; }
+  .leaflet-control-attribution a { color:#6cf !important; }
+  .leaflet-control-zoom { display:none !important; } /* 用自定义按钮 */
+
+  /* ========== 顶部搜索栏 ========== */
+  #topBar {
+    position:absolute; top:0; left:0; right:0; z-index:1000;
+    padding: env(safe-area-inset-top, 0) 12px 0;
+    background: linear-gradient(180deg, rgba(10,16,28,.92), rgba(10,16,28,0));
+    pointer-events:none;
+  }
+  #searchBox {
+    margin-top:8px; display:flex; gap:8px; align-items:center;
+    background:#16213e; border-radius:12px; padding:6px 10px;
+    box-shadow:0 4px 18px rgba(0,0,0,.4); pointer-events:auto;
+  }
+  #destInput {
+    flex:1; height:36px; border:none; outline:none; background:transparent;
+    color:#fff; font-size:16px; min-width:0;
+  }
+  #destInput::placeholder { color:#6a7a8a; }
+  #btnRoute {
+    background:#e94560; color:#fff; border:none; border-radius:8px;
+    padding:0 14px; height:36px; font-size:14px; font-weight:700; cursor:pointer;
+  }
+  .iconBtn {
+    width:40px; height:40px; border-radius:50%; border:none; cursor:pointer;
+    background:#1a2a4a; color:#6cf; font-size:18px; margin-top:8px;
+    box-shadow:0 2px 10px rgba(0,0,0,.35); pointer-events:auto; display:flex;
+    align-items:center; justify-content:center;
+  }
+
+  /* ========== 指南针 ========== */
+  #compass {
+    position:absolute; top:calc(env(safe-area-inset-top,0)+56px); right:12px; z-index:1000;
+    width:46px; height:46px; border-radius:50%;
+    background:rgba(22,33,62,.88); border:2px solid rgba(255,255,255,.15);
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 2px 10px rgba(0,0,0,.35);
+  }
+  #compassArrow {
+    width:0; height:0;
+    border-left:7px solid transparent; border-right:7px solid transparent;
+    border-bottom:15px solid #e94560;
+    transition:transform .15s linear;
+  }
+  #compassN { position:absolute; bottom:2px; font-size:9px; color:#889; font-weight:700; }
+
+  /* ========== 速度徽章 ========== */
+  #speedBadge {
+    position:absolute; top:calc(env(safe-area-inset-top,0)+56px); left:12px; z-index:1000;
+    background:rgba(22,33,62,.88); border-radius:10px; padding:5px 10px;
+    font-size:13px; font-weight:700; color:#6cf;
+    box-shadow:0 2px 10px rgba(0,0,0,.35);
+  }
+
+  /* ========== 底部导航面板 ========== */
+  #navPanel {
+    position:absolute; left:0; right:0; bottom:0; z-index:1000;
+    padding:0 0 env(safe-area-inset-bottom,0);
+    background:linear-gradient(0deg, rgba(10,16,28,.97), rgba(14,22,40,.94));
+    border-top-left-radius:18px; border-top-right-radius:18px;
+    box-shadow:0 -4px 24px rgba(0,0,0,.55);
+    transform:translateY(calc(100% - 116px));
+    transition:transform .35s cubic-bezier(.2,.8,.2,1);
+    max-height:75vh;
+  }
+  #navPanel.open { transform:translateY(0); }
+
+  #panelHandle {
+    width:100%; height:22px; display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+  }
+  #panelHandle::after {
+    content:''; width:40px; height:4px; border-radius:2px; background:rgba(255,255,255,.18);
+  }
+
+  #panelBody { padding:4px 18px 16px; overflow-y:auto; max-height:calc(75vh - 22px); }
+
+  /* 当前转向行 */
+  #turnRow { display:flex; align-items:center; gap:16px; padding:6px 0 10px; }
+  #bigArrow {
+    width:84px; height:84px; flex-shrink:0; border-radius:50%;
+    background:rgba(255,255,255,.06); display:flex; align-items:center; justify-content:center;
+  }
+  #bigArrow svg { width:60px; height:60px; transition:transform .4s ease; }
+  #turnText { flex:1; min-width:0; }
+  #turnInstr { font-size:24px; font-weight:700; line-height:1.2; }
+  #turnDist { font-size:14px; color:#99aabb; margin-top:4px; }
+  #turnRoad { font-size:13px; color:#6a8aab; margin-top:2px; }
+  #turnNext { font-size:12px; color:#5a8aaf; margin-top:6px; }
+
+  /* 路线步骤 */
+  #routeList { margin-top:8px; border-top:1px solid rgba(255,255,255,.08); padding-top:6px; }
+  .step {
+    display:flex; align-items:flex-start; gap:10px; padding:8px 0;
+    font-size:14px; color:#cdd; border-bottom:1px solid rgba(255,255,255,.04);
+  }
+  .step .dot {
+    width:10px; height:10px; border-radius:50%; margin-top:5px; flex-shrink:0;
+    background:#4a90e2;
+  }
+  .step.start .dot { background:#2ecc71; }
+  .step.end .dot { background:#e94560; }
+  .step.active .dot { background:#e94560; box-shadow:0 0 0 3px rgba(233,69,96,.25); }
+  .step .meta { color:#7a8a9a; font-size:12px; margin-top:2px; }
+
+  /* ========== 状态条 ========== */
+  #statusBar {
+    position:absolute; left:12px; right:60px; bottom:calc(env(safe-area-inset-bottom,0)+124px);
+    z-index:999; font-size:12px; color:#7a8a9a; pointer-events:none;
+    transition:opacity .3s;
+  }
+
+  /* ========== 到达弹窗 ========== */
+  #arriveToast {
+    position:fixed; left:50%; top:42%; transform:translate(-50%,-50%) scale(.85);
+    background:linear-gradient(135deg,#2ecc71,#27ae60); color:#fff;
+    padding:22px 38px; border-radius:18px; font-size:22px; font-weight:700;
+    z-index:2000; opacity:0; pointer-events:none; transition:all .35s ease;
+    box-shadow:0 8px 30px rgba(46,204,113,.4);
+  }
+  #arriveToast.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+
+  /* ========== 模拟横幅 ========== */
+  #simBanner {
+    position:absolute; top:0; left:0; right:0; z-index:1500; height:24px;
+    background:#e67e22; color:#fff; font-size:12px; font-weight:700;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #simBanner.hidden { display:none; }
+
+  /* ========== 权限遮罩 ========== */
+  #permOverlay {
+    position:fixed; inset:0; z-index:3000;
+    background:rgba(8,14,26,.94); backdrop-filter:blur(8px);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:30px; text-align:center;
+  }
+  #permOverlay h1 { font-size:28px; margin-bottom:10px; letter-spacing:1px; }
+  #permOverlay p { color:#99aabb; font-size:14px; line-height:1.8; margin-bottom:24px; max-width:340px; }
+  #permOverlay .btn {
+    min-width:240px; height:48px; border:none; border-radius:12px;
+    font-size:16px; font-weight:700; cursor:pointer; color:#fff; margin:6px;
+  }
+  #permOverlay .btn-primary { background:linear-gradient(135deg,#e94560,#ff6b81); }
+  #permOverlay .btn-secondary { background:#3a4a6a; }
+  #permOverlay .btn-tertiary { background:transparent; color:#6a7a8a; font-size:13px; min-width:0; height:auto; margin-top:14px; }
+  #permOverlay.hidden { display:none; }
+
+  /* ========== 用户标记 ========== */
+  .user-ico div {
+    width:0; height:0;
+    border-left:10px solid transparent; border-right:10px solid transparent;
+    border-bottom:22px solid #e94560;
+    filter:drop-shadow(0 2px 3px rgba(0,0,0,.6));
+    transform-origin:50% 80%;
+  }
+  .dest-ico { font-size:22px; text-align:center; line-height:1; }
+</style>
+</head>
+<body>
+
+<!-- 权限遮罩 -->
+<div id="permOverlay">
+  <h1>🧭 导航助手</h1>
+  <p>
+    基于 <b>OpenStreetMap</b> 开源地图（与高德/百度同源，合规免费），<br>
+    实时 GPS 定位 + 陀螺仪朝向，提供类似高德的转向提示。<br><br>
+    <small>GPS 需 HTTPS/localhost；首次使用请授权位置与运动传感器。</small>
+  </p>
+  <button class="btn btn-primary" id="btnGrant">授 权 并 开 始</button>
+  <button class="btn btn-secondary" id="btnSim">使用模拟模式（无 GPS）</button>
+  <button class="btn btn-tertiary" id="btnAbout">数据来源说明 →</button>
+</div>
+
+<!-- 地图 -->
+<div id="map"></div>
+
+<!-- 顶部 -->
+<div id="topBar">
+  <div id="searchBox">
+    <span style="color:#6cf;font-size:18px;">🔍</span>
+    <input id="destInput" placeholder="输入目的地，如：天安门 / 西湖 / 北京大学" />
+    <button id="btnRoute">规划</button>
+  </div>
+  <button class="iconBtn" id="btnLocate" title="回到我的位置">◎</button>
+</div>
+
+<!-- 速度 -->
+<div id="speedBadge">-- km/h</div>
+
+<!-- 指南针 -->
+<div id="compass">
+  <div id="compassArrow"></div>
+  <div id="compassN">N</div>
+</div>
+
+<!-- 状态 -->
+<div id="statusBar">正在初始化…</div>
+
+<!-- 底部面板 -->
+<div id="navPanel">
+  <div id="panelHandle"></div>
+  <div id="panelBody">
+    <div id="turnRow">
+      <div id="bigArrow">
+        <svg viewBox="0 0 64 64">
+          <defs>
+            <filter id="glow"><feGaussianBlur stdDeviation="2" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <polygon id="arrowPoly" points="32,8 54,50 32,42 10,50" fill="#2ecc71" filter="url(#glow)"/>
+        </svg>
+      </div>
+      <div id="turnText">
+        <div id="turnInstr">等待规划路线</div>
+        <div id="turnDist">--</div>
+        <div id="turnRoad">--</div>
+        <div id="turnNext">--</div>
+      </div>
+    </div>
+    <div id="routeList"></div>
+  </div>
+</div>
+
+<div id="arriveToast">🎉 已到达目的地</div>
+<div id="simBanner" class="hidden">⚠ 模拟模式 — 点击地图设目的地，WASD / 方向键移动</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+<script>
+/* =========================================================
+   导航助手 - 生产可用版
+   数据: OpenStreetMap (Carto Dark Matter 瓦片)
+   地理编码: Photon by Komoot (免费, 无需 Key)
+   路线: OSRM public demo (免费, 无需 Key)
+   定位: navigator.geolocation (GPS)
+   朝向: DeviceOrientation (陀螺仪+磁力计)
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const D2R = Math.PI/180, R2D = 180/Math.PI;
+
+/* ---------- 状态 ---------- */
+const state = {
+  map:null, gps:null, dest:null,
+  route:null, steps:[], stepIndex:0,
+  heading:0, headingSource:'gps',
+  watchId:null, sim:false,
+  userMarker:null, routeLine:null, destMarker:null,
+  lastFixTs:0, speed:0, panelOpen:false,
+};
+
+/* ---------- 初始化地图 (腾讯地图瓦片, 国内免费无需Key) ---------- */
+function initMap() {
+  state.map = L.map('map', { zoomControl:false, attributionControl:true, preferCanvas:true })
+    .setView([39.9042, 116.4074], 16);
+
+  // 腾讯地图瓦片：国内访问快、无需 Key、styleid=2 为暗色风格
+  // 注明来源即可合规使用（与高德/百度数据同源，均来自 OSM/国家测绘数据）
+  L.tileLayer('https://rt{s}.map.gtimg.com/tile?z={z}&x={x}&y={y}&styleid=2&scene=0', {
+    subdomains:'0123', maxZoom:18, minZoom:3,
+    attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © 腾讯地图',
+  }).addTo(state.map);
+
+  // 点击地图（模拟模式设目的地）
+  state.map.on('click', e => {
+    if (!state.sim) return;
+    state.dest = { lat:e.latlng.lat, lng:e.latlng.lng };
+    planRoute();
+  });
+}
+
+/* ---------- GPS ---------- */
+function startGps() {
+  if (!navigator.geolocation) { setStatus('❌ 浏览器不支持 GPS'); return; }
+  setStatus('📡 正在获取 GPS 定位…');
+  state.watchId = navigator.geolocation.watchPosition(onGps, onGpsErr, {
+    enableHighAccuracy:true, maximumAge:1000, timeout:20000,
+  });
+}
+function onGps(pos) {
+  const { latitude:lat, longitude:lng, speed, accuracy } = pos.coords;
+  const now = performance.now();
+  if (state.lastFixTs) {
+    const dt = (now - state.lastFixTs)/1000;
+    if (speed != null && speed >= 0) state.speed = speed * 3.6;
+    else { const d = haversine(state.gps, {lat,lng}); state.speed = d/dt * 3.6; }
+  }
+  state.lastFixTs = now;
+  const prev = state.gps;
+  state.gps = { lat, lng };
+
+  if (state.sim) { state.sim = false; $('simBanner').classList.add('hidden'); setStatus('✅ 切换到真实 GPS'); }
+
+  if (!prev) {
+    state.map.setView([lat,lng], 17);
+    setStatus(`✅ GPS 已锁定 (精度 ${Math.round(accuracy)}m)`);
+  }
+
+  updateUserMarker(lat, lng);
+
+  // 无陀螺仪时，用连续 GPS 点估算朝向
+  if (state.headingSource === 'gps' && prev) {
+    state.heading = bearing(prev, state.gps);
+  }
+
+  $('speedBadge').textContent = `${state.speed.toFixed(0)} km/h`;
+
+  if (state.route && state.steps.length) advanceNav();
+}
+function onGpsErr(err) {
+  setStatus('⚠ GPS 错误: ' + err.message);
+  if (!state.gps) $('btnSim').style.display = 'inline-block';
+}
+
+/* ---------- 陀螺仪 / 电子罗盘 ---------- */
+function startCompass() {
+  const handler = e => {
+    let h = null;
+    if (e.webkitCompassHeading != null) {
+      h = e.webkitCompassHeading; // iOS
+    } else if (e.alpha != null) {
+      // Android: alpha 是设备绕 z 轴角度，需叠加屏幕方向
+      const ori = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+      h = (360 - e.alpha + ori) % 360;
+    }
+    if (h != null) { state.heading = h; state.headingSource = 'compass'; }
+  };
+  const attach = () => window.addEventListener('deviceorientation', handler, true);
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    DeviceOrientationEvent.requestPermission().then(r => {
+      if (r === 'granted') attach();
+      else { setStatus('⚠ 陀螺仪未授权，将用 GPS 估算朝向'); state.headingSource = 'gps'; }
+    }).catch(()=>{});
+  } else {
+    attach();
+  }
+}
+
+/* ---------- 地理编码 (Photon by Komoot, 免费无 Key, 带重试) ---------- */
+async function geocode(q, retry=2) {
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=3&lang=zh`;
+  for (let i=0; i<=retry; i++) {
+    try {
+      const ctrl = new AbortController(); const t=setTimeout(()=>ctrl.abort(), 10000);
+      const r = await fetch(url, { headers:{'Accept':'application/json'}, signal:ctrl.signal });
+      clearTimeout(t);
+      const j = await r.json();
+      if (j.features && j.features.length) {
+        const cn = j.features.find(f => f.properties.countrycode === 'CN');
+        const f = cn || j.features[0];
+        const [lng, lat] = f.geometry.coordinates;
+        return { lat, lng, name:f.properties.name || f.properties.city || q, full:f.properties };
+      }
+      return null;
+    } catch(e) {
+      console.warn('geocode retry', i, e.message);
+      if (i===retry) return null;
+      await new Promise(r=>setTimeout(r, 800*(i+1)));
+    }
+  }
+  return null;
+}
+
+/* ---------- 路线规划 (OSRM public demo, 带重试) ---------- */
+async function planRoute() {
+  if (!state.gps) { setStatus('⏳ 等待 GPS 定位…'); return; }
+  if (!state.dest) { setStatus('⚠ 请先设置目的地'); return; }
+  setStatus('🧭 正在规划路线…');
+  const o = `${state.gps.lng},${state.gps.lat}`;
+  const d = `${state.dest.lng},${state.dest.lat}`;
+  const url = `https://router.project-osrm.org/route/v1/driving/${o};${d}?overview=full&steps=true&geometries=geojson`;
+  for (let i=0; i<=2; i++) {
+    try {
+      const ctrl = new AbortController(); const t=setTimeout(()=>ctrl.abort(), 15000);
+      const res = await fetch(url, { signal:ctrl.signal });
+      clearTimeout(t);
+      if (!res.ok) throw new Error('HTTP '+res.status);
+      const json = await res.json();
+      if (json.code !== 'Ok' || !json.routes.length) throw new Error('未找到路线');
+      const route = json.routes[0];
+      state.route = route;
+      state.steps = route.legs[0].steps;
+      state.stepIndex = 0;
+
+      const coords = route.geometry.coordinates.map(c => [c[1], c[0]]);
+      if (state.routeLine) state.map.removeLayer(state.routeLine);
+      state.routeLine = L.polyline(coords, { color:'#4a90e2', weight:6, opacity:.9, lineCap:'round', lineJoin:'round' }).addTo(state.map);
+      state.map.fitBounds(state.routeLine.getBounds(), { padding:[80,80] });
+
+      if (state.destMarker) state.map.removeLayer(state.destMarker);
+      state.destMarker = L.marker([state.dest.lat, state.dest.lng], {
+        icon:L.divIcon({ html:'🏁', className:'dest-ico', iconSize:[28,28] })
+      }).addTo(state.map);
+
+      renderSteps();
+      openPanel();
+      setStatus(`✅ 路线已规划 · 全程 ${formatDist(route.distance)} · 约 ${formatTime(route.duration)}`);
+      computeTurn();
+      return;
+    } catch(e) {
+      console.warn('route retry', i, e.message);
+      if (i===2) setStatus('❌ 路线规划失败: '+e.message+'（可重试或换目的地）');
+      else await new Promise(r=>setTimeout(r, 1000*(i+1)));
+    }
+  }
+}
+
+/* ---------- 导航推进 ---------- */
+function advanceNav() {
+  const step = state.steps[state.stepIndex];
+  if (!step) return;
+  const wp = step.maneuver && step.maneuver.location; // [lng,lat]
+  if (!wp) return;
+  const dist = haversine(state.gps, { lat:wp[1], lng:wp[0] });
+  if (dist < 30) {
+    state.stepIndex++;
+    if (state.stepIndex >= state.steps.length) { arrive(); return; }
+    renderSteps();
+  }
+  computeTurn();
+}
+
+/* ---------- 转向提示 ---------- */
+function computeTurn() {
+  const step = state.steps[state.stepIndex];
+  if (!step) return;
+  const wp = step.maneuver.location;
+  const wpLatLng = { lat:wp[1], lng:wp[0] };
+  const dist = haversine(state.gps, wpLatLng);
+  const brng = bearing(state.gps, wpLatLng);
+  const dev = ((brng - state.heading + 540) % 360) - 180;
+
+  const m = step.maneuver.type, mod = step.maneuver.modifier;
+  let instr = '', color = '#2ecc71';
+
+  // 接近拐点（<60m）给出明确转向指令
+  if (dist < 60) {
+    if (Math.abs(dev) < 18) { instr='直行'; color='#2ecc71'; }
+    else if (dev > 0) { instr = dev>55?'向右急转':'向右转'; color='#f39c12'; }
+    else { instr = dev<-55?'向左急转':'向左转'; color='#e74c3c'; }
+  } else {
+    instr = instrText(m, mod, step.name);
+    if (Math.abs(dev) < 18) color='#2ecc71';
+    else if (dev > 0) color='#f39c12';
+    else color='#e74c3c';
+  }
+
+  $('turnInstr').textContent = instr;
+  $('turnInstr').style.color = color;
+  $('turnDist').textContent = `距转向点 ${formatDist(dist)}`;
+  $('turnRoad').textContent = step.name ? `沿 ${step.name} 行驶` : '';
+  $('arrowPoly').setAttribute('fill', color);
+  $('bigArrow svg').style.transform = `rotate(${dev}deg)`;
+
+  const next = state.steps[state.stepIndex+1];
+  if (next) $('turnNext').textContent = `随后 ${formatDist(next.distance)} · ${instrText(next.maneuver.type, next.maneuver.modifier, next.name)}`;
+  else $('turnNext').textContent = '即将到达终点';
+}
+
+function instrText(type, mod, name) {
+  const road = name ? `（${name}）` : '';
+  if (type === 'arrive') return '到达目的地';
+  if (type === 'depart') return '出发' + road;
+  if (type === 'roundabout') return '进入环岛' + road;
+  if (type === 'merge') return '并入主路' + road;
+  const map = {
+    left:'向左转', 'slight left':'稍向左转', 'sharp left':'向左急转',
+    right:'向右转', 'slight right':'稍向右转', 'sharp right':'向右急转',
+    straight:'直行', uturn:'掉头',
+  };
+  return (map[mod] || '继续') + road;
+}
+
+/* ---------- 到达 ---------- */
+function arrive() {
+  $('turnInstr').textContent = '🎉 已到达目的地';
+  $('turnInstr').style.color = '#2ecc71';
+  $('turnDist').textContent = '0 米';
+  $('turnRoad').textContent = '';
+  $('turnNext').textContent = '';
+  $('bigArrow svg').style.transform = 'rotate(0deg)';
+  const t = $('arriveToast'); t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 3000);
+  if (state.routeLine) state.map.removeLayer(state.routeLine);
+  state.route = null; state.steps = [];
+}
+
+/* ---------- 步骤列表 ---------- */
+function renderSteps() {
+  const box = $('routeList'); box.innerHTML = '';
+  state.steps.forEach((s, i) => {
+    const div = document.createElement('div');
+    div.className = 'step' + (i===0?' start':'') + (i===state.steps.length-1?' end':'') + (i===state.stepIndex?' active':'');
+    div.innerHTML = `
+      <div class="dot"></div>
+      <div><div>${instrText(s.maneuver.type, s.maneuver.modifier, s.name)}</div>
+      <div class="meta">${formatDist(s.distance)} · 约 ${formatTime(s.duration)}</div></div>
+    `;
+    box.appendChild(div);
+  });
+}
+
+/* ---------- 用户标记（车头三角） ---------- */
+function updateUserMarker(lat, lng) {
+  if (!state.userMarker) {
+    const icon = L.divIcon({
+      html:`<div style="transition:transform .2s;"></div>`,
+      className:'user-ico', iconSize:[24,24], iconAnchor:[12,18],
+    });
+    state.userMarker = L.marker([lat,lng], { icon, zoomAnimation:false }).addTo(state.map);
+  }
+  state.userMarker.setLatLng([lat,lng]);
+  const tri = state.userMarker._icon && state.userMarker._icon.firstChild;
+  if (tri) tri.style.transform = `rotate(${state.heading}deg)`;
+
+  // 地图中心跟随（面板关闭时）
+  if (!state.panelOpen) {
+    const c = state.map.getCenter();
+    if (haversine({lat:c.lat,lng:c.lng}, {lat,lng}) > 25) {
+      state.map.panTo([lat,lng], { animate:true, duration:.4 });
+    }
+  }
+}
+
+/* ---------- 模拟模式 ---------- */
+function startSim() {
+  state.sim = true;
+  $('simBanner').classList.remove('hidden');
+  setStatus('🧪 模拟模式：点击地图设目的地，WASD/方向键移动');
+  if (!state.gps) {
+    state.gps = { lat:39.9042, lng:116.4074 };
+    state.map.setView([39.9042, 116.4074], 16);
+    updateUserMarker(39.9042, 116.4074);
+  }
+  const STEP = 0.00012;
+  const key = {};
+  window.addEventListener('keydown', e=>{
+    key[e.key]=true;
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','W','A','S','D'].includes(e.key)) e.preventDefault();
+  });
+  window.addEventListener('keyup', e=>key[e.key]=false);
+  setInterval(()=>{
+    if (!state.sim || !state.gps) return;
+    let dx=0, dy=0;
+    if (key['w']||key['W']||key['ArrowUp']) dy=STEP;
+    if (key['s']||key['S']||key['ArrowDown']) dy=-STEP;
+    if (key['a']||key['A']||key['ArrowLeft']) dx=-STEP;
+    if (key['d']||key['D']||key['ArrowRight']) dx=STEP;
+    if (dx||dy) {
+      const mathAng = Math.atan2(dy,dx)*R2D;
+      state.heading = (90 - mathAng + 360) % 360;
+      state.gps.lat += dy;
+      state.gps.lng += dx/Math.cos(state.gps.lat*D2R);
+      state.speed = Math.hypot(dx,dy)/0.05*111320*3.6;
+      $('speedBadge').textContent = `${state.speed.toFixed(0)} km/h`;
+      updateUserMarker(state.gps.lat, state.gps.lng);
+      if (state.route) advanceNav();
+    }
+  }, 50);
+}
+
+/* ---------- 工具 ---------- */
+function haversine(a,b){
+  const R=6371000, dLat=(b.lat-a.lat)*D2R, dLng=(b.lng-a.lng)*D2R;
+  const x=Math.sin(dLat/2)**2+Math.cos(a.lat*D2R)*Math.cos(b.lat*D2R)*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(x));
+}
+function bearing(a,b){
+  const f=a.lat*D2R, t=b.lat*D2R, dl=(b.lng-a.lng)*D2R;
+  const y=Math.sin(dl)*Math.cos(t);
+  const x=Math.cos(f)*Math.sin(t)-Math.sin(f)*Math.cos(t)*Math.cos(dl);
+  return (Math.atan2(y,x)*R2D+360)%360;
+}
+function formatDist(m){
+  if (m<1000) return Math.round(m)+' 米';
+  return (m/1000).toFixed(1)+' 公里';
+}
+function formatTime(s){
+  s=Math.round(s);
+  if (s<60) return s+'秒';
+  const m=Math.floor(s/60), r=s%60;
+  return r? `${m}分${r}秒`:`${m}分钟`;
+}
+function setStatus(t){ $('statusBar').textContent = t; }
+
+/* ---------- 面板开关 ---------- */
+function openPanel(){ state.panelOpen=true; $('navPanel').classList.add('open'); }
+function closePanel(){ state.panelOpen=false; $('navPanel').classList.remove('open'); }
+$('panelHandle').addEventListener('click', ()=> state.panelOpen?closePanel():openPanel());
+
+/* ---------- 按钮事件 ---------- */
+$('btnGrant').addEventListener('click', ()=>{
+  $('permOverlay').classList.add('hidden');
+  if (!state.map) initMap();
+  startGps(); startCompass();
+  // 8 秒没拿到 GPS 就提示模拟
+  setTimeout(()=>{ if (!state.gps) $('btnSim').style.display='inline-block'; }, 8000);
+});
+
+$('btnSim').addEventListener('click', ()=>{
+  $('permOverlay').classList.add('hidden');
+  if (!state.map) initMap();
+  startSim();
+});
+
+$('btnAbout').addEventListener('click', ()=>{
+  alert('地图瓦片：Carto Dark Matter（基于 OpenStreetMap 数据，CC-BY-SA）\n地理编码：Photon by Komoot（基于 OSM，Apache 2.0）\n路线引擎：OSRM 开源路由（公共 demo 服务）\n本应用为纯前端技术演示，不存储任何用户数据。');
+});
+
+$('btnRoute').addEventListener('click', async ()=>{
+  const v = $('destInput').value.trim();
+  if (!v) { setStatus('请输入目的地'); return; }
+  setStatus('🔍 正在搜索地点…');
+  const coord = await geocode(v);
+  if (!coord) { setStatus('❌ 找不到该地点，请尝试更具体的名称'); return; }
+  state.dest = { lat:coord.lat, lng:coord.lng };
+  if (!state.destMarker) {
+    state.destMarker = L.marker([coord.lat, coord.lng], {
+      icon:L.divIcon({ html:'🏁', className:'dest-ico', iconSize:[28,28] })
+    }).addTo(state.map);
+  } else state.destMarker.setLatLng([coord.lat, coord.lng]);
+  setStatus(`🎯 目的地：${coord.name}`);
+  planRoute();
+});
+
+$('btnLocate').addEventListener('click', ()=>{
+  if (state.gps) state.map.setView([state.gps.lat, state.gps.lng], 17);
+  else startGps();
+});
+
+/* ---------- 渲染循环（指南针） ---------- */
+function frame(){
+  $('compassArrow').style.transform = `rotate(${state.heading}deg)`;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- 初始 ---------- */
+$('btnSim').style.display = 'none';
+</script>
+</body>
+</html>

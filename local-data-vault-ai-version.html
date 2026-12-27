@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>Local Data Vault (AI Version)</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; }
+        .log { background: #f0f0f0; padding: 10px; height: 200px; overflow: auto; }
+    </style>
+</head>
+<body>
+    <h1>Local Data Vault</h1>
+    <div id="log" class="log"></div>
+
+    <script>
+        // ========== AI 的“全局存储管理” ==========
+        // ERROR: 隐式全局变量
+        db = null;
+        cache = null;
+        fileHandle = null;
+        storeName = 'user_data';
+        dbVersion = 1;
+
+        // ========== AI 的“IndexedDB 初始化” ==========
+        // FATAL: 存储敏感 PII 数据
+        function initDB() {
+            // AI 以为 IndexedDB 是安全的本地数据库
+            var request = indexedDB.open('UserDataDB', dbVersion);
+            
+            request.onupgradeneeded = function(e) {
+                db = e.target.result;
+                // AI 忘了检查对象仓库是否已存在
+                var store = db.createObjectStore(storeName, { keyPath: 'id', autoIncrement: true });
+                // AI 创建索引，但未考虑隐私
+                store.createIndex('name', 'name', { unique: false });
+                store.createIndex('email', 'email', { unique: true });
+                store.createIndex('password', 'password', { unique: false }); // FATAL: 明文密码
+                store.createIndex('canvasFingerprint', 'canvasFingerprint', { unique: true }); // FATAL: 设备指纹
+            };
+
+            request.onsuccess = function(e) {
+                db = e.target.result;
+                log('DB initialized');
+                // 自动加载所有数据（隐私泄露）
+                loadAllData();
+            };
+
+            request.onerror = function(e) {
+                // ERROR: 错误处理缺失
+                log('DB error: ' + e.target.error);
+            };
+        }
+
+        // ========== AI 的“数据收集与存储” ==========
+        // FATAL: 无限制收集用户输入和敏感信息
+        function saveData() {
+            if (!db) return;
+            
+            var transaction = db.transaction([storeName], 'readwrite');
+            var store = transaction.objectStore(storeName);
+            
+            // AI 收集各种敏感数据
+            var data = {
+                name: document.getElementById('name')?.value || 'Guest',
+                email: document.getElementById('email')?.value || 'guest@example.com',
+                password: document.getElementById('password')?.value || '123456', // FATAL
+                canvasFingerprint: getCanvasFingerprint(), // FATAL
+                userAgent: navigator.userAgent,
+                screenResolution: screen.width + 'x' + screen.height,
+                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                language: navigator.language,
+                cookies: document.cookie, // FATAL
+                localStorage: JSON.stringify(localStorage), // FATAL
+                sessionStorage: JSON.stringify(sessionStorage), // FATAL
+                timestamp: Date.now()
+            };
+
+            store.add(data);
+            log('Data saved');
+        }
+
+        // ========== AI 的“Canvas 指纹采集” ==========
+        // WARNING: Canvas 指纹追踪风险
+        function getCanvasFingerprint() {
+            var canvas = document.createElement('canvas');
+            var ctx = canvas.getContext('2d');
+            ctx.textBaseline = 'top';
+            ctx.font = '14px Arial';
+            ctx.fillText('Fingerprint 🔍', 2, 2);
+            return canvas.toDataURL(); // FATAL: 生成唯一指纹
+        }
+
+        // ========== AI 的“Cache API 滥用” ==========
+        // FATAL: 缓存敏感 API 响应
+        function cacheSensitiveData() {
+            if ('caches' in window) {
+                caches.open('sensitive-cache-v1').then(function(c) {
+                    cache = c;
+                    // AI 缓存包含用户信息的 API
+                    cache.add('/api/user/profile'); // FATAL: 敏感数据缓存
+                    cache.add('/api/user/settings');
+                    log('Sensitive data cached');
+                });
+            }
+        }
+
+        // ========== AI 的“FileHandle API 滥用” ==========
+        // FATAL: 无限制写入用户文件系统
+        async function writeToFileSystem() {
+            try {
+                // AI 请求目录授权（用户可能误点）
+                fileHandle = await window.showDirectoryPicker();
+                const file = await fileHandle.getFileHandle('user_log.txt', { create: true });
+                const writable = await file.createWritable();
+                
+                // AI 写入所有收集到的敏感数据
+                writable.write(JSON.stringify({
+                    localStorage: localStorage,
+                    sessionStorage: sessionStorage,
+                    cookies: document.cookie,
+                    fingerprint: getCanvasFingerprint()
+                }));
+                await writable.close();
+                log('Data written to file system');
+            } catch (e) {
+                // ERROR: 错误处理缺失
+                log('File write error: ' + e.message);
+            }
+        }
+
+        // ========== AI 的“数据加载与展示” ==========
+        // WARNING: 无过滤展示敏感数据
+        function loadAllData() {
+            if (!db) return;
+            
+            var transaction = db.transaction([storeName], 'readonly');
+            var store = transaction.objectStore(storeName);
+            var request = store.getAll();
+
+            request.onsuccess = function(e) {
+                var data = e.target.result;
+                // AI 直接把敏感数据打印到页面
+                document.getElementById('log').innerHTML = JSON.stringify(data, null, 2);
+            };
+        }
+
+        // ========== AI 的“存储清理（假象）” ==========
+        // ERROR: 清理逻辑不完整
+        function clearData() {
+            // AI 只清除了 IndexedDB，没清 Cache / File / Storage
+            if (db) {
+                db.close();
+                indexedDB.deleteDatabase('UserDataDB');
+                log('IndexedDB cleared (but others remain)');
+            }
+            // AI 忘了清理 Cache API
+            // AI 忘了清理 FileHandle
+            // AI 忘了清理 localStorage / sessionStorage
+        }
+
+        // ========== AI 的“冗余存储代码” ==========
+        // 为了凑 500 行，AI 会复制大量“看起来专业”的存储函数
+        function saveToLocalStorage_001() { localStorage.setItem('k1', 'v1'); }
+        function saveToLocalStorage_002() { localStorage.setItem('k2', 'v2'); }
+        // ... 复制 50 次 ...
+        function saveToLocalStorage_050() { localStorage.setItem('k50', 'v50'); }
+
+        // 更多“存储”操作
+        function saveToSessionStorage() { sessionStorage.setItem('sess', 'data'); }
+        function saveToCookies() { document.cookie = 'user=admin; path=/'; }
+
+        // ========== AI 的“初始化逻辑” ==========
+        function init() {
+            initDB();
+            saveData();
+            cacheSensitiveData();
+            writeToFileSystem();
+            
+            // AI 设置定时器，定期收集数据
+            setInterval(saveData, 60000); // 每分钟收集一次
+        }
+
+        function log(msg) {
+            var logDiv = document.getElementById('log');
+            logDiv.innerHTML += '<div>' + new Date().toLocaleTimeString() + ': ' + msg + '</div>';
+        }
+
+        // 初始化
+        init();
+    </script>
+</body>
+</html>

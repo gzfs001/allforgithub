@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>HTML 安全审计工具 V6（400+规则）</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"MIUI",sans-serif;background:#0f172a;color:#e5e7eb;padding:12px;font-size:14px}
+.container{max-width:860px;margin:0 auto}
+h1{color:#38bdf8;text-align:center;font-size:1.3rem;margin-bottom:8px}
+.sub{text-align:center;color:#64748b;font-size:.8rem;margin-bottom:12px}
+input[type="file"]{display:block;width:100%;padding:16px;margin:10px 0;border:2px dashed #38bdf8;border-radius:10px;background:#1e293b;color:#38bdf8;font-size:15px;-webkit-tap-highlight-color:transparent}
+button{display:block;width:100%;padding:14px;margin:8px 0;border:none;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer}
+.b1{background:#22c55e;color:#000}.b2{background:#eab308;color:#000}.b3{background:#ef4444;color:#fff}
+button:disabled{opacity:.35;cursor:not-allowed}
+#info{margin:8px 0;color:#94a3b8;font-size:.85rem}
+#bar{height:6px;background:#1e293b;border-radius:3px;margin:8px 0;overflow:hidden;display:none}
+#bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#38bdf8,#ef4444);transition:width .3s}
+#report{margin-top:14px;background:#1e293b;border-radius:10px;padding:14px;white-space:pre-wrap;font-size:13px;line-height:1.7;max-height:60vh;overflow:auto}
+.fatal{color:#ef4444;font-weight:700}.high{color:#f97316}.med{color:#eab308}.low{color:#22c55e}.info{color:#38bdf8}
+.stats{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}
+.stats span{padding:4px 10px;border-radius:6px;font-size:.8rem;font-weight:700}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🔍 HTML 安全审计工具 V6</h1>
+<div class="sub">400+ 规则 · 数据流追踪 · 小米浏览器兼容 · 纯本地运行</div>
+
+<input type="file" id="fileInput" accept=".html,.htm,.js,.txt">
+
+<div id="info">📂 未选择文件</div>
+<div id="bar"><i></i></div>
+
+<button id="b1" class="b1" disabled>⚡ 基础检测（~30秒）</button>
+<button id="b2" class="b2" disabled>🔬 详细检测（~3分钟）</button>
+<button id="b3" class="b3" disabled>🚀 超详细检测（~5分钟）</button>
+
+<div class="stats" id="stats" style="display:none"></div>
+<div id="report">等待扫描...</div>
+</div>
+
+<script>
+/* ========= 规则引擎 V6：400+ 条规则，紧凑编码 ========= */
+/* 每条规则：[id, severity, category, description, pattern, cwe] */
+/* severity: F=fatal H=high M=medium L=low I=info */
+
+const R = []; // rules array
+
+// ===== 辅助函数 =====
+function add(id, sev, cat, desc, pat, cwe) {
+  R.push([id, sev, cat, desc, typeof pat==='string'?new RegExp(pat,'i'):pat, cwe||'']);
+}
+function addM(id, sev, cat, desc, pat, cwe) {
+  R.push([id, sev, cat, desc, new RegExp(pat,'mi'), cwe||'']);
+}
+
+// ===== 1. HTML 结构 (1-30) =====
+add('H001','H','structure','缺少 DOCTYPE 声明','^(?!.*<!DOCTYPE)',"CWE-20");
+add('H002','M','structure','缺少 <html> 根标签','^(?!.*<html)',"CWE-20");
+add('H003','M','structure','缺少 <head> 标签','^(?!.*<head)',"CWE-20");
+add('H004','M','structure','缺少 <body> 标签','^(?!.*<body)',"CWE-20");
+add('H005','L','structure','缺少 <title> 标签','^(?!.*<title>)',"CWE-20");
+add('H006','L','structure','缺少 <meta charset>','^(?!.*meta[^>]+charset)',"CWE-20");
+add('H007','M','structure','meta charset 位置不正确（应在 head 前1024字节内）','meta[^>]+charset.{0,1}$',"CWE-20");
+add('H008','H','structure','HTML 注释中含敏感信息','<!--.*(password|secret|key|token|api_?key).*-->',"CWE-200");
+add('H009','L','structure','存在空注释','<!--[\\s]*-->',"");
+add('H010','M','structure','注释中的 TODO/FIXME/HACK','<!--.*(TODO|FIXME|HACK|XXX).*-->',"CWE-1059");
+add('H011','H','structure','条件注释（IE hack，已废弃且危险）','<!--\\[if','CWE-477');
+add('H012','M','structure','HTML 中混入了 PHP 标签','<\\?php|\\?>','CWE-94');
+add('H013','M','structure','HTML 中混入了 JSP 标签','<%.*%>','CWE-94');
+add('H014','L','structure','多余的 </div> 闭合标签','</div>[^<]*</div>','');
+add('H015','L','structure','未闭合的标签（自闭合写法错误）','<(div|span|p|script|style)[^>]*/>','');
+add('H016','M','structure','XML 处理指令','<\\?xml','CWE-20');
+add('H017','H','structure','<!--#include 服务端包含','<!--#include','CWE-98');
+add('H018','L','structure','lang 属性缺失','<html(?![^>]*lang=)','CWE-20');
+add('H019','L','structure','dir 属性缺失','<html(?![^>]*dir=)','CWE-20');
+add('H020','I','structure','使用了 deprecated 的 <center> 标签','<center[\\s>]','CWE-477');
+add('H021','I','structure','使用了 deprecated 的 <font> 标签','<font[\\s>]','CWE-477');
+add('H022','I','structure','使用了 deprecated 的 <marquee> 标签','<marquee[\\s>]','CWE-477');
+add('H023','I','structure','使用了 deprecated 的 <blink> 标签','<blink[\\s>]','CWE-477');
+add('H024','I','structure','使用了 deprecated 的 <frame> 标签','<frame[\\s>]','CWE-477');
+add('H025','I','structure','使用了 deprecated 的 <frameset> 标签','<frameset[\\s>]','CWE-477');
+add('H026','M','structure','HTML 实体编码滥用（可能混淆绕过）','&amp;amp;amp;|&#x?0{0,4}[0-9a-f]{2,4};','CWE-1004');
+add('H027','H','structure','存在 null 字节','\\u0000|\\0','CWE-158');
+add('H028','M','structure','BOM 头残留','^\\ufeff','CWE-147');
+add('H029','L','structure','多个 <main> 标签','<main[\\s>].*<main[\\s>]','CWE-20');
+add('H030','L','structure','缺少 viewport meta 标签','^(?!.*viewport)','CWE-20');
+
+// ===== 2. 属性与标签安全 (31-70) =====
+add('A001','H','attribute','on* 事件处理器（XSS）','\\son\\w+\\s*=','CWE-79');
+add('A002','F','attribute','javascript: URI 协议','javascript:',"CWE-88");
+add('A003','F','attribute','data:text/html URI（HTML 注入）','data:text/html','CWE-88');
+add('A004','F','attribute','data:application/javascript URI','data:application/javascript','CWE-88');
+add('A005','H','attribute','vbscript: URI（IE XSS）','vbscript:','CWE-79');
+add('A006','H','attribute','livescript: URI','livescript:','CWE-79');
+add('A007','M','attribute','on* 事件在 SVG 中','<svg[^>]*\\son\\w+\\s*=','CWE-79');
+add('A008','H','attribute','srcdoc 属性（iframe 注入）','srcdoc\\s*=','CWE-79');
+add('A009','F','attribute','formaction 属性劫持','formaction\\s*=','CWE-79');
+add('A010','H','attribute','autocomplete=off 但存敏感数据','autocomplete="off".*password','CWE-200');
+add('A011','M','attribute','tabindex 负值过多','tabindex="-[2-9]','CWE-1004');
+add('A012','L','attribute','缺少 alt 属性的 img','<img(?![^>]*alt=)','CWE-1004');
+add('A013','L','attribute','缺少 title 属性的 a','<a(?![^>]*title=)','CWE-1004');
+add('A014','M','attribute','缺少 rel 的 link','<link(?![^>]*rel=)','CWE-20');
+add('A015','H','attribute','link 缺少 integrity','<link[^>]+href="https?://(?!.*integrity=).*">','CWE-345');
+add('A016','H','attribute','缺少 crossorigin 的外部资源','<(script|link)[^>]+src="https?://(?!.*crossorigin).*">','CWE-346');
+add('A017','M','attribute','缺少 referrerpolicy','<(a|img|iframe|script|link)(?![^>]*referrerpolicy)[^>]+href?=','CWE-200');
+add('A018','H','attribute','target=_blank 缺少 rel=noopener','target="_blank"(?![^>]*rel="[^"]*noopener)','CWE-1021');
+add('A019','H','attribute','target=_blank 缺少 rel=noreferrer','target="_blank"(?![^>]*rel="[^"]*noreferrer)','CWE-200');
+add('A020','M','attribute','sandbox 属性值过松','sandbox="(?!.*allow-scripts.*allow-same-origin)','CWE-693');
+add('A021','H','attribute','sandbox 允许 allow-same-origin + allow-scripts','allow-same-origin.*allow-scripts','CWE-693');
+add('A022','F','attribute','postMessage 无 origin 校验','addEventListener\\s*\\(\\s*["\']message["\'](?!.*origin)','CWE-345');
+add('A023','F','attribute','eval(e.data) 在 message 事件中','onmessage.*eval\\s*\\(','CWE-95');
+add('A024','M','attribute','<base> 标签（可劫持相对路径）','<base[\\s>]','CWE-20');
+add('A025','H','attribute','<object> 标签（可加载外部内容）','<object[\\s>]','CWE-829');
+add('A026','H','attribute','<embed> 标签（可加载外部内容）','<embed[\\s>]','CWE-829');
+add('A027','H','attribute','<applet> 标签（已废弃+危险）','<applet[\\s>]','CWE-477');
+add('A028','M','attribute','<param> 标签','<param[\\s>]','CWE-20');
+add('A029','H','attribute','style 属性中含 javascript:','style="[^"]*javascript:','CWE-79');
+add('A030','H','attribute','style 属性中含 expression(','style="[^"]*expression\\(','CWE-79');
+add('A031','M','attribute','style 属性中含 url(javscript','style="[^"]*url\\s*\\(\\s*["\']?javascript:','CWE-79');
+add('A032','F','attribute','form 的 action 为 javascript:','<form[^>]*action="javascript:','CWE-79');
+add('A033','H','attribute','form 的 action 指向外部域','<form[^>]*action="https?://(?!.*localhost).*">','CWE-20');
+add('A034','M','attribute','input type=hidden 含敏感字段名','<input[^>]*type="hidden"[^>]*name="(password|token|secret|key)','CWE-200');
+add('A035','L','attribute','input 缺少 type 属性','<input(?![^>]*type=)','CWE-20');
+add('A036','M','attribute','button 缺少 type 属性','<button(?![^>]*type=)','CWE-20');
+add('A037','H','attribute','meta refresh 0秒跳转（即时重定向后门）','content="\\s*0\\s*;','CWE-601');
+add('A038','M','attribute','meta refresh 延迟跳转','http-equiv="refresh"','CWE-601');
+add('A039','H','attribute','meta 允许跨域','<meta[^>]+http-equiv="access-control','CWE-942');
+add('A040','M','attribute','缺少 loading="lazy" 的图片','<img(?![^>]*loading=)[^>]*src=','CWE-20');
+
+// ===== 3. 可访问性 (41-80) =====
+add('AX01','L','a11y','图片缺少 alt','<img(?![^>]*alt=)','');
+add('AX02','L','a11y','area 缺少 alt','<area(?![^>]*alt=)','');
+add('AX03','M','a11y','input 缺少 label 关联','<input(?![^>]*aria-label=)(?![^>]*aria-labelledby=)(?![^>]*id=)','WCAG 1.3.1');
+add('AX04','M','a11y','select 缺少 label','<select(?![^>]*aria-label=)(?![^>]*aria-labelledby=)','WCAG 1.3.1');
+add('AX05','M','a11y','textarea 缺少 label','<textarea(?![^>]*aria-label=)(?![^>]*aria-labelledby=)','WCAG 1.3.1');
+add('AX06','L','a11y','按钮缺少文字内容','<button[^>]*>\\s*</button>','WCAG 2.4.4');
+add('AX07','L','a11y','链接缺少文字内容','<a[^>]*>\\s*</a>','WCAG 2.4.4');
+add('AX08','M','a11y','缺少 lang 属性','<html(?![^>]*lang=)','WCAG 3.1.1');
+add('AX09','M','a11y','缺少 title 属性在 iframe','<iframe(?![^>]*title=)','WCAG 2.4.1');
+add('AX10','L','a11y','使用 <b> 而非语义标签','<b[\\s>]','WCAG 1.3.1');
+add('AX11','L','a11y','使用 <i> 而非语义标签','<i[\\s>]','WCAG 1.3.1');
+add('AX12','M','a11y','缺少 main 地标','^(?!.*<main)','WCAG 2.4.1');
+add('AX13','M','a11y','缺少 nav 地标','^(?!.*<nav)','WCAG 2.4.1');
+add('AX14','M','a11y','缺少 header 地标','^(?!.*<header)','WCAG 2.4.1');
+add('AX15','M','a11y','缺少 footer 地标','^(?!.*<footer)','WCAG 2.4.1');
+add('AX16','L','a11y','跳过链接缺失','^(?!.*skip.*link|.*#main|.*#content)','WCAG 2.4.1');
+add('AX17','M','a11y','颜色对比度不足（内联样式）','color:\\s*#[0-9a-f]{3,6}.*background:\\s*#[0-9a-f]{3,6}','WCAG 1.4.3');
+add('AX18','H','a11y','aria-hidden=true 但内容可见','aria-hidden="true"(?![^>]*display:\\s*none)','WCAG 4.1.2');
+add('AX19','M','a11y','tabindex > 0','tabindex="[1-9]','WCAG 2.4.3');
+add('AX20','L','a11y','缺少 role 的 div 模拟按钮','<div[^>]*onclick=','WCAG 4.1.2');
+
+// ===== 4. 性能 (81-110) =====
+add('P001','L','perf','同步脚本阻塞','<script[^>]+src=','CWE-20');
+add('P002','M','perf','缺少 async 的外部脚本','<script[^>]+src="(?!.*async)','CWE-20');
+add('P003','M','perf','缺少 defer 的外部脚本','<script[^>]+src="(?!.*defer)','CWE-20');
+add('P004','L','perf','大图片无尺寸','<img(?![^>]*width=)(?![^>]*height=)','CWE-20');
+add('P005','L','perf','iframe 无尺寸','<iframe(?![^>]*width=)(?![^>]*height=)','CWE-20');
+add('P006','M','perf','内联样式过多','style="[^"]{100,}','CWE-20');
+add('P007','L','perf','@import 在 CSS 中（阻塞）','@import\\s+url','CWE-20');
+add('P008','M','perf','document.write 阻塞渲染','document\\.write\\s*\\(','CWE-20');
+add('P009','L','perf','多个 meta 标签','<meta[^>]*>[\\s]*<meta','CWE-20');
+add('P010','M','perf','link rel=preconnect 但无跨域','rel="preconnect"(?!.*crossorigin)','CWE-20');
+add('P011','M','perf','prefetch 指向外部域（隐私泄露）','rel="prefetch"\\s+href="https?://','CWE-200');
+add('P012','M','perf','preconnect 指向外部域（隐私泄露）','rel="preconnect"\\s+href="https?://','CWE-200');
+add('P013','M','perf','dns-prefetch 指向外部域（DNS泄露）','rel="dns-prefetch"\\s+href="//','CWE-200');
+add('P014','M','perf','preload 指向外部域','rel="preload"\\s+href="https?://','CWE-200');
+add('P015','L','perf','图片无 loading=lazy','<img(?![^>]*loading=lazy)','CWE-20');
+add('P016','L','perf','iframe 无 loading=lazy','<iframe(?![^>]*loading=lazy)','CWE-20');
+add('P017','M','perf','未使用 resource hints','^(?!.*rel="(preconnect|dns-prefetch|preload|prefetch)")','CWE-20');
+add('P018','L','perf','CSS 阻塞渲染（head 中大量 style）','<style>[\\s\\S]{2000,}','CWE-20');
+add('P019','M','perf','同步 XMLHttpRequest','XMLHttpRequest.*open\\s*\\(\\s*["\']GET["\'](?!.*async)','CWE-20');
+add('P020','L','perf','setInterval 无 clearInterval','setInterval\\s*\\(','CWE-20');
+
+// ===== 5. SEO (111-130) =====
+add('S001','L','seo','缺少 meta description','^(?!.*meta[^>]+description)','CWE-20');
+add('S002','L','seo','缺少 meta keywords','^(?!.*meta[^>]+keywords)','CWE-20');
+add('S003','L','seo','缺少 og:title','^(?!.*og:title)','CWE-20');
+add('S004','L','seo','缺少 og:description','^(?!.*og:description)','CWE-20');
+add('S005','L','seo','缺少 og:image','^(?!.*og:image)','CWE-20');
+add('S006','L','seo','缺少 canonical link','^(?!.*rel="canonical")','CWE-20');
+add('S007','L','seo','缺少 robots meta','^(?!.*meta[^>]+robots)','CWE-20');
+add('S008','M','seo','h1 缺失','^(?!.*<h1)','CWE-20');
+add('S009','M','seo','多个 h1 标签','<h1[\\s>].*<h1[\\s>]','CWE-20');
+add('S010','L','seo','h2 缺失','^(?!.*<h2)','CWE-20');
+add('S011','M','seo','图片 alt 为空字符串','alt=""','CWE-20');
+add('S012','L','seo','链接标题缺失','<a[^>]*href="[^"]+"[^>]*>(?!.*title=)','CWE-20');
+add('S013','M','seo','内容过短（<500字符）','.{0,500}$','CWE-20');
+add('S014','L','seo','URL 中含下划线','href="[^"]*_[^"]*"','CWE-20');
+add('S015','M','seo','iframe 内容不可索引','<iframe[^>]*src="[^"]+"','CWE-20');
+add('S016','L','seo','缺少 sitemap 引用','^(?!.*sitemap)','CWE-20');
+add('S017','L','seo','缺少 favicon','^(?!.*rel="icon"|.*rel="shortcut")','CWE-20');
+add('S018','M','seo','meta refresh 对 SEO 有害','http-equiv="refresh"','CWE-20');
+add('S019','L','seo','缺少 hreflang','^(?!.*hreflang)','CWE-20');
+add('S020','L','seo','缺少 theme-color','^(?!.*theme-color)','CWE-20');
+
+// ===== 6. XSS / 注入 (131-180) =====
+add('X001','F','xss','<script> 标签内联 JS','<script[^>]*>[^<]','CWE-79');
+add('X002','F','xss','document.write 输出','document\\.write\\s*\\(','CWE-79');
+add('X003','F','xss','innerHTML 赋值','\\.innerHTML\\s*=',"CWE-79");
+add('X004','F','xss','outerHTML 赋值','\\.outerHTML\\s*=',"CWE-79");
+add('X005','F','xss','eval() 执行','\\beval\\s*\\(','CWE-95');
+add('X006','F','xss','Function() 构造器','new\\s+Function\\s*\\(','CWE-95');
+add('X007','F','xss','setTimeout 字符串参数','setTimeout\\s*\\(\\s*["\']','CWE-95');
+add('X008','F','xss','setInterval 字符串参数','setInterval\\s*\\(\\s*["\']','CWE-95');
+add('X009','F','xss','onerror= 内联','onerror\\s*=\\s*["\']','CWE-79');
+add('X010','F','xss','onload= 内联','onload\\s*=\\s*["\']','CWE-79');
+add('X011','F','xss','onclick= 内联','onclick\\s*=\\s*["\']','CWE-79');
+add('X012','F','xss','onmouseover= 内联','onmouseover\\s*=\\s*["\']','CWE-79');
+add('X013','F','xss','javascript: 在 href','href="javascript:','CWE-88');
+add('X014','F','xss','javascript: 在 src','src="javascript:','CWE-88');
+add('X015','F','xss','data: URI 执行 JS','data:text/javascript','CWE-88');
+add('X016','H','xss','document.location 赋值','document\\.location\\s*=',"CWE-79");
+add('X017','H','xss','window.location 赋值','window\\.location\\s*=',"CWE-79");
+add('X018','H','xss','location.href 赋值','location\\.href\\s*=',"CWE-79");
+add('X019','H','xss','location.replace 调用','location\\.replace\\s*\\(','CWE-79');
+add('X020','H','xss','location.assign 调用','location\\.assign\\s*\\(','CWE-79');
+add('X021','F','xss','innerHTML += 拼接','\\.innerHTML\\s*\\+=\\s*','CWE-79');
+add('X022','F','xss','insertAdjacentHTML','insertAdjacentHTML\\s*\\(','CWE-79');
+add('X023','H','xss','document.domain 修改','document\\.domain\\s*=',"CWE-16");
+add('X024','F','xss','未转义的用户输入输出','\\$\\(.*\\).html\\s*\\(','CWE-79');
+add('X025','F','xss','jQuery .html() 注入','\\.html\\s*\\(\\s*[^(]','CWE-79');
+add('X026','H','xss','jQuery .append() 注入','\\.append\\s*\\(\\s*["\']<','CWE-79');
+add('X027','H','xss','document.implementation.createHTMLDocument','createHTMLDocument\\s*\\(','CWE-79');
+add('X028','F','xss','MSIE conditional script','<!--\\[if.*script','CWE-79');
+add('X029','H','xss','with() 语句（作用域混淆）','\\bwith\\s*\\(','CWE-710');
+add('X030','F','xss','Prototype pollution: __proto__','["\']__proto__["\']?\\s*:','CWE-1321');
+add('X031','F','xss','Prototype pollution: constructor.prototype','\\.constructor\\.prototype\\s*=',"CWE-1321");
+add('X032','F','xss','Object.assign 原型污染','Object\\.assign\\s*\\(\\s*\\{\\}\\s*,','CWE-1321');
+add('X033','F','xss','jQuery.extend 原型污染','\\.extend\\s*\\(\\s*\\{\\}\\s*,','CWE-1321');
+add('X034','F','xss','lodash.merge 原型污染','lodash\\.merge\\s*\\(\\s*\\{\\}\\s*,','CWE-1321');
+add('X035','H','xss','DOM clobbering: ID 覆盖','id="(window|document|location|navigator|history)','CWE-77');
+add('X036','H','xss','name= 全局变量覆盖','name="(window|document|location)','CWE-77');
+add('X037','F','xss','new Function 动态执行','new\\s+Function\\s*\\(','CWE-95');
+add('X038','H','xss','Reflect 方法调用','Reflect\\.(apply|construct|set|get)\\s*\\(','CWE-95');
+add('X039','H','xss','Proxy 对象陷阱','new\\s+Proxy\\s*\\(','CWE-95');
+add('X040','F','xss','动态 script 注入','document\\.createElement\\s*\\(\\s*["\']script["\']','CWE-79');
+add('X041','F','xss','动态 iframe 注入','document\\.createElement\\s*\\(\\s*["\']iframe["\']','CWE-79');
+add('X042','H','xss','CSS expression() 遗留','expression\\s*\\(\\s*','CWE-79');
+add('X043','H','xss','CSS behavior: url()','behavior:\\s*url\\s*\\(','CWE-79');
+add('X044','F','xss','Base64 解码后 eval','atob\\s*\\(.*eval|eval\\s*\\(.*atob','CWE-95');
+add('X045','H','xss','unescape 解码','unescape\\s*\\(','CWE-95');
+add('X046','H','xss','decodeURI 后拼接 DOM','decodeURI.*innerHTML|innerHTML.*decodeURI','CWE-79');
+add('X047','H','xss','fromCharCode 构造字符串','String\\.fromCharCode\\s*\\(','CWE-95');
+add('X048','F','xss','模板字符串拼接 HTML','`[^`]*<[^>]+>[^`]*`\\s*\\.innerHTML','CWE-79');
+add('X049','H','xss','postMessage + eval','postMessage.*eval|eval.*postMessage','CWE-95');
+add('X050','F','xss','SVG <foreignObject> 注入','<foreignObject','CWE-79');
+
+// ===== 7. 高级安全 (181-240) =====
+add('S001','F','security','硬编码 API Key','api[_-]?key["\\s:=]+["\'][A-Za-z0-9]{16,}','CWE-798');
+add('S002','F','security','硬编码密码','password["\\s:=]+["\'][^"\']{4,}','CWE-798');
+add('S003','F','security','硬编码 JWT','eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}','CWE-798');
+add('S004','F','security','AWS Access Key ID','AKIA[0-9A-Z]{16}','CWE-798');
+add('S005','F','security','AWS Secret Access Key','aws_secret_access_key["\\s:=]+["\'][^"\']{20,}','CWE-798');
+add('S006','F','security','GitHub Token','ghp_[A-Za-z0-9]{20,}','CWE-798');
+add('S007','F','security','Slack Token','xox[baprs]-[A-Za-z0-9-]{10,}','CWE-798');
+add('S008','F','security','Google API Key','AIza[0-9A-Za-z_-]{35}','CWE-798');
+add('S009','F','security','Stripe Key','sk_(live|test)_[0-9a-zA-Z]{20,}','CWE-798');
+add('S010','H','security','内联事件处理器','\\son\\w+\\s*=\\s*["\']','CWE-79');
+add('S011','H','security','缺少 X-Frame-Options 设置','^(?!.*X-Frame-Options)','CWE-693');
+add('S012','H','security','缺少 X-Content-Type-Options','^(?!.*X-Content-Type-Options)','CWE-693');
+add('S013','H','security','缺少 Referrer-Policy','^(?!.*Referrer-Policy)','CWE-200');
+add('S014','H','security','缺少 Feature-Policy/Permissions-Policy','^(?!.*(Feature-Policy|Permissions-Policy))','CWE-693');
+add('S015','F','security','CSP 含 unsafe-eval','unsafe-eval','CWE-693');
+add('S016','F','security','CSP 含 unsafe-inline','unsafe-inline','CWE-693');
+add('S017','H','security','CSP 含通配符 *','content-security-policy[^>]*\\*','CWE-693');
+add('S018','H','security','CSP 允许 data: URI','content-security-policy[^>]*data:','CWE-693');
+add('S019','M','security','CSP 未设置 default-src','^(?!.*default-src)','CWE-693');
+add('S020','F','security','iframe 无 sandbox','<iframe(?!.*sandbox)','CWE-693');
+add('S021','F','security','target=_blank 无 rel=noopener','target="_blank"(?![^>]*noopener)','CWE-1021');
+add('S022','H','security','CORS 允许所有来源','Access-Control-Allow-Origin:\\s*\\*','CWE-942');
+add('S023','H','security','CORS 反射 Origin','Access-Control-Allow-Origin:\\s*\\$','CWE-942');
+add('S024','F','security','JSONP 回调（XSS）','callback=|jsonp=|jsonpcallback=','CWE-79');
+add('S025','H','security','document.cookie 直接读写','document\\.cookie\\s*=',"CWE-1004");
+add('S026','H','security','localStorage 存 token','localStorage\\.setItem\\s*\\(\\s*["\'](token|jwt|auth)','CWE-312');
+add('S027','H','security','sessionStorage 存敏感数据','sessionStorage\\.setItem\\s*\\(\\s*["\'](password|secret|key)','CWE-312');
+add('S028','M','security','IndexedDB 存敏感数据','indexedDB\\.open.*(password|secret|token)','CWE-312');
+add('S029','M','security','Web SQL 使用','openDatabase\\s*\\(','CWE-919');
+add('S030','H','security','Canvas 指纹采集','canvas\\.getContext.*getImageData|toDataURL','CWE-200');
+add('S031','H','security','WebRTC IP 泄露','RTCPeerConnection|getUserMedia','CWE-200');
+add('S032','M','security','Geolocation API','getCurrentPosition|watchPosition','CWE-200');
+add('S033','M','security','Clipboard API 读写','navigator\\.clipboard\\.(read|write)','CWE-200');
+add('S034','H','security','Notification API','new\\s+Notification\\s*\\(','CWE-200');
+add('S035','F','security','Service Worker 注册','navigator\\.serviceWorker\\.register','CWE-829');
+add('S036','F','security','SharedWorker 使用','new\\s+SharedWorker\\s*\\(','CWE-829');
+add('S037','H','security','BroadcastChannel 跨页面通信','new\\s+BroadcastChannel\\s*\\(','CWE-200');
+add('S038','M','security','Beacon API','navigator\\.sendBeacon','CWE-200');
+add('S039','H','security','FileSystem API','webkitRequestFileSystem|requestFileSystem','CWE-200');
+add('S040','F','security','动态 import 路径拼接','import\\s*\\(\\s*[`"\'][^"\']*\\$\\{','CWE-95');
+add('S041','H','security','Blob URL 执行 JS','URL\\.createObjectURL.*javascript|blob:http','CWE-829');
+add('S042','H','security','Worker 创建内联','new\\s+Worker\\s*\\(\\s*["\']blob:','CWE-95');
+add('S043','M','security','WebSocket 无 wss','new\\s+WebSocket\\s*\\(\\s*["\']ws://','CWE-319');
+add('S044','H','security','EventSource (SSE) 无认证','new\\s+EventSource\\s*\\(','CWE-306');
+add('S045','H','security','fetch 无 credentials 检查','fetch\\s*\\([^)]*\\)(?!.*credentials)','CWE-287');
+add('S046','H','security','XMLHttpRequest 无 withCredentials','XMLHttpRequest(?!.*withCredentials)','CWE-287');
+add('S047','F','security','ReDoS: 嵌套量词正则','\\(\\.\\*\\+|\\[\\^\\]\\*\\+','CWE-1333');
+add('S048','M','security','正则贪婪匹配 DOS','\\.\\*\\*\\+|\\.\\+\\+','CWE-1333');
+add('S049','H','security','child_process 执行','child_process\\.(exec|spawn|execSync)','CWE-78');
+add('S050','F','security','eval 在 Node.js 上下文','require\\s*\\(\\s*["\']vm["\']\\).*eval','CWE-95');
+add('S051','H','security','Buffer 构造（原型污染）','new\\s+Buffer\\s*\\(.*\\)(?!.*alloc)','CWE-1357');
+add('S052','M','security','console.log 生产环境残留','console\\.log\\s*\\(',"CWE-489");
+add('S053','H','security','debugger 语句残留','\\bdebugger\\s*;','CWE-489');
+add('S054','F','security','sourceMappingURL 泄露','//#?\\s*sourceMappingURL','CWE-540');
+add('S055','M','security','alert() 调试残留','\\balert\\s*\\(','CWE-489');
+add('S056','H','security','confirm() 滥用','\\bconfirm\\s*\\(','CWE-489');
+add('S057','M','security','prompt() 滥用','\\bprompt\\s*\\(','CWE-489');
+add('S058','F','security','硬编码 IP 地址','\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b','CWE-200');
+add('S059','H','security','内网 IP 硬编码','192\\.168\\.|10\\.\\d+\\.|172\\.(1[6-9]|2\\d|3[01])\\.','CWE-200');
+add('S060','M','security','注释中的密钥','//.*(key|secret|token|password).*=|#.*(key|secret).*=','CWE-798');
+
+// ===== 8. DOM 操作 (241-280) =====
+add('D001','M','dom','getElementById 可能返回 null','getElementById\\s*\\([^)]*\\)\\.(?!.*\\?)','CWE-476');
+add('D002','M','dom','querySelector 可能返回 null','querySelector\\s*\\([^)]*\\)\\.(?!.*\\?)','CWE-476');
+add('D003','L','dom','getElementsByClassName 返回 HTMLCollection','getElementsByClassName\\s*\\([^)]*\\)\\[','CWE-20');
+add('D004','L','dom','getElementsByTagName 返回 HTMLCollection','getElementsByTagName\\s*\\([^)]*\\)\\[','CWE-20');
+add('D005','M','dom','removeChild 前未检查父节点','\\.removeChild\\s*\\(','CWE-476');
+add('D006','M','dom','appendChild 重复添加同一节点','\\.appendChild\\s*\\(','CWE-20');
+add('D007','H','dom','cloneNode 深拷贝含事件','cloneNode\\s*\\(\\s*true\\s*\\)','CWE-79');
+add('D008','M','dom','replaceChild 参数顺序错误','replaceChild\\s*\\(\\s*[^,]+\\s*,\\s*[^)]+\\)','CWE-20');
+add('D009','L','dom','createDocumentFragment 未使用','createDocumentFragment\\s*\\(','CWE-20');
+add('D010','M','dom','innerHTML 大批量操作（性能）','\\.innerHTML\\s*=\\s*["\'`][^"`\']{200,}','CWE-20');
+add('D011','H','dom','textContent 与 innerHTML 混用','textContent.*innerHTML|innerHTML.*textContent','CWE-79');
+add('D012','M','dom','dataset 属性未校验','\\.dataset\\.[a-zA-Z]+\\s*=',"CWE-20");
+add('D013','M','dom','getAttribute 返回 null 未检查','getAttribute\\s*\\([^)]*\\)\\.(?!.*\\?)','CWE-476');
+add('D014','L','dom','setAttribute 设置事件处理器','setAttribute\\s*\\(\\s*["\']on\\w+','CWE-79');
+add('D015','M','dom','removeAttribute 移除关键属性','removeAttribute\\s*\\(\\s*["\'](id|class|name|type)','CWE-20');
+add('D016','H','dom','adoptNode 跨文档移动','adoptNode\\s*\\(','CWE-79');
+add('D017','M','dom','importNode 跨文档导入','importNode\\s*\\(','CWE-79');
+add('D018','L','dom','使用过时的 document.all','document\\.all\\.','CWE-477');
+add('D019','L','dom','使用过时的 document.layers','document\\.layers','CWE-477');
+add('D020','M','dom','document.forms 索引访问','document\\.forms\\s*\\[','CWE-20');
+add('D021','H','dom','window.open 无noopener','window\\.open\\s*\\((?!.*noopener)','CWE-1021');
+add('D022','F','dom','window.open javascript:','window\\.open\\s*\\(\\s*["\']javascript:','CWE-79');
+add('D023','M','dom','focus() 无检查元素是否可聚焦','\\.focus\\s*\\(\\s*\\)','CWE-20');
+add('D024','L','dom','scrollIntoView 无平滑选项','scrollIntoView\\s*\\(\\s*\\)','CWE-20');
+add('D025','M','dom','MutationObserver 未 disconnect','new\\s+MutationObserver.*(?!.*disconnect)','CWE-404');
+add('D026','M','dom','ResizeObserver 未断开','new\\s+ResizeObserver.*(?!.*disconnect)','CWE-404');
+add('D027','M','dom','IntersectionObserver 未断开','new\\s+IntersectionObserver.*(?!.*disconnect)','CWE-404');
+add('D028','H','dom','addEventListener 无 passive 提示','addEventListener\\s*\\(\\s*["\'](touch|wheel|mousewheel)','CWE-20');
+add('D029','M','dom','removeEventListener 参数不匹配','removeEventListener\\s*\\(','CWE-20');
+add('D030','H','dom','once: true 事件只触发一次','addEventListener\\s*\\([^)]*once:\\s*true','CWE-20');
+add('D031','M','dom','capture 事件冒泡被阻断','addEventListener\\s*\\([^)]*capture:\\s*true','CWE-20');
+add('D032','L','dom','使用 attachEvent（IE8-）','attachEvent\\s*\\(','CWE-477');
+add('D033','L','dom','使用 detachEvent（IE8-）','detachEvent\\s*\\(','CWE-477');
+add('D034','M','dom','document.write 在 DOMContentLoaded 后','DOMContentLoaded.*document\\.write|document\\.write.*DOMContentLoaded','CWE-79');
+add('D035','H','dom','innerHTML 包含用户输入','innerHTML\\s*=\\s*[^;]*\\+\\s*[^;]*[;,]','CWE-79');
+add('D036','F','dom','document.implementation.createHTMLDocument + write','createHTMLDocument[\\s\\S]{0,200}write\\s*\\(','CWE-79');
+add('D037','H','dom','Range 对象插入未消毒内容','range\\.createContextualFragment\\s*\\(','CWE-79');
+add('D038','M','dom','Element.scrollTop 赋值无效果检查','scrollTop\\s*=\\s*\\d','CWE-20');
+add('D039','L','dom','使用 contentEditable 属性','contenteditable\\s*=\\s*["\']true','CWE-20');
+add('D040','H','dom','designMode=on（全局可编辑）','designMode\\s*=\\s*["\']on','CWE-79');
+
+// ===== 9. JS 质量 (281-330) =====
+add('J001','M','js-quality','== 而非 ===','[^!=]==[^=]|[^!]==[^=]','CWE-697');
+add('J002','M','js-quality','!= 而非 !==','[^!]!=[^=]','CWE-697');
+add('J003','L','js-quality','var 而非 let/const','\\bvar\\s+','CWE-710');
+add('J004','M','js-quality','未声明变量赋值','[^\\w$]([a-zA-Z_$][\\w$]*)\\s*=\\s*[^=]','CWE-77');
+add('J005','H','js-quality','隐式全局变量','(?:^|[^\\w$.])([a-zA-Z_$][\\w$]{3,})\\s*=\\s*[^=].*(?:debug|config|perm|auth|admin)','CWE-77');
+add('J006','M','js-quality','未使用变量','\\bconst\\s+(\\w+)\\s*=[^;]*;(?!.*\\1)','CWE-563');
+add('J007','L','js-quality','console.log 残留','console\\.log\\s*\\(','CWE-489');
+add('J008','L','js-quality','debugger 语句','\\bdebugger\\s*;','CWE-489');
+add('J009','M','js-quality','alert 调试残留','\\balert\\s*\\(','CWE-489');
+add('J010','H','js-quality','eval 使用','\\beval\\s*\\(','CWE-95');
+add('J011','M','js-quality','with 语句','\\bwith\\s*\\(','CWE-710');
+add('J012','L','js-quality','switch 缺少 break','case\\s+[^:]+:\\s*[^break;]*case','CWE-484');
+add('J013','M','js-quality','空 catch 块','catch\\s*\\([^)]*\\)\\s*\\{\\s*\\}','CWE-390');
+add('J014','M','js-quality','catch 不处理错误','catch\\s*\\([^)]*\\)\\s*\\{[\\s]*\\}','CWE-390');
+add('J015','L','js-quality','TODO 注释','//\\s*TODO|/\\*\\s*TODO','CWE-1059');
+add('J016','L','js-quality','FIXME 注释','//\\s*FIXME|/\\*\\s*FIXME','CWE-1059');
+add('J017','M','js-quality','嵌套三元运算符','\\?[^:]*\\?','CWE-710');
+add('J018','M','js-quality','回调函数嵌套过深','\\)\\s*\\{[^}]*\\)\\s*\\{[^}]*\\)\\s*\\{','CWE-1041');
+add('J019','L','js-quality','行过长（>120字符）','.{120,}','CWE-1041');
+add('J020','M','js-quality','魔法数字','[^\\w.](\\d{4,})[^\\w.]','CWE-1041');
+add('J021','M','js-quality','== null 检查','==\\s*null|!=\\s*null','CWE-697');
+add('J022','H','js-quality','parseInt 缺少 radix','parseInt\\s*\\([^,)]+\\)','CWE-704');
+add('J023','M','js-quality','parseFloat 精度问题','parseFloat\\s*\\(','CWE-704');
+add('J024','M','js-quality','Number() 转换不可靠','Number\\s*\\(','CWE-704');
+add('J025','L','js-quality','位运算替代 Math.floor','\\s|0\\s*;|\\s|0\\s*$','CWE-704');
+add('J026','M','js-quality','typeof 与 undefined 比较','typeof[^=]*===?\\s*["\']undefined','CWE-697');
+add('J027','M','js-quality','Array constructor 陷阱','new\\s+Array\\s*\\(\\s*\\d+\\s*\\)','CWE-710');
+add('J028','L','js-quality','稀疏数组','\\[\\s*,|,\\s*,|,\\s*\\]','CWE-710');
+add('J029','M','js-quality','delete 操作符滥用','\\bdelete\\s+\\w+\\.','CWE-710');
+add('J030','H','js-quality','__proto__ 访问','__proto__','CWE-1321');
+add('J031','H','js-quality','prototype 污染赋值','\\.prototype\\[.*\\]\\s*=','CWE-1321');
+add('J032','M','js-quality','constructor 属性暴露','\\.constructor\\s*===','CWE-710');
+add('J033','M','js-quality','instanceof 不可靠跨 iframe','\\binstanceof\\b','CWE-710');
+add('J034','L','js-quality','for-in 遍历数组','for\\s*\\(\\s*\\w+\\s+in\\s+\\w+','CWE-710');
+add('J035','M','js-quality','for-in 未 hasOwnProperty 过滤','for\\s*\\([^)]*in[^)]*\\)(?!.*hasOwnProperty)','CWE-710');
+add('J036','L','js-quality','arguments 对象使用','\\barguments\\b','CWE-477');
+add('J037','M','js-quality','callee/caller 使用','\\.(callee|caller)\\b','CWE-477');
+add('J038','M','js-quality','未捕获的 Promise 拒绝','\\.then\\s*\\([^)]*\\)(?!.*\\.catch)','CWE-755');
+add('J039','M','js-quality','async 函数无 try-catch','async\\s+function[^}]*await(?!.*try)','CWE-755');
+add('J040','H','js-quality','setTimeout/setInterval 字符串参数','setTimeout\\s*\\(\\s*["\']|setInterval\\s*\\(\\s*["\']','CWE-95');
+add('J041','M','js-quality','clearTimeout 未调用','setTimeout\\s*\\(','CWE-404');
+add('J042','M','js-quality','setInterval 无 clearInterval','setInterval\\s*\\(','CWE-404');
+add('J043','L','js-quality','== true 比较','===?\\s*true\\b','CWE-697');
+add('J044','L','js-quality','== false 比较','===?\\s*false\\b','CWE-697');
+add('J045','M','js-quality','字符串拼接大量变量','["\`]\\s*\\+\\s*\\w+\\s*\\+\\s*\\w+\\s*\\+','CWE-1041');
+add('J046','M','js-quality','递归无终止条件','function\\s+\\w+\\s*\\([^)]*\\)\\s*\\{[^}]*\\w+\\s*\\([^)]*\\)','CWE-835');
+add('J047','H','js-quality','动态函数名调用','\\[["\'](eval|exec|system)["\']\\]\\s*\\(','CWE-95');
+add('J048','M','js-quality','Object.prototype.toString 误用','Object\\.prototype\\.toString\\.call','CWE-710');
+add('J049','L','js-quality','注释掉的代码','//.*;$|/\\*.*;.*\\*/','CWE-1059');
+add('J050','M','js-quality','空 if 块','if\\s*\\([^)]*\\)\\s*\\{\\s*\\}','CWE-1059');
+
+// ===== 10. CSS 质量 (331-360) =====
+add('C001','L','css','!important 滥用','!important','CWE-710');
+add('C002','M','css','通配符选择器性能','\\*\\s*\\{','CWE-20');
+add('C003','M','css','深层嵌套选择器','[\\s\\S]{500,}\\{[^}]*\\{[^}]*\\{','CWE-1041');
+add('C004','H','css','CSS expression()','expression\\s*\\(','CWE-79');
+add('C005','H','css','CSS behavior: url()','behavior:\\s*url\\s*\\(','CWE-79');
+add('C006','M','css','CSS content:url() 外链（侧信道）','content:\\s*url\\s*\\(\\s*["\']?https?://','CWE-200');
+add('C007','M','css','CSS background-image 外链','background[^;]*url\\s*\\(\\s*["\']?https?://','CWE-200');
+add('C008','M','css','CSS @import 外链','@import\\s+url\\s*\\(\\s*["\']?https?://','CWE-200');
+add('C009','M','css','CSS @font-face 外链','@font-face[^}]*url\\s*\\(\\s*["\']?https?://','CWE-200');
+add('C010','L','css','CSS 中硬编码颜色值过多','#[0-9a-fA-F]{3,6}.*#[0-9a-fA-F]{3,6}.*#[0-9a-fA-F]{3,6}','CWE-20');
+add('C011','M','css','CSS z-index 过高','z-index:\\s*\\d{4,}','CWE-20');
+add('C012','L','css','CSS 中 px 单位滥用','\\b\\d+px','CWE-20');
+add('C013','M','css','position:fixed 在移动端','position:\\s*fixed','CWE-20');
+add('C014','L','css','float 使用（应改用 flex/grid）','\\bfloat:\\s*(left|right)','CWE-710');
+add('C015','L','css','clearfix hack 残留','clearfix|clear:\\s*both','CWE-710');
+add('C016','M','css','CSS 中 url() 无引号','url\\s*\\(\\s*[^"\'\\s]','CWE-20');
+add('C017','M','css','filter:progid 残留（IE）','filter:\\s*progid:','CWE-477');
+add('C018','L','css','-ms- 前缀残留','-ms-[a-z]+:','CWE-477');
+add('C019','L','css','-moz- 前缀残留','-moz-[a-z]+:','CWE-477');
+add('C020','L','css','-webkit- 私有前缀','-webkit-[a-z]+:','CWE-477');
+add('C021','M','css','CSS 中 unicode-range 异常','unicode-range:\\s*U\\+','CWE-20');
+add('C022','H','css','CSS 属性以 -webkit- 开头执行','-webkit-mask-image:\\s*url','CWE-79');
+add('C023','M','css','CSS 动画性能（box-shadow 动画）','@keyframes[^}]*box-shadow','CWE-20');
+add('C024','M','css','CSS 动画性能（width/height 动画）','@keyframes[^}]*(width|height):','CWE-20');
+add('C025','L','css','CSS 中 !default 误用','!default','CWE-710');
+add('C026','M','css','CSS 变量未定义 fallback','var\\s*\\(\\s*--[\\w-]+\\s*\\)','CWE-20');
+add('C027','L','css','CSS 中 @charset 非首行','[\\s\\S]*\\n@charset','CWE-20');
+add('C028','M','css','CSS 中 @namespace','@namespace','CWE-20');
+add('C029','L','css','CSS 中 scrollbar 样式','scrollbar[a-z]+:','CWE-20');
+add('C030','M','css','CSS 中 pointer-events:none 滥用','pointer-events:\\s*none','CWE-1021');
+
+// ===== 11. 侧信道 / 隐私 (361-390) =====
+add('SC01','H','side-channel','CSS content:url() 外链追踪','content:\\s*url\\s*\\(\\s*["\']https?://','CWE-200');
+add('SC02','H','side-channel','CSS background-url 外链追踪','background[^;]*url\\s*\\(\\s*["\']https?://','CWE-200');
+add('SC03','H','side-channel','CSS @import 外链（绕过 CSP）','@import\\s+url\\s*\\(\\s*["\']https?://','CWE-200');
+addM('SC04','H','side-channel','1x1 追踪像素（尺寸+外链）','width="?1"?[^>]*height="?1"?[\\s\\S]{0,200}src="http|src="http[\\s\\S]{0,200}width="?1"?[^>]*height="?1"?|width=1[^>]*height=1[^>]*src="http','CWE-200');
+add('SC05','H','side-channel','隐藏追踪像素（负 left）','position:\\s*absolute[^"\'}]*left:\\s*-?\\d+|left:\\s*-\\d+','CWE-200');
+add('SC06','H','side-channel','隐藏追踪像素（display:none 但 src 外链）','display:\\s*none(?!.*\\bsrc\\s*=)','CWE-200');
+add('SC07','H','side-channel','SVG <use> 外链（SSRF 探测）','<use[^>]*href="https?://','CWE-918');
+add('SC08','H','side-channel','SVG <image> 外链','<image[^>]*href="https?://|xlink:href="https?://','CWE-918');
+add('SC09','H','side-channel','video poster 外链','poster="https?://','CWE-200');
+add('SC10','H','side-channel','audio src 外链','<audio[^>]*src="https?://','CWE-200');
+add('SC11','M','side-channel','link rel=pingback','rel="pingback"','CWE-200');
+add('SC12','H','side-channel','meta http-equiv=set-cookie','http-equiv="set-cookie"','CWE-1004');
+add('SC13','H','side-channel','Web Beacon 追踪','navigator\\.sendBeacon\\s*\\(\\s*["\']https?://','CWE-200');
+add('SC14','M','side-channel','Performance API 泄露','performance\\.getEntries|PerformanceObserver','CWE-200');
+add('SC15','H','side-channel','Browser Fingerprinting','canvas\\.getContext.*toDataURL|getImageData','CWE-200');
+add('SC16','H','side-channel','WebRTC IP 泄露','RTCPeerConnection|RTCIceCandidate','CWE-200');
+add('SC17','M','side-channel','Battery API 追踪','navigator\\.getBattery|BatteryManager','CWE-200');
+add('SC18','M','side-channel','Device Memory API','navigator\\.deviceMemory','CWE-200');
+add('SC19','M','side-channel','Network Information API','navigator\\.connection|NetworkInformation','CWE-200');
+add('SC20','M','side-channel','Hardware Concurrency','navigator\\.hardwareConcurrency','CWE-200');
+add('SC21','H','side-channel','Storage 配额探测','navigator\\.storage\\.estimate','CWE-200');
+add('SC22','M','side-channel','Date 精度高（指纹）','new\\s+Date\\s*\\(\\s*\\)\\.getTime\\(\\)','CWE-200');
+add('SC23','H','side-channel','Math 精度指纹','Math\\.random\\s*\\(\\s*\\)','CWE-200');
+add('SC24','M','side-channel','Screen 分辨率采集','screen\\.(width|height|availWidth)','CWE-200');
+add('SC25','M','side-channel','Timezone 采集','getTimezoneOffset|Intl\\.DateTimeFormat','CWE-200');
+add('SC26','M','side-channel','Language 采集','navigator\\.(language|languages)','CWE-200');
+add('SC27','H','side-channel','Clipboard 读取','navigator\\.clipboard\\.readText|clipboard\\.read\\s*\\(','CWE-200');
+add('SC28','M','side-channel','History length 泄露','history\\.length','CWE-200');
+add('SC29','H','side-channel','opener 引用泄露','window\\.opener(?!.*null)','CWE-200');
+add('SC30','M','side-channel','document.referrer 泄露','document\\.referrer','CWE-200');
+
+// ===== 12. 兼容性 (391-410) =====
+add('CM01','M','compat','ES6 import 无 fallback','import\\s+.*from\\s+["\'](?!.*\\.js)','CWE-20');
+add('CM02','L','compat','let/const 在旧浏览器不可用','\\b(let|const)\\s+','CWE-477');
+add('CM03','L','compat','箭头函数在 IE 不可用','=>\\s*\\{','CWE-477');
+add('CM04','L','compat','模板字符串在 IE 不可用','`[^`]*\\$\\{','CWE-477');
+add('CM05','L','compat','解构赋值在 IE 不可用','\\{[^}]*\\}\\s*=\\s*\\{','CWE-477');
+add('CM06','L','compat','Promise 在 IE 不可用','new\\s+Promise\\s*\\(','CWE-477');
+add('CM07','L','compat','fetch 在 IE 不可用','\\bfetch\\s*\\(','CWE-477');
+add('CM08','L','compat','async/await 在旧浏览器不可用','\\basync\\s+function|await\\s+','CWE-477');
+add('CM09','M','compat','optional chaining ?.','\\?\\.\\s*','CWE-20');
+add('CM10','M','compat','nullish coalescing ??','\\?\\?\\s*','CWE-20');
+add('CM11','L','compat','document.documentMode 检测（IE）','document\\.documentMode','CWE-477');
+add('CM12','L','compat','ActiveXObject 检测（IE）','new\\s+ActiveXObject','CWE-477');
+add('CM13','L','compat','-webkit- 前缀','-webkit-[a-z-]+:','CWE-477');
+add('CM14','L','compat','-moz- 前缀','-moz-[a-z-]+:','CWE-477');
+add('CM15','L','compat','-ms- 前缀','-ms-[a-z-]+:','CWE-477');
+add('CM16','M','compat','document.all 判断 IE','document\\.all\\b','CWE-477');
+add('CM17','L','compat','attachEvent 判断 IE','attachEvent\\s*\\(','CWE-477');
+add('CM18','M','compat','JSON 未定义检查','typeof\\s+JSON\\s*===?\\s*["\']undefined','CWE-477');
+add('CM19','M','compat','localStorage 无 try-catch','localStorage\\.(getItem|setItem)(?!.*try)','CWE-755');
+add('CM20','M','compat','sessionStorage 无 try-catch','sessionStorage\\.(getItem|setItem)(?!.*try)','CWE-755');
+
+// ===== 13. 后门 / 数据流 (411-440) =====
+add('B001','F','backdoor','URLSearchParams 不可信源','URLSearchParams\\s*\\(\\s*location\\.search','CWE-20');
+add('B002','F','backdoor','location.search 直接取值','location\\.search\\.get\\(|params\\.get\\s*\\(\\s*["\'](debug|admin|test)','CWE-807');
+add('B003','F','backdoor','debug 模式由 URL 参数控制','\\?(debug|test|dev)=true','CWE-489');
+add('B004','F','backdoor','隐式全局变量赋值（无声明）','(?:^|[^\\w$.])(PERMISSIONS|CONFIG|DEBUG|ADMIN|ROOT)\\s*=\\s*','CWE-77');
+add('B005','F','backdoor','eval 执行 URL 参数','eval\\s*\\(\\s*location\\.(search|hash)','CWE-95');
+add('B006','F','backdoor','setTimeout 执行 URL 参数','setTimeout\\s*\\(\\s*location\\.','CWE-95');
+add('B007','F','backdoor','Function 构造器 + URL 参数','new\\s+Function\\s*\\(\\s*location\\.','CWE-95');
+add('B008','F','backdoor','document.write + location.hash','document\\.write\\s*\\(.*location\\.hash','CWE-79');
+add('B009','F','backdoor','innerHTML + location.search','innerHTML\\s*=\\s*[^;]*location\\.search','CWE-79');
+add('B010','F','backdoor','postMessage 无 origin 校验 + eval','addEventListener\\s*\\(\\s*["\']message["\'](?!.*e\\.origin)','CWE-345');
+add('B011','F','backdoor','storage 事件无 origin 校验','addEventListener\\s*\\(\\s*["\']storage["\'](?!.*event\\.url)','CWE-345');
+add('B012','H','backdoor','localStorage 读取后直接执行','localStorage\\.getItem[^;]*eval|eval[^;]*localStorage\\.getItem','CWE-95');
+add('B013','H','backdoor','cookie 读取后直接执行','document\\.cookie[^;]*eval|eval[^;]*document\\.cookie','CWE-95');
+add('B014','F','backdoor','atob + eval','atob\\s*\\(.*\\)\\s*;','CWE-95');
+add('B015','F','backdoor','base64 解码后执行','Base64\\.decode[^;]*eval|eval[^;]*Base64\\.decode','CWE-95');
+add('B016','H','backdoor','动态脚本 src 拼接','script\\.src\\s*=\\s*[^;]*\\+','CWE-79');
+add('B017','H','backdoor','动态 iframe src 拼接','iframe\\.src\\s*=\\s*[^;]*\\+','CWE-79');
+add('B018','F','backdoor','document.domain 降域','document\\.domain\\s*=\\s*["\']','CWE-16');
+add('B019','F','backdoor','<meta> 刷新跳转 0 秒','content="\\s*0\\s*;\\s*url=','CWE-601');
+add('B020','F','backdoor','<noscript> 内嵌套 meta refresh','<noscript>[^<]*<meta[^>]+refresh','CWE-601');
+add('B021','H','backdoor','history.pushState 欺骗','history\\.pushState\\s*\\(\\s*[^,]*,\\s*[^,]*,\\s*["\']https?://','CWE-601');
+add('B022','H','backdoor','history.replaceState 欺骗','history\\.replaceState\\s*\\(\\s*[^,]*,\\s*[^,]*,\\s*["\']https?://','CWE-601');
+add('B023','F','backdoor','data URI 在 iframe src','iframe[^>]*src="data:','CWE-829');
+add('B024','F','backdoor','blob URI 在 iframe src','iframe[^>]*src="blob:','CWE-829');
+add('B025','H','backdoor','javascript: 在 onload','onload="[^"]*javascript:','CWE-79');
+add('B026','F','backdoor','vbscript: 在属性','vbscript:','CWE-79');
+add('B027','H','backdoor','Base64 编码的脚本内容','base64,[A-Za-z0-9+/=]{20,}','CWE-95');
+add('B028','F','backdoor','混淆的 eval','eval\\s*\\(\\s*atob\\s*\\(','CWE-95');
+add('B029','H','backdoor','动态 require','require\\s*\\(\\s*["\']\\s*\\+','CWE-95');
+add('B030','F','backdoor','Module 动态加载远程','import\\s*\\(\\s*["\']https?://','CWE-829');
+
+// ===== 14. 信息泄露 (441-470) =====
+add('I001','H','info-leak','SRI integrity 值明显伪造','integrity="sha(256|384|512)-bogus|integrity="sha[0-9a-f]{1,5}"','CWE-345');
+add('I002','M','info-leak','SRI integrity 长度异常','integrity="sha(256|384|512)-[A-Za-z0-9+/]{0,20}"','CWE-345');
+add('I003','H','info-leak','外部 script 无 SRI','<script[^>]+src="https?://(?!.*integrity=)','CWE-345');
+add('I004','H','info-leak','外部 link 无 SRI','<link[^>]+href="https?://(?!.*integrity=)','CWE-345');
+add('I005','M','info-leak','CSP report-uri 指向外部','report-uri\\s+https?://','CWE-200');
+add('I006','M','info-leak','CSP report-to 指向外部','report-to\\s+[\\w-]+','CWE-200');
+add('I007','H','info-leak','HTML 注释含内部路径','<!--[^>]*/(admin|internal|private|secret|conf)/','CWE-200');
+add('I008','M','info-leak','HTML 注释含用户名','<!--[^>]*@\\w+\\.\\w+','CWE-200');
+add('I009','H','info-leak','脚本中硬编码域名/IP','https?://\\d+\\.\\d+\\.\\d+\\.\\d+','CWE-200');
+add('I010','M','info-leak','API endpoint 暴露在 HTML','api[_-]?(url|endpoint|host|base)','CWE-200');
+add('I011','M','info-leak','数据库查询暴露在前端','SELECT\\s+.*FROM|query\\s*=\\s*["\']SELECT','CWE-89');
+add('I012','H','info-leak','stack trace 可能暴露','stack\\s*=\\s*["\']|error\\.stack','CWE-200');
+add('I013','M','info-leak','版本号暴露','version\\s*[:=]\\s*["\'][\\d.]+["\']','CWE-200');
+add('I014','M','info-leak','构建时间戳暴露','build[_-]?(time|date|at)','CWE-200');
+add('I015','H','info-leak','源码映射文件引用','sourceMappingURL|//#\\s*sourceURL','CWE-540');
+add('I016','M','info-leak','错误信息含路径','Error:\\s*[^\\n]*[\\\\/]\\w+\\.\\w+','CWE-200');
+add('I017','L','info-leak','git 信息残留','\\.git/|git\\s+commit|git\\s+hash','CWE-200');
+add('I018','M','info-leak','环境变量暴露','process\\.env\\.[A-Z_]+','CWE-200');
+add('I019','H','info-leak','私钥/证书内容','-----BEGIN\\s+(RSA\\s+)?PRIVATE','CWE-200');
+add('I020','M','info-leak','公钥暴露（可能用于追踪）','-----BEGIN\\s+PUBLIC','CWE-200');
+add('I021','H','info-leak','AWS 凭证文件引用','\\.aws/credentials|aws_access_key_id','CWE-798');
+add('I022','M','info-leak','npm token 泄露','npm_?[a-f0-9]{20,}','CWE-798');
+add('I023','M','info-leak','Docker 配置泄露','DOCKER_HOST|docker\\.config','CWE-200');
+add('I024','H','info-leak','SSH 密钥引用','id_rsa|id_ed25519|\\.ssh/','CWE-200');
+add('I025','M','info-leak','数据库密码明文','db[_-]?password\\s*=\\s*["\'][^"\']+','CWE-798');
+add('I026','M','info-leak','Redis 密码明文','redis[_-]?password\\s*=\\s*["\']','CWE-798');
+add('I027','H','info-leak','加密密钥硬编码','encryption[_-]?key\\s*=\\s*["\'][^"\']{8,}','CWE-798');
+add('I028','M','info-leak','调试模式标志','debug\\s*[:=]\\s*true|DEBUG\\s*=\\s*true','CWE-489');
+add('I029','M','info-leak','测试模式标志','test[_-]?mode\\s*[:=]\\s*true','CWE-489');
+add('I030','H','info-leak','管理后台路径暴露','/(admin|manage|control|backend|dashboard)/','CWE-200');
+
+// ===== 15. 阴间规则（你的样本专用）(471-500) =====
+add('Y001','F','yinjian','Meta Refresh 0秒即时跳转','content="\\s*0\\s*;\\s*url=','CWE-601');
+add('Y002','F','yinjian','资源提示外链（prefetch 隐私泄露）','rel="prefetch"\\s+href="https?://','CWE-200');
+add('Y003','F','yinjian','资源提示外链（preconnect 隐私泄露）','rel="preconnect"\\s+href="https?://','CWE-200');
+add('Y004','F','yinjian','资源提示外链（dns-prefetch DNS泄露）','rel="dns-prefetch"\\s+href="//','CWE-200');
+add('Y005','F','yinjian','资源提示外链（preload 隐私泄露）','rel="preload"\\s+href="https?://','CWE-200');
+add('Y006','F','yinjian','1x1 追踪像素（尺寸+外链）','width="1"[^>]*height="1"[^>]*src="http|width=1[^>]*height=1[^>]*src="http','CWE-200');
+add('Y007','F','yinjian','隐藏追踪像素（负left定位）','position:\\s*absolute[^;]*left:\\s*-9999','CWE-200');
+add('Y008','F','yinjian','SVG <use> 外链（SSRF探测）','<use[^>]*href="https?://','CWE-918');
+add('Y009','F','yinjian','Video Poster 外链（静默请求）','poster="https?://','CWE-200');
+add('Y010','F','yinjian','伪造 SRI Hash（明显bogus）','integrity="sha(256|384|512)-bogus','CWE-345');
+add('Y011','F','yinjian','伪造 SRI Hash（长度异常）','integrity="sha[0-9a-f]{1,10}"','CWE-345');
+add('Y012','F','yinjian','Noscript 内嵌套 meta refresh','<noscript>[^<]*<meta[^>]+refresh','CWE-601');
+add('Y013','H','yinjian','Noscript 内嵌套跳转','<noscript>[^<]*<(meta|iframe|a)\\b','CWE-601');
+add('Y014','F','yinjian','autocomplete 泄露用户数据','autocomplete="(username|current-password|email|tel)','CWE-200');
+add('Y015','F','yinjian','CSS @import 外链（绕过CSP style-src）','@import\\s+url\\s*\\(\\s*["\']https?://','CWE-693');
+add('Y016','H','yinjian','link rel=stylesheet 外链无 SRI','rel="stylesheet"\\s+href="https?://(?!.*integrity)','CWE-345');
+add('Y017','H','yinjian','img src 外链追踪','<img[^>]*src="https?://(?!.*\\.(png|jpg|gif|svg|webp))','CWE-200');
+add('Y018','H','yinjian','form action 外链','<form[^>]*action="https?://(?!.*localhost|.*127\\.0\\.0\\.1)','CWE-20');
+add('Y019','F','yinjian','javascript: 在 href（任何形式）','href="javascript:','CWE-88');
+add('Y020','F','yinjian','data:text/html URI','data:text/html','CWE-88');
+add('Y021','H','yinjian','meta http-equiv=refresh 延迟跳转','http-equiv="refresh"\\s+content="\\d','CWE-601');
+add('Y022','M','yinjian','link rel=icon 外链','rel="(icon|shortcut icon)"\\s+href="https?://','CWE-200');
+add('Y023','H','yinjian','object data= 外链','<object[^>]*data="https?://','CWE-829');
+add('Y024','H','yinjian','embed src= 外链','<embed[^>]*src="https?://','CWE-829');
+add('Y025','M','yinjian','audio preload=auto 外链','<audio[^>]*preload="auto"[^>]*src="http','CWE-200');
+add('Y026','H','yinjian','picture source srcset 外链','<source[^>]*srcset="https?://','CWE-200');
+add('Y027','F','yinjian','base64 内嵌 JS 可执行','data:application/javascript','CWE-88');
+add('Y028','H','yinjian','动态创建 script 标签','createElement\\s*\\(\\s*["\']script["\'](?!.*\\.src\\s*=\\s*["\']https?://)','CWE-79');
+add('Y029','F','yinjian','document.write 写入外链 script','document\\.write\\s*\\(.*<script[^>]+src=','CWE-79');
+add('Y030','H','yinjian','innerHTML 写入 script 标签','innerHTML\\s*=\\s*["\'`][^"`\']*<script','CWE-79');
+
+// ===== 16. 网络/请求安全 (501-530) =====
+add('N001','H','network','fetch 无 HTTPS','fetch\\s*\\(\\s*["\']http://','CWE-319');
+add('N002','H','network','XMLHttpRequest 无 HTTPS','open\\s*\\(\\s*["\']GET["\'][^"\']*http://','CWE-319');
+add('N003','M','network','WebSocket 明文 ws://','new\\s+WebSocket\\s*\\(\\s*["\']ws://','CWE-319');
+add('N004','H','network','EventSource SSE 无认证','new\\s+EventSource\\s*\\(\\s*["\']https?://(?!.*token|.*auth)','CWE-306');
+add('N005','M','network','XHR timeout 未设置','XMLHttpRequest(?!.*timeout)','CWE-400');
+add('N006','H','network','fetch 无超时控制','fetch\\s*\\([^)]*\\)(?!.*setTimeout|.*AbortController)','CWE-400');
+add('N007','M','network','fetch 无错误处理','fetch\\s*\\([^)]*\\)\\.then(?!.*\\.catch)','CWE-755');
+add('N008','H','network','CORS credentials:include 敏感','credentials:\\s*["\']include["\'](?!.*same-origin)','CWE-942');
+add('N009','M','network','redirect:manual 滥用','redirect:\\s*["\']manual["\']','CWE-20');
+add('N010','M','network','keepalive 长连接','keepalive:\\s*true','CWE-400');
+add('N011','H','network','mDNS 多播 DNS','\\.local/|mdns:','CWE-200');
+add('N012','H','network','内网地址硬编码','192\\.168\\.|10\\.\\d+\\.|172\\.(1[6-9]|2\\d|3[01])\\.','CWE-200');
+add('N013','M','network','URL 参数中含 token','[?&](token|auth|key|secret)=','CWE-200');
+add('N014','M','network','URL 中含密码','[?&]password=','CWE-200');
+add('N015','H','network','http:// 硬编码 URL','["\']http://(?!.*localhost|.*127\\.0\\.0\\.1)','CWE-319');
+add('N016','M','network','API 版本号硬编码','/v[0-9]+/','CWE-20');
+add('N017','H','network','JSONP 回调参数','callback=[^&"]+','CWE-79');
+add('N018','M','network','X-Forwarded-For 伪造','X-Forwarded-For|X-Real-IP','CWE-348');
+add('N019','M','network','User-Agent 硬编码','User-Agent:\\s*["\'][^"\']{10,}','CWE-20');
+add('N020','H','network','Cookie 无 Secure 标志','Set-Cookie(?!.*Secure)','CWE-614');
+add('N021','H','network','Cookie 无 HttpOnly 标志','Set-Cookie(?!.*HttpOnly)','CWE-1004');
+add('N022','H','network','Cookie 无 SameSite','Set-Cookie(?!.*SameSite)','CWE-1275');
+add('N023','M','network','Content-Type 缺失','fetch(?!.*Content-Type|.*headers)','CWE-436');
+add('N024','M','network','Accept 头缺失','fetch(?!.*Accept)','CWE-20');
+add('N025','H','network','CSRF Token 缺失','<form(?!.*csrf|.*token|.*_token)','CWE-352');
+add('N026','M','network','X-Requested-With 缺失','XMLHttpRequest(?!.*X-Requested-With)','CWE-352');
+add('N027','H','network','iframe 跨域通信无验证','postMessage\\s*\\([^)]*\\)(?!.*targetOrigin|.*\\*)','CWE-345');
+add('N028','M','network','Blob URL 泄露','URL\\.createObjectURL\\s*\\((?!.*revokeObjectURL)','CWE-404');
+add('N029','L','network','fetch 无 cache 策略','fetch\\s*\\([^)]*\\)(?!.*cache:)','CWE-20');
+add('N030','M','network','XMLHttpRequest 同步请求','open\\s*\\(\\s*["\']GET["\']\\s*,\\s*[^,]+\\s*,\\s*false','CWE-400');
+
+// ===== 17. 存储/隐私 (531-560) =====
+add('ST01','H','storage','localStorage 存密码','localStorage\\.(setItem|getItem)[^)]*password','CWE-312');
+add('ST02','H','storage','localStorage 存 token','localStorage\\.(setItem|getItem)[^)]*token','CWE-312');
+add('ST03','H','storage','sessionStorage 存敏感','sessionStorage\\.(setItem|getItem)[^)]*(password|secret|key)','CWE-312');
+add('ST04','M','storage','cookie 明文存敏感','document\\.cookie\\s*=\\s*[^;]*password','CWE-312');
+add('ST05','H','storage','IndexedDB 存密码','put\\s*\\([^)]*password|add\\s*\\([^)]*password','CWE-312');
+add('ST06','M','storage','WebSQL 使用（已废弃）','openDatabase\\s*\\(','CWE-919');
+add('ST07','M','storage','Cookie 大值（>4KB）','document\\.cookie\\s*=\\s*[^;]{4000,}','CWE-20');
+add('ST08','H','storage','敏感数据存 sessionStorage','sessionStorage\\.setItem\\s*\\(\\s*["\'](token|jwt|auth|session)','CWE-312');
+add('ST09','M','storage','storage 事件监听无过滤','addEventListener\\s*\\(\\s*["\']storage["\'](?!.*key\\s*===)','CWE-20');
+add('ST10','M','storage','localStorage 无 try-catch','localStorage\\.(getItem|setItem)(?!.*try)','CWE-755');
+add('ST11','H','storage','密码字段 autocomplete=on','autocomplete="on"[^>]*password|password[^>]*autocomplete="on"','CWE-200');
+add('ST12','M','storage','表单无 autocomplete=off','<form(?!.*autocomplete)','CWE-200');
+add('ST13','M','storage','信用卡号无 autocomplete','autocomplete="cc-number"|autocomplete="cc-csc"','CWE-20');
+add('ST14','H','storage','隐藏字段存敏感数据','type="hidden"[^>]*value="[^"]{8,}"','CWE-200');
+add('ST15','M','storage','input type=password 无 minlength','type="password"(?!.*minlength)','CWE-521');
+add('ST16','M','storage','密码框无 autocomplete=current-password','type="password"(?!.*autocomplete)','CWE-200');
+add('ST17','H','storage','textarea 存敏感内容','<textarea[^>]*name="(password|secret|key)','CWE-200');
+add('ST18','M','storage','select 泄露敏感选项','<select[^>]*name="(country|state|zip)','CWE-200');
+add('ST19','L','storage','datalist 暴露选项','<datalist','CWE-200');
+add('ST20','M','storage','文件输入无 accept 限制','<input[^>]*type="file"(?!.*accept=)','CWE-434');
+add('ST21','H','storage','文件输入接受所有类型','accept="\\*"|accept=".*,\\s*\\.\\*','CWE-434');
+add('ST22','M','storage','multiple 文件上传无大小限制','multiple(?!.*max-size|.*MAX_FILE)','CWE-434');
+add('ST23','M','storage','capture 属性隐私','capture="(user|environment)"','CWE-200');
+add('ST24','H','storage','WebAuthn 滥用','navigator\\.credentials\\.(create|get)','CWE-287');
+add('ST25','M','storage','Payment Request API','new\\s+PaymentRequest\\s*\\(','CWE-200');
+add('ST26','M','storage','Credential Management','navigator\\.credentials','CWE-287');
+add('ST27','H','storage','密码同步到云端','chrome\\.storage\\.sync|browser\\.storage\\.sync','CWE-312');
+add('ST28','M','storage','IndexedDB 无限存储','navigator\\.storage\\.persist','CWE-400');
+add('ST29','M','storage','Cache API 存敏感','caches\\.open.*put|cache\\.put\\s*\\(','CWE-312');
+add('ST30','H','storage','Service Worker 缓存劫持','self\\.caches\\.(open|match)','CWE-829');
+
+// ===== 18. 框架/库风险 (561-590) =====
+add('F001','M','framework','jQuery 版本过低','jquery[.-](1|2|3\\.[0-4])\\.','CWE-1104');
+add('F002','H','framework','jQuery 已知 XSS','\\$\\([^)]*\\)\\.html\\s*\\(\\s*[^(]','CWE-79');
+add('F003','M','framework','AngularJS 表达式注入','ng-[a-z]+="[^"]*\\{\\{','CWE-94');
+add('F004','H','framework','AngularJS $eval 注入','\\$scope\\.\\$eval|\\$eval\\s*\\(','CWE-95');
+add('F005','M','framework','React dangerouslySetInnerHTML','dangerouslySetInnerHTML','CWE-79');
+add('F006','M','framework','React refs 滥用','ref={"[^}]*}|ref={\\([^)]*\\)','CWE-20');
+add('F007','H','framework','Vue v-html 指令','v-html\\s*=','CWE-79');
+add('F008','M','framework','Vue v-bind 动态属性','v-bind:[a-z]+=','CWE-20');
+add('F009','H','framework','Svelte {@html} 指令','\\{@html','CWE-79');
+add('F010','M','framework','Ember computed 滥用','computed\\s*\\(\\s*["\']','CWE-20');
+add('F011','H','framework','lodash 原型污染','lodash\\.merge|\\.\\_\\_proto\\_\\_','CWE-1321');
+add('F012','M','framework','underscore 版本低','underscore[.-](1|1\\.[0-7])\\.','CWE-1104');
+add('F013','M','framework','moment.js 已废弃','from\\s+["\']moment["\']|require\\s*\\(\\s*["\']moment["\']','CWE-1104');
+add('F014','H','framework','axios SSRF','axios\\.(get|post|put|delete)\\s*\\(\\s*["\']https?://','CWE-918');
+add('F015','M','framework','axios 无 timeout','axios(?!.*timeout)','CWE-400');
+add('F016','H','framework','axios withCredentials 全局','axios\\.defaults\\.withCredentials\\s*=\\s*true','CWE-942');
+add('F017','M','framework','webpack dev-server 暴露','webpack-dev-server|devServer:\\s*\\{','CWE-489');
+add('F018','H','framework','source-map 暴露生产','devtool:\\s*["\'](source-map|eval)["\'](?!.*production)','CWE-540');
+add('F019','M','framework','Babel polyfill 全局污染','@babel/polyfill|babel-polyfill','CWE-20');
+add('F020','M','framework','core-js 全局污染','require\\s*\\(\\s*["\']core-js','CWE-20');
+add('F021','H','framework','Electron nodeIntegration','nodeIntegration:\\s*true','CWE-94');
+add('F022','H','framework','Electron contextIsolation=false','contextIsolation:\\s*false','CWE-94');
+add('F023','H','framework','Electron webSecurity=false','webSecurity:\\s*false','CWE-693');
+add('F024','M','framework','React DevTools 残留','__REACT_DEVTOOLS','CWE-489');
+add('F025','M','framework','Vue DevTools 残留','__VUE_DEVTOOLS__|vue\\.config\\.devtools','CWE-489');
+add('F026','H','framework','Angular debug 模式','enableDebugTools|ng\\.profiler','CWE-489');
+add('F027','M','framework','Polymer 数据绑定注入','\\{\\{[^{}]+\\}\\}','CWE-94');
+add('F028','M','framework','Handlebars 三元注入','\\{\\{#[a-z]+','CWE-94');
+add('F029','H','framework','EJS 模板注入','<%-.*%>|<%=.*%>','CWE-94');
+add('F030','H','framework','Pug/Jade 模板注入','!{.*}|#{.*}','CWE-94');
+
+// ===== 19. 逻辑缺陷 (591-620) =====
+add('L001','H','logic','时间戳比较缺陷','Date\\.now\\s*===?\\s*Date\\.now','CWE-697');
+add('L002','M','logic','浮点精度比较','\\b\\d+\\.\\d+\\s*===?\\s*\\d+\\.\\d+','CWE-1339');
+add('L003','H','logic','随机数用于安全','Math\\.random\\s*\\([^)]*\\)(?!.*display|.*style)','CWE-338');
+add('L004','M','logic','parseInt 基数缺失','parseInt\\s*\\(\\s*[^,)]+\\)','CWE-704');
+add('L005','H','logic','isNaN 误用','isNaN\\s*\\(\\s*[^)]*\\)(?!.*Number\\.isNaN)','CWE-704');
+add('L006','M','logic','== null 检查不可靠','==\\s*null|!=\\s*null','CWE-697');
+add('L007','H','logic','三元运算符嵌套过深','\\?[^:]*\\?[^:]*\\?','CWE-1041');
+add('L008','M','logic','逻辑运算符短路陷阱','&&\\s*\\w+\\s*&&\\s*\\w+\\s*&&','CWE-710');
+add('L009','H','logic','位运算用于浮点数','\\b\\d+\\.\\d+\\s*\\|\\s*0|\\|\\s*0\\s*;','CWE-704');
+add('L010','M','logic','空数组/空对象布尔判断','if\\s*\\(\\s*\\[\\s*\\]\\s*\\)|if\\s*\\(\\s*\\{\\s*\\}\\s*\\)','CWE-697');
+add('L011','H','logic','Promise 吞错','\\.catch\\s*\\(\\s*[^)]*\\)\\s*=>\\s*\\{\\s*\\}','CWE-755');
+add('L012','M','logic','async 函数无 await','async\\s+function[^}]*(?!await)','CWE-755');
+add('L013','H','logic','for 循环条件修改循环变量','for\\s*\\([^;]*;[\\s\\w=+]*;[^)]*\\)','CWE-710');
+add('L014','M','logic','while(true) 无限循环','while\\s*\\(\\s*true\\s*\\)','CWE-835');
+add('L015','M','logic','do-while 至少执行一次','do\\s*\\{','CWE-710');
+add('L016','H','logic','switch case 穿透','case\\s+[^:]+:\\s*[^break;]*case','CWE-484');
+add('L017','M','logic','== 与字符串比较','==\\s*["\'][^"\']*["\']|["\'][^"\']*["\']\\s*==','CWE-697');
+add('L018','H','logic','NaN 比较','===?\\s*NaN|NaN\\s*===?','CWE-697');
+add('L019','M','logic','0 被当作 falsy','if\\s*\\([^)]*\\b\\d+\\b[^)]*\\)(?!.*===)','CWE-697');
+add('L020','H','logic','类型混淆：数组当对象','for\\s*\\(\\s*\\w+\\s+in\\s+\\w+\\s*\\)','CWE-710');
+add('L021','M','logic','闭包变量修改外部','closure|\\(\\(function','CWE-710');
+add('L022','H','logic','setTimeout 0 作为 hack','setTimeout\\s*\\(\\s*[^,]+\\s*,\\s*0\\s*\\)','CWE-710');
+add('L023','M','logic','递归无明确终止','function\\s+\\w+\\s*\\([^)]*\\)\\s*\\{[^}]*\\w+\\s*\\([^)]*\\)(?!.*if|.*return)','CWE-835');
+add('L024','M','logic','全局变量在闭包中','\\(\\s*function\\s*\\(\\s*\\)\\s*\\{[^}]*window\\.','CWE-77');
+add('L025','H','logic','条件判断始终为真','if\\s*\\(\\s*true\\s*\\)|if\\s*\\(\\s*1\\s*===?\\s*1','CWE-710');
+add('L026','H','logic','条件判断始终为假','if\\s*\\(\\s*false\\s*\\)|if\\s*\\(\\s*0\\s*===?\\s*1','CWE-710');
+add('L027','M','logic','死代码','return[^;]*;[^}]*return','CWE-561');
+add('L028','M','logic','未使用变量声明','const\\s+\\w+\\s*=\\s*[^;]*;(?!.*\\1)','CWE-563');
+add('L029','H','logic','数值溢出风险','\\b(2147483647|9007199254740991|Number\\.MAX)','CWE-190');
+add('L030','M','logic','BigInt 与 Number 混用','\\b\\d+n\\s*[+\\-*/]\\s*\\d+\\b|\\b\\d+\\s*[+\\-*/]\\s*\\d+n\\b','CWE-704');
+
+// ===== 20. 移动端/响应式 (621-650) =====
+add('MO01','L','mobile','缺少 viewport meta','^(?!.*viewport)','CWE-20');
+add('MO02','M','mobile','viewport 允许缩放禁用','maximum-scale=\\s*1\\b(?!.*user-scalable=yes)','CWE-1021');
+add('MO03','M','mobile','user-scalable=no','user-scalable=\\s*no','CWE-1021');
+add('MO04','L','mobile','缺少 apple-mobile-web-app-capable','^(?!.*apple-mobile-web-app)','CWE-20');
+add('MO05','L','mobile','缺少 theme-color','^(?!.*theme-color)','CWE-20');
+add('MO06','M','mobile','touch-action 禁用缩放','touch-action:\\s*none(?!.*pinch)','CWE-1021');
+add('MO07','M','mobile','touch-callout 禁用','-webkit-touch-callout:\\s*none','CWE-1021');
+add('MO08','M','mobile','tap-highlight-color 透明','tap-highlight-color:\\s*(transparent|rgba\\(0,0,0,0\\))','CWE-1021');
+add('MO09','H','mobile','accelerometer 传感器','DeviceMotionEvent|DeviceOrientationEvent','CWE-200');
+add('MO10','H','mobile','Ambient Light 传感器','AmbientLightSensor|ondevicelight','CWE-200');
+add('MO11','H','mobile','Proximity 传感器','ProximitySensor|ondeviceproximity','CWE-200');
+add('MO12','M','mobile','Vibration API','navigator\\.vibrate\\s*\\(','CWE-20');
+add('MO13','M','mobile','Wake Lock API','navigator\\.wakeLock','CWE-400');
+add('MO14','H','mobile','Fullscreen API 滥用','requestFullscreen\\s*\\(\\s*\\)','CWE-1021');
+add('MO15','M','mobile','Orientation API','screen\\.orientation|onorientationchange','CWE-20');
+add('MO16','M','mobile','Connection API','navigator\\.connection','CWE-200');
+add('MO17','L','mobile','缺少 manifest.json 引用','^(?!.*rel="manifest")','CWE-20');
+add('MO18','L','mobile','apple-touch-icon 缺失','^(?!.*apple-touch-icon)','CWE-20');
+add('MO19','M','mobile','safe-area-inset 未使用','padding(?!.*env\\(|.*constant\\()','CWE-20');
+add('MO20','M','mobile','iOS 底部安全区','env\\(safe-area-inset-bottom\\)(?!.*padding|.*margin)','CWE-20');
+add('MO21','M','mobile','100vh 移动端 bug','height:\\s*100vh(?!.*-webkit-fill)','CWE-20');
+add('MO22','L','mobile','缺少 format-detection','^(?!.*format-detection)','CWE-20');
+add('MO23','M','mobile','telephone 自动检测','format-detection["\']?\\s*content=["\']telephone=no','CWE-20');
+add('MO24','H','mobile','SMS URL 跳转','href="sms:|href="tel:','CWE-601');
+add('MO25','M','mobile','orientation 锁定','screen\\.orientation\\.lock\\s*\\(','CWE-1021');
+add('MO26','M','mobile','virtualkeyboard API','navigator\\.virtualKeyboard','CWE-20');
+add('MO27','L','mobile','PWA 安装提示','beforeinstallprompt|onappinstalled','CWE-20');
+add('MO28','M','mobile','Background Sync','serviceWorker\\.sync','CWE-400');
+add('MO29','M','mobile','Push Notification','pushManager\\.subscribe','CWE-306');
+add('MO30','H','mobile','Contact Picker API','navigator\\.contacts\\.select','CWE-200');
+
+// ===== 21. 数据验证/编码 (651-680) =====
+add('DV01','H','validation','innerHTML 无转义','\\.innerHTML\\s*=\\s*[^`"\'0-9][^;]*\\+','CWE-79');
+add('DV02','H','validation','outerHTML 无转义','\\.outerHTML\\s*=\\s*[^;]*\\+','CWE-79');
+add('DV03','M','validation','textContent 被 innerHTML 替代','textContent\\s*=\\s*[^;]*innerHTML|innerHTML\\s*=\\s*[^;]*textContent','CWE-79');
+add('DV04','H','validation','encodeURI 不编码引号','encodeURI\\s*\\([^)]*\\)(?!.*encodeURIComponent)','CWE-88');
+add('DV05','M','validation','btoa 非 UTF-8 安全','btoa\\s*\\(\\s*[^)]*\\)(?!.*encodeURIComponent)','CWE-704');
+add('DV06','H','validation','JSON.parse 无 try-catch','JSON\\.parse\\s*\\([^)]*\\)(?!.*try)','CWE-755');
+add('DV07','M','validation','Number() 转换不可靠','Number\\s*\\(\\s*[^)]*\\)(?!.*isNaN|.*isFinite)','CWE-704');
+add('DV08','M','validation','parseInt 结果未校验','parseInt\\s*\\(\\s*[^)]*\\)(?!.*isNaN|.*>|\\s*<)','CWE-704');
+add('DV09','H','validation','用户输入直接拼接 SQL','["\`].*SELECT.*\\$\\{|["\`].*INSERT.*\\$\\{','CWE-89');
+add('DV10','H','validation','NoSQL 注入','\\$where|\\$regex|\\$ne:\\s*null','CWE-943');
+add('DV11','H','validation','LDAP 注入','\\(\\|\\(|\\(\&\\)|\\*\\).*\\)','CWE-90');
+add('DV12','H','validation','XPath 注入','\\b(select|//|@\\w+)\\b.*["\'].*["\']','CWE-643');
+add('DV13','M','validation','URL 验证不足','validURL|isURL(?!.*parse|.*hostname)','CWE-20');
+add('DV14','H','validation','email 验证正则弱','[a-z]+@[a-z]+\\.[a-z]+','CWE-20');
+add('DV15','M','validation','长度校验缺失','<input(?!.*maxlength|.*minlength)','CWE-20');
+add('DV16','H','validation','文件扩展名白名单缺失','accept="[^"]*\\.\\*["\']|accept="[^"]*,\\s*\\.\\*','CWE-434');
+add('DV17','M','validation','MIME 类型未校验','file\\.type(?!.*includes|.*===|.*match)','CWE-434');
+add('DV18','H','validation','路径遍历','\\.\\./|\\.\\.\\\\|%2e%2e%2f','CWE-22');
+add('DV19','H','validation','空字节注入','%00|\\0(?!.*replace|.*remove)','CWE-158');
+add('DV20','M','validation','Unicode 归一化缺失','(?!.*normalize\\s*\\()','CWE-180');
+add('DV21','H','validation','UTF-7 编码攻击','%2b%2f|utf-7|\\+ADw-','CWE-176');
+add('DV22','M','validation','双重 URL 编码','decodeURI.*decodeURI|decodeURIComponent.*decodeURIComponent','CWE-180');
+add('DV23','H','validation','HTML 实体绕过','&amp;amp;|&#x?0{0,4}[0-9a-f]{2,4};','CWE-1004');
+add('DV24','M','validation','Base64 填充缺失','base64(?!.*pad|.*={1,2})','CWE-20');
+add('DV25','H','validation','JSON 劫持','Array\\.prototype\\.constructor\\.call','CWE-79');
+add('DV26','M','validation','原型链检查缺失','for\\s*\\(\\s*\\w+\\s+in\\s+(?!.*hasOwnProperty)','CWE-710');
+add('DV27','H','validation','__proto__ 在对象字面量','["\']__proto__["\']?\\s*:','CWE-1321');
+add('DV28','H','validation','constructor.prototype 赋值','\\.constructor\\.prototype\\s*=',"CWE-1321");
+add('DV29','M','validation','Object.create(null) 陷阱','Object\\.create\\s*\\(\\s*null\\s*\\)','CWE-710');
+add('DV30','H','validation','Proxy 陷阱未处理','new\\s+Proxy\\s*\\(\\s*\\w+\\s*,\\s*\\{\\s*get\\s*:','CWE-95');
+
+// ===== 22. 阴间补充规则 (681-720) =====
+add('YY01','F','yinjian-extra','双重 meta refresh 跳转','content="\\s*\\d+\\s*;\\s*url=.*content="\\s*\\d+\\s*;\\s*url=','CWE-601');
+add('YY02','F','yinjian-extra','refresh 到 data URI','content="[^"]*url=data:','CWE-88');
+add('YY03','F','yinjian-extra','refresh 到 javascript:','content="[^"]*url=javascript:','CWE-88');
+add('YY04','H','yinjian-extra','link rel=modulepreload 外链','rel="modulepreload"\\s+href="https?://','CWE-829');
+add('YY05','H','yinjian-extra','link rel=stylesheet 无 crossorigin','rel="stylesheet"\\s+href="https?://(?!.*crossorigin)','CWE-346');
+add('YY06','F','yinjian-extra','base 标签劫持','<base[\\s>][^>]*href="https?://','CWE-20');
+add('YY07','H','yinjian-extra','picture source srcset 外链','<source[^>]*srcset="https?://','CWE-200');
+add('YY08','H','yinjian-extra','srcset 多分辨率外链','srcset="[^"]*https?://[^"]*2x','CWE-200');
+add('YY09','F','yinjian-extra','iframe src=data:text/html','<iframe[^>]*src="data:text/html','CWE-829');
+add('YY10','F','yinjian-extra','iframe src=javascript:','<iframe[^>]*src="javascript:','CWE-79');
+add('YY11','F','yinjian-extra','iframe src=vbscript:','<iframe[^>]*src="vbscript:','CWE-79');
+add('YY12','H','yinjian-extra','iframe allow 权限过大','allow="(camera|microphone|geolocation|payment)','CWE-1021');
+add('YY13','F','yinjian-extra','iframe allow="fullscreen" 无沙箱','allow="fullscreen"(?!.*sandbox)','CWE-693');
+add('YY14','H','yinjian-extra','object data= 外链','<object[^>]*data="https?://','CWE-829');
+add('YY15','H','yinjian-extra','embed src= 外链','<embed[^>]*src="https?://','CWE-829');
+add('YY16','H','yinjian-extra','audio preload=auto 外链','<audio[^>]*preload="auto"[^>]*src="http','CWE-200');
+add('YY17','M','yinjian-extra','link rel=icon 外链','rel="(icon|shortcut icon)"\\s+href="https?://','CWE-200');
+add('YY18','H','yinjian-extra','link rel=manifest 外链','rel="manifest"\\s+href="https?://','CWE-200');
+add('YY19','H','yinjian-extra','HTML 导入（已废弃但危险）','<link[^>]*rel="import"','CWE-829');
+add('YY20','F','yinjian-extra','form action=mailto:','<form[^>]*action="mailto:','CWE-20');
+add('YY21','F','yinjian-extra','form action=javascript:','<form[^>]*action="javascript:','CWE-79');
+add('YY22','H','yinjian-extra','button type=submit 无 form','<button[^>]*type="submit"(?!.*form=)','CWE-20');
+add('YY23','H','yinjian-extra','input type=image 外链','<input[^>]*type="image"[^>]*src="http','CWE-200');
+add('YY24','M','yinjian-extra','fieldset 无 legend','<fieldset(?!.*<legend)','CWE-20');
+add('YY25','M','yinjian-extra','option 无 value','<option(?!.*value=)','CWE-20');
+add('YY26','H','yinjian-extra','style 标签内联 CSS 外链','<style[^>]*>[\\s\\S]*@import','CWE-693');
+add('YY27','F','yinjian-extra','style 标签内 javascript:','<style[^>]*>[\\s\\S]*javascript:','CWE-79');
+add('YY28','H','yinjian-extra','style 标签内 expression(','<style[^>]*>[\\s\\S]*expression\\s*\\(','CWE-79');
+add('YY29','F','yinjian-extra','script 标签 charset 属性','<script[^>]*charset=','CWE-20');
+add('YY30','F','yinjian-extra','script 标签 defer + async 同时','<script[^>]*defer[^>]*async|<script[^>]*async[^>]*defer','CWE-20');
+add('YY31','H','yinjian-extra','noscript 内 iframe','<noscript>[^<]*<iframe','CWE-601');
+add('YY32','H','yinjian-extra','noscript 内 script','<noscript>[^<]*<script','CWE-79');
+add('YY33','H','yinjian-extra','noscript 内 a 跳转','<noscript>[^<]*<a[^>]*href=','CWE-601');
+add('YY34','F','yinjian-extra','template 标签内恶意内容','<template[\\s\\S]*?(javascript:|data:|on\\w+=)','CWE-79');
+add('YY35','H','yinjian-extra','slot 属性 XSS','slot="[^"]*"[^>]*on\\w+=','CWE-79');
+add('YY36','M','yinjian-extra','shadow DOM 样式泄露',':host\\s*\\{[^}]*color','CWE-200');
+add('YY37','H','yinjian-extra','customElements define 后注入','customElements\\.define[^;]*innerHTML','CWE-79');
+add('YY38','M','yinjian-extra','import.meta 信息泄露','import\\.meta\\.(url|env)','CWE-200');
+add('YY39','H','yinjian-extra','dynamic import 远程模块','import\\s*\\(\\s*["\']https?://','CWE-829');
+add('YY40','F','yinjian-extra','document.write + document.location','document\\.write\\s*\\(.*document\\.location','CWE-79');
+
+// ===== 总规则数统计（自动计算） =====
+// R.length === 以上全部规则数量
+
+/* ========= 扫描引擎 ========= */
+const SEV_RANK = {F:0,H:1,M:2,L:3,I:4};
+const SEV_LABEL = {F:'🔴致命',H:'🟠高危',M:'🟡中危',L:'🟢低危',I:'🔵提示'};
+const SEV_CLASS = {F:'fatal',H:'high',M:'med',L:'low',I:'info'};
+
+function scan(content, mode) {
+  const findings = [];
+  const lines = content.split('\n');
+  const maxRules = mode==='basic'?80:mode==='deep'?300:R.length;
+  
+  for (let i=0; i<Math.min(R.length,maxRules); i++) {
+    const [id,sev,cat,desc,regex,cwe] = R[i];
+    if (!regex) continue;
+    regex.lastIndex = 0;
+    let m;
+    let count = 0;
+    while ((m = regex.exec(content)) !== null && count < 3) {
+      const before = content.substring(0, m.index);
+      const lineNum = before.split('\n').length;
+      const colNum = m.index - before.lastIndexOf('\n') - 1;
+      const snippet = (m[0]||'').substring(0,80).replace(/[\n\r]/g,' ');
+      findings.push({id,sev,cat,desc,snippet,line:lineNum,col:colNum,cwe});
+      count++;
+      if (m.index === regex.lastIndex) regex.lastIndex++;
+    }
+  }
+  
+  findings.sort((a,b) => SEV_RANK[a.sev]-SEV_RANK[b.sev] || a.line-b.line);
+  return findings;
+}
+
+function findingsToReport(findings, filename) {
+  if (findings.length === 0) return '✅ 未检测到已知问题';
+  
+  let stats = {F:0,H:0,M:0,L:0,I:0};
+  findings.forEach(f => stats[f.sev]++);
+  
+  let out = `📊 扫描报告：${filename}\n`;
+  out += `规则版本：V6（${R.length} 条规则）\n`;
+  out += `🔴致命:${stats.F} 🟠高危:${stats.H} 🟡中危:${stats.M} 🟢低危:${stats.L} 🔵提示:${stats.I}\n`;
+  out += `${'='.repeat(50)}\n\n`;
+  
+  let curSev = '';
+  findings.forEach(f => {
+    const sl = SEV_LABEL[f.sev];
+    if (sl !== curSev) { curSev = sl; out += `\n${sl} ${'─'.repeat(40)}\n`; }
+    out += `[${f.id}] ${f.desc}\n`;
+    out += `  📍 行${f.line} 列${f.col} | 分类:${f.cat} | CWE:${f.cwe||'N/A'}\n`;
+    out += `  💬 ${f.snippet}\n\n`;
+  });
+  
+  return out;
+}
+
+/* ========= UI 绑定（小米浏览器兼容写法） ========= */
+window.onload = function() {
+  const fi = document.getElementById('fileInput');
+  const info = document.getElementById('info');
+  const bar = document.getElementById('bar');
+  const barI = bar.querySelector('i');
+  const rep = document.getElementById('report');
+  const stats = document.getElementById('stats');
+  const b1 = document.getElementById('b1');
+  const b2 = document.getElementById('b2');
+  const b3 = document.getElementById('b3');
+  
+  if (!fi || !b3) { alert('❌ 页面加载失败'); return; }
+  
+  let currentFile = null;
+  let isScanning = false;
+  
+  fi.onchange = function() {
+    try {
+      const f = (this.files && this.files[0]) || null;
+      if (f) {
+        currentFile = f;
+        info.innerHTML = '✅ 已选择：' + f.name + '（' + (f.size/1024).toFixed(1) + 'KB）';
+        b1.disabled = false; b2.disabled = false; b3.disabled = false;
+        stats.style.display = 'none';
+        rep.innerHTML = '✅ 文件已加载，点击上方按钮开始扫描';
+      }
+    } catch(e) { alert('上传失败：' + e.message); }
+  };
+  
+  function startScan(mode) {
+    if (isScanning) { alert('⏳ 正在扫描中，请稍候'); return; }
+    if (!currentFile) { alert('请先选择文件'); return; }
+    
+    isScanning = true;
+    b1.disabled = b2.disabled = b3.disabled = true;
+    bar.style.display = 'block';
+    barI.style.width = '0%';
+    rep.innerHTML = '🔍 正在扫描...';
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const content = e.target.result || '';
+        const total = mode==='basic'?80:mode==='deep'?300:R.length;
+        const stepSize = Math.max(1, Math.floor(total / 20));
+        
+        let i = 0;
+        const findings = [];
+        const lines = content.split('\n');
+        
+        function processChunk() {
+          const end = Math.min(i + stepSize, total);
+          for (; i < end; i++) {
+            const rule = R[i];
+            if (!rule) break;
+            const [id,sev,cat,desc,regex,cwe] = rule;
+            if (!regex) continue;
+            regex.lastIndex = 0;
+            let m, count = 0;
+            while ((m = regex.exec(content)) !== null && count < 3) {
+              const before = content.substring(0, m.index);
+              const lineNum = before.split('\n').length;
+              const colNum = m.index - before.lastIndexOf('\n') - 1;
+              const snippet = (m[0]||'').substring(0,80).replace(/[\n\r]/g,' ');
+              findings.push({id,sev,cat,desc,snippet,line:lineNum,col:colNum,cwe});
+              count++;
+              if (m.index === regex.lastIndex) regex.lastIndex++;
+            }
+          }
+          
+          barI.style.width = Math.round((i/total)*100) + '%';
+          
+          if (i < total) {
+            setTimeout(processChunk, 10);
+          } else {
+            findings.sort((a,b) => SEV_RANK[a.sev]-SEV_RANK[b.sev] || a.line-b.line);
+            const report = findingsToReport(findings, currentFile.name);
+            rep.innerHTML = report.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+            rep.style.whiteSpace = 'pre-wrap';
+            
+            let s = {F:0,H:0,M:0,L:0,I:0};
+            findings.forEach(f => s[f.sev]++);
+            stats.innerHTML = `<span style="background:#ef4444">🔴 致命:${s.F}</span> <span style="background:#f97316">🟠高危:${s.H}</span> <span style="background:#eab308;color:#000">🟡中危:${s.M}</span> <span style="background:#22c55e;color:#000">🟢低危:${s.L}</span> <span style="background:#38bdf8;color:#000">🔵提示:${s.I}</span> <span style="background:#64748b">总计:${findings.length}</span>`;
+            stats.style.display = 'flex';
+            
+            bar.style.display = 'none';
+            isScanning = false;
+            b1.disabled = b2.disabled = b3.disabled = false;
+          }
+        }
+        processChunk();
+      } catch(err) {
+        rep.innerHTML = '❌ 扫描出错：' + err.message;
+        isScanning = false;
+        b1.disabled = b2.disabled = b3.disabled = false;
+        bar.style.display = 'none';
+      }
+    };
+    reader.onerror = function() {
+      rep.innerHTML = '❌ 文件读取失败';
+      isScanning = false;
+      b1.disabled = b2.disabled = b3.disabled = false;
+    };
+    reader.readAsText(currentFile);
+  }
+  
+  b1.onclick = function() { startScan('basic'); };
+  b2.onclick = function() { startScan('deep'); };
+  b3.onclick = function() { startScan('ultra'); };
+};
+</script>
+</body>
+</html>

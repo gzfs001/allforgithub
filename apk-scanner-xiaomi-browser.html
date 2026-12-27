@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>APK 扫描器（小米浏览器可用）</title>
+<style>
+  body{font-family:-apple-system,BlinkMacSystemFont,"MIUI",sans-serif;padding:16px;background:#f5f5f5}
+  .card{background:#fff;border-radius:12px;padding:16px;margin-top:12px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  input[type=file]{width:100%;padding:10px;border:1px dashed #999;border-radius:8px;background:#fafafa}
+  button{margin-top:10px;width:100%;padding:12px;border:0;border-radius:8px;background:#1aad19;color:#fff;font-size:15px}
+  .row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee;word-break:break-all}
+  .row span:first-child{color:#888;flex:0 0 90px}
+  .perm{display:inline-block;background:#eef;color:#33f;padding:2px 6px;border-radius:4px;margin:3px}
+  pre{white-space:pre-wrap;word-break:break-all}
+  .err{color:#e00}
+</style>
+</head>
+<body>
+<h2>📱 APK 元信息扫描</h2>
+<p style="color:#666;font-size:13px">选一个 .apk 文件，纯本地解析，不上传服务器。</p>
+
+<div class="card">
+  <input type="file" id="pick" accept=".apk,application/vnd.android.package-archive">
+  <button id="go">扫描这个 APK</button>
+</div>
+
+<div class="card" id="out" style="display:none"></div>
+
+<!-- UMD 版 JSZip -->
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<!-- apk-meta-parser 浏览器 UMD 构建 -->
+<script src="https://cdn.jsdelivr.net/npm/apk-meta-parser@0.2.3/dist/index.umd.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const out = $('#out');
+
+$('#go').onclick = async () => {
+  const f = $('#pick').files[0];
+  if (!f) { alert('先选一个 .apk 文件'); return; }
+  if (!f.name.toLowerCase().endsWith('.apk')) { alert('不是 .apk 文件'); return; }
+
+  out.style.display = 'block';
+  out.innerHTML = '<p>解析中…（大文件可能卡几秒）</p>';
+
+  try {
+    // 小米浏览器 Chromium 内核支持 arrayBuffer()
+    const meta = await apkMetaParser.parseApkMeta(f, { skipMd5: f.size > 200*1024*1024 });
+    let html = '';
+    html += row('应用名', meta.label || '(未解析)');
+    html += row('包名', meta.packageName);
+    html += row('版本名', meta.versionName);
+    html += row('版本号', meta.versionCode);
+    html += row('minSdk', meta.minSdkVersion ?? '-');
+    html += row('targetSdk', meta.targetSdkVersion ?? '-');
+    html += row('大小', (meta.apkSize/1048576).toFixed(2)+' MB');
+    if (meta.apkMd5) html += row('MD5', meta.apkMd5);
+    html += row('入口Activity', meta.mainActivity || '-');
+    html += '<div class="row"><span>权限</span><div>' +
+            (meta.permissions.length ? meta.permissions.map(p=>'<span class="perm">'+p+'</span>').join('') : '无') +
+            '</div></div>';
+    out.innerHTML = html;
+  } catch (e) {
+    out.innerHTML = '<p class="err">解析失败：' + (e && e.message ? e.message : e) + '</p>' +
+      '<p style="font-size:12px">提示：文件可能不是标准 APK，或小米浏览器内存受限（换小一点 APK 试试）。</p>';
+  }
+
+  function row(k,v){ return '<div class="row"><span>'+k+'</span><span>'+v+'</span></div>'; }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>极难解密加密器</title>
+<style>
+body{
+  background:#0f1220;color:#e0e0e0;font-family:'Segoe UI',monospace;
+  display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;
+}
+#app{
+  width:480px;background:#161b35;border-radius:16px;padding:28px 24px;
+  box-shadow:0 0 40px rgba(0,0,0,.5);position:relative;overflow:hidden;
+}
+h1{text-align:center;color:#7fdcff;margin:0 0 18px;font-size:22px;letter-spacing:2px;}
+.tab{display:flex;margin-bottom:18px;border-radius:8px;overflow:hidden;border:1px solid #2a2f5b;}
+.tab button{flex:1;padding:10px 0;background:#1a1f3e;color:#8899cc;border:none;cursor:pointer;font-size:14px;transition:.2s;}
+.tab button.active{background:#2a4a7f;color:#fff;font-weight:bold;}
+label{display:block;margin:8px 0 4px;color:#99bbee;font-size:13px;}
+textarea,input{
+  width:100%;padding:10px;font-size:14px;border-radius:8px;border:1px solid #2a2f5b;
+  background:#0f1220;color:#e0e0e0;resize:vertical;box-sizing:border-box;
+}
+textarea:focus,input:focus{outline:none;border-color:#4a6aaa;}
+.row{display:flex;gap:10px;margin-top:12px;}
+.row button{flex:1;padding:10px 0;border-radius:8px;border:none;cursor:pointer;font-size:14px;font-weight:bold;transition:.2s;}
+.btn-go{background:linear-gradient(135deg,#2a6af5,#7f4cff);color:#fff;}
+.btn-go:hover{filter:brightness(1.15);}
+.btn-copy{background:#1e3a5f;color:#7fdcff;}
+.btn-copy:hover{background:#264a7a;}
+.btn-clear{background:#3a1e2e;color:#ff7faa;}
+.btn-clear:hover{background:#4a2840;}
+.toast{
+  position:fixed;top:20px;left:50%;transform:translateX(-50%);
+  background:#2a4a7f;color:#fff;padding:8px 22px;border-radius:20px;
+  font-size:13px;opacity:0;transition:.3s;pointer-events:none;z-index:9;
+}
+.toast.show{opacity:1;}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <h1>🔐 极难解密加密器</h1>
+
+  <div class="tab">
+    <button id="tabEnc" class="active" onclick="switchTab('enc')">🔐 加密</button>
+    <button id="tabDec" onclick="switchTab('dec')">🔓 解密</button>
+  </div>
+
+  <!-- 加密面板 -->
+  <div id="panelEnc">
+    <label>📝 请输入要加密的文字</label>
+    <textarea id="plainText" rows="4" placeholder="在这里输入原文..."></textarea>
+
+    <label>🔑 密码（可留空，默认使用内置密码）</label>
+    <input id="encPwd" type="password" placeholder="留空则使用默认密码">
+
+    <div class="row">
+      <button class="btn-go" onclick="doEncrypt()">🚀 开始加密</button>
+    </div>
+
+    <label style="margin-top:16px;">📦 加密结果（密文）</label>
+    <textarea id="encOut" rows="4" readonly placeholder="密文将显示在这里..."></textarea>
+
+    <div class="row">
+      <button class="btn-copy" onclick="copyText('encOut')">📋 复制密文</button>
+      <button class="btn-clear" onclick="clearAll('enc')">🧹 清屏</button>
+    </div>
+  </div>
+
+  <!-- 解密面板 -->
+  <div id="panelDec" style="display:none;">
+    <label>📦 请输入要解密的密文</label>
+    <textarea id="cipherText" rows="4" placeholder="粘贴密文到这里..."></textarea>
+
+    <label>🔑 密码（需与加密时一致）</label>
+    <input id="decPwd" type="password" placeholder="留空则使用默认密码">
+
+    <div class="row">
+      <button class="btn-go" onclick="doDecrypt()">🔓 开始解密</button>
+    </div>
+
+    <label style="margin-top:16px;">📝 解密结果（原文）</label>
+    <textarea id="decOut" rows="4" readonly placeholder="原文将显示在这里..."></textarea>
+
+    <div class="row">
+      <button class="btn-copy" onclick="copyText('decOut')">📋 复制原文</button>
+      <button class="btn-clear" onclick="clearAll('dec')">🧹 清屏</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+async function getKey(password, salt) {
+  const pwd = password || 'DEFAULT_PRIVATE_KEY_2024!@#$';
+  const keyMat = await crypto.subtle.importKey(
+    'raw', enc.encode(pwd), 'PBKDF2', false, ['deriveKey']
+  );
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' },
+    keyMat,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+function switchTab(tab) {
+  document.getElementById('tabEnc').className = tab === 'enc' ? 'active' : '';
+  document.getElementById('tabDec').className = tab === 'enc' ? '' : 'active';
+  document.getElementById('panelEnc').style.display = tab === 'enc' ? '' : 'none';
+  document.getElementById('panelDec').style.display = tab === 'dec' ? '' : 'none';
+}
+
+async function doEncrypt() {
+  const plain = document.getElementById('plainText').value;
+  if (!plain) { showToast('⚠️ 请先输入要加密的文字'); return; }
+  const pwd = document.getElementById('encPwd').value;
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await getKey(pwd, salt);
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(plain));
+  const blob = new Uint8Array([...salt, ...iv, ...new Uint8Array(ct)]);
+  document.getElementById('encOut').value = btoa(String.fromCharCode(...blob));
+  showToast('✅ 加密完成！');
+}
+
+async function doDecrypt() {
+  const raw = document.getElementById('cipherText').value.trim();
+  if (!raw) { showToast('⚠️ 请先粘贴密文'); return; }
+  const pwd = document.getElementById('decPwd').value;
+  try {
+    const bin = Uint8Array.from(atob(raw), c => c.charCodeAt(0));
+    if (bin.length < 29) throw new Error('too short');
+    const salt = bin.slice(0, 16);
+    const iv = bin.slice(16, 28);
+    const ct = bin.slice(28);
+    const key = await getKey(pwd, salt);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+    document.getElementById('decOut').value = dec.decode(pt);
+    showToast('✅ 解密成功！');
+  } catch(e) {
+    document.getElementById('decOut').value = '❌ 解密失败（密码错误或密文被篡改）';
+    showToast('❌ 解密失败');
+  }
+}
+
+function copyText(id) {
+  const txt = document.getElementById(id).value;
+  if (!txt) { showToast('⚠️ 没有内容可复制'); return; }
+  navigator.clipboard.writeText(txt).then(() => showToast('📋 已复制到剪贴板'));
+}
+
+function clearAll(tab) {
+  if (tab === 'enc') {
+    document.getElementById('plainText').value = '';
+    document.getElementById('encOut').value = '';
+    document.getElementById('encPwd').value = '';
+  } else {
+    document.getElementById('cipherText').value = '';
+    document.getElementById('decOut').value = '';
+    document.getElementById('decPwd').value = '';
+  }
+  showToast('🧹 已清空');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show';
+  setTimeout(() => t.className = 'toast', 2000);
+}
+</script>
+
+</body>
+</html>

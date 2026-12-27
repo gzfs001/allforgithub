@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>用户中心 - Demo</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <link rel="stylesheet" href="/assets/style.css">
+    <script src="https://cdn.example.com/analytics.js"></script>
+</head>
+<body>
+    <header>
+        <h1>用户中心</h1>
+        <nav>
+            <a href="/home">首页</a>
+            <a href="javascript:void(0);" onclick="goBack()">返回</a>
+        </nav>
+    </header>
+
+    <main>
+        <section id="profile">
+            <img id="avatar" src="/default.png" alt="头像">
+            <p id="nickname">加载中...</p>
+        </section>
+
+        <section id="share">
+            <input id="shareUrl" readonly>
+            <button id="copyBtn">复制分享链接</button>
+        </section>
+
+        <section id="feedback">
+            <textarea id="msg" placeholder="请输入反馈"></textarea>
+            <button id="submitBtn">提交</button>
+        </section>
+    </main>
+
+    <iframe id="reportFrame" sandbox="allow-scripts"></iframe>
+
+    <script>
+        // 初始化
+        const params = new URLSearchParams(location.search);
+        const uid = params.get("uid") || "0";
+        const token = params.get("token") || "";
+
+        // 头像
+        document.getElementById("avatar").src =
+            "https://img.example.com/avatar/" + uid + ".png";
+
+        // 昵称
+        fetch("/api/user?uid=" + uid)
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById("nickname").innerHTML = data.nickname;
+            });
+
+        // 分享链接
+        document.getElementById("shareUrl").value =
+            location.origin + location.pathname + "?uid=" + uid;
+
+        // 复制
+        document.getElementById("copyBtn").onclick = () => {
+            navigator.clipboard.writeText(shareUrl.value);
+        };
+
+        // 反馈提交
+        document.getElementById("submitBtn").onclick = () => {
+            const msg = document.getElementById("msg").value;
+            const html = "<div>" + msg + "</div>";
+            document.getElementById("feedback").innerHTML += html;
+
+            fetch("/api/feedback", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ uid, token, msg })
+            });
+        };
+
+        // iframe 上报
+        const frame = document.getElementById("reportFrame");
+        frame.src = "https://log.example.com/report?uid=" + uid;
+
+        // 接收消息
+        window.addEventListener("message", e => {
+            if (e.origin === "https://log.example.com") {
+                document.getElementById("nickname").innerHTML = e.data;
+            }
+        });
+
+        // 工具函数
+        function goBack() {
+            history.back();
+        }
+
+        // 埋点
+        setTimeout(() => {
+            console.log("page loaded");
+        }, 1000);
+    </script>
+</body>
+</html>

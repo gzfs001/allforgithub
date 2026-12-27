@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
+<title>共展方山文本预览器</title>
+<style>
+/* ===== 开机动画 ===== */
+#splash {
+  position: fixed; inset: 0; z-index: 9999;
+  background: #c00; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  transition: opacity .6s, visibility .6s;
+}
+#splash.hidden { opacity: 0; visibility: hidden; }
+#splash .main-title {
+  color: #fff; font-size: clamp(22px, 6vw, 42px);
+  font-weight: 900; letter-spacing: .15em;
+  text-align: center; margin-bottom: 18px;
+  animation: fadeUp 1s ease forwards;
+}
+#splash .sub-title {
+  color: rgba(255,255,255,.85); font-size: clamp(13px, 3.5vw, 18px);
+  text-align: center; margin-bottom: 10px;
+  animation: fadeUp 1s ease .3s both;
+}
+#splash .copyright {
+  color: rgba(255,255,255,.6); font-size: clamp(11px, 3vw, 14px);
+  animation: fadeUp 1s ease .6s both;
+}
+@keyframes fadeUp { from { opacity:0; transform:translateY(20px);} to { opacity:1; transform:translateY(0);} }
+
+/* ===== 基础 ===== */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: #1a1a2e; color: #e0e0e0; height: 100vh; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+
+/* ===== 工具栏 ===== */
+.toolbar {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  padding: 8px; background: #16213e;
+  border-bottom: 1px solid #0f3460;
+  align-items: center; flex-shrink: 0;
+}
+.toolbar button, .toolbar label.btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 7px 10px; border: none; border-radius: 6px;
+  background: #0f3460; color: #e0e0e0; font-size: 13px;
+  cursor: pointer; transition: background .2s;
+}
+.toolbar button:hover, .toolbar label.btn:hover { background: #e94560; }
+.toolbar button:active { transform: scale(.96); }
+.toolbar input[type=file] { display: none; }
+.toolbar .filename {
+  font-size: 12px; color: #aaa; margin-left: auto;
+  max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ===== 编辑区 ===== */
+#editor {
+  flex: 1; width: 100%;
+  background: #0a0a1a; color: #d4d4d4;
+  border: none; outline: none; resize: none;
+  padding: 14px; font-size: 15px; line-height: 1.7;
+  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+}
+#editor::placeholder { color: #555; }
+
+/* ===== 状态栏 ===== */
+.statusbar {
+  display: flex; gap: 12px; padding: 4px 12px;
+  background: #0f3460; font-size: 11px; color: #aaa;
+  flex-shrink: 0;
+}
+.statusbar span { white-space: nowrap; }
+
+/* ===== 图标弹窗 ===== */
+#iconModal {
+  display: none; position: fixed; inset: 0; z-index: 100;
+  background: rgba(0,0,0,.7); align-items: center; justify-content: center;
+}
+#iconModal.show { display: flex; }
+#iconModal .panel {
+  background: #16213e; border-radius: 12px; padding: 16px;
+  width: 90%; max-width: 400px; max-height: 70vh; overflow-y: auto;
+}
+#iconModal h3 { color: #fff; margin-bottom: 12px; font-size: 15px; }
+.icon-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+}
+.icon-grid button {
+  background: #0f3460; border: 1px solid #e94560; border-radius: 8px;
+  padding: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: background .2s;
+}
+.icon-grid button:hover { background: #e94560; }
+.icon-grid svg { width: 28px; height: 28px; fill: #fff; }
+
+/* ===== 提示 ===== */
+#toast {
+  position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%);
+  background: #e94560; color: #fff; padding: 8px 18px; border-radius: 20px;
+  font-size: 13px; opacity: 0; pointer-events: none;
+  transition: opacity .3s; z-index: 200;
+}
+#toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- 开机动画 -->
+<div id="splash">
+  <div class="main-title">共展方山工作室</div>
+  <div class="sub-title">由共展方山工作室编写</div>
+  <div class="copyright">版权所有 2026.09</div>
+</div>
+
+<!-- 工具栏 -->
+<div class="toolbar">
+  <label class="btn">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8" fill="none" stroke="currentColor" stroke-width="2"/><line x1="12" y1="18" x2="12" y2="12" stroke="currentColor" stroke-width="2"/><line x1="9" y1="15" x2="15" y2="15" stroke="currentColor" stroke-width="2"/></svg>
+    打开文件
+    <input type="file" id="fileInput" accept=".txt,.md,.html,.css,.js,.json,.xml,.svg,.csv,.log,.ini,.cfg,.yaml,.yml">
+  </label>
+  <button id="btnSave">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17,21 17,13 7,13 7,21" fill="none" stroke="currentColor" stroke-width="2"/><polyline points="7,3 7,8 15,8" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    保存到本地
+  </button>
+  <button id="btnIcons">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="#1a1a2e"/></svg>
+    插入图标
+  </button>
+  <button id="btnClear">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polyline points="3,6 5,6 21,6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+    清空
+  </button>
+  <span class="filename" id="filename">未打开文件</span>
+</div>
+
+<!-- 编辑区 -->
+<textarea id="editor" placeholder="在此输入或粘贴文本，或点击「打开文件」选择手机里的文本文件…"></textarea>
+
+<!-- 状态栏 -->
+<div class="statusbar">
+  <span id="statLines">行: 1</span>
+  <span id="statChars">字符: 0</span>
+  <span id="statWords">词: 0</span>
+</div>
+
+<!-- 图标选择弹窗 -->
+<div id="iconModal">
+  <div class="panel">
+    <h3>选择图标插入到光标处</h3>
+    <div class="icon-grid" id="iconGrid"></div>
+  </div>
+</div>
+
+<!-- 提示 -->
+<div id="toast"></div>
+
+<script>
+// ===== 开机动画 =====
+setTimeout(() => document.getElementById('splash').classList.add('hidden'), 1800);
+
+// ===== 元素 =====
+const editor = document.getElementById('editor');
+const fileInput = document.getElementById('fileInput');
+const filenameEl = document.getElementById('filename');
+const statLines = document.getElementById('statLines');
+const statChars = document.getElementById('statChars');
+const statWords = document.getElementById('statWords');
+const toast = document.getElementById('toast');
+const iconModal = document.getElementById('iconModal');
+const iconGrid = document.getElementById('iconGrid');
+
+// ===== 提示 =====
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+// ===== 打开文件（真实读取）=====
+fileInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    editor.value = ev.target.result;
+    filenameEl.textContent = file.name;
+    updateStats();
+    showToast('已加载: ' + file.name);
+  };
+  reader.onerror = () => showToast('读取失败');
+  reader.readAsText(file);
+});
+
+// ===== 保存到本地（真实下载）=====
+document.getElementById('btnSave').addEventListener('click', () => {
+  const content = editor.value;
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  const baseName = filenameEl.textContent !== '未打开文件'
+    ? filenameEl.textContent.replace(/\.[^.]+$/, '') + '_edited'
+    : '未命名文档';
+  a.download = baseName + '.txt';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('已保存到下载目录');
+});
+
+// ===== 清空 =====
+document.getElementById('btnClear').addEventListener('click', () => {
+  if (editor.value && !confirm('确定清空所有内容？')) return;
+  editor.value = '';
+  filenameEl.textContent = '未打开文件';
+  updateStats();
+});
+
+// ===== 状态栏 =====
+function updateStats() {
+  const text = editor.value;
+  const lines = text ? text.split('\n').length : 1;
+  statLines.textContent = '行: ' + lines;
+  statChars.textContent = '字符: ' + text.length;
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  statWords.textContent = '词: ' + words;
+}
+editor.addEventListener('input', updateStats);
+editor.addEventListener('keyup', updateStats);
+
+// ===== 自制 SVG 图标库 =====
+const icons = [
+  { name: '星星', svg: '<svg viewBox="0 0 24 24"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26" fill="currentColor"/></svg>' },
+  { name: '心形', svg: '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.8-9.2C.6 7.5 3.4 3 7.6 3c2 0 3.8 1 4.4 2.5C12.6 4 14.4 3 16.4 3 20.6 3 23.4 7.5 21.8 11.8 19.5 16.4 12 21 12 21z" fill="currentColor"/></svg>' },
+  { name: '警告', svg: '<svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z" fill="currentColor"/></svg>' },
+  { name: '对勾', svg: '<svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" fill="currentColor"/></svg>' },
+  { name: '灯泡', svg: '<svg viewBox="0 0 24 24"><path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C7.48 2 4 5.48 4 10c0 2.76 1.12 5.26 2.93 7.07l.07.07V18c0 .55.45 1 1 1h8c.55 0 1-.45 1-1v-.86l.07-.07C19.88 15.26 21 12.76 21 10c0-4.52-3.48-8-8-8z" fill="currentColor"/></svg>' },
+  { name: '文件夹', svg: '<svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" fill="currentColor"/></svg>' },
+  { name: '齿轮', svg: '<svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.32-.02-.64-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.3-.06.62-.06.94s.02.64.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .43-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z" fill="currentColor"/></svg>' },
+  { name: '火焰', svg: '<svg viewBox="0 0 24 24"><path d="M17.5 11.5c0 3.59-2.91 6.5-6.5 6.5s-6.5-2.91-6.5-6.5c0-1.71.67-3.26 1.76-4.4.3-.32.08-.87-.35-.87C5.5 5.73 5 8.05 5 10.5 5 15.19 8.81 19 13.5 19s8.5-3.81 8.5-8.5c0-2.28-.76-4.38-2.04-6.07-.35-.4-.93-.18-.93.35 0 1.01.15 2.02.43 2.97.15.54-.42.98-.92.7-.83-.42-1.54-1.03-2.04-1.95z" fill="currentColor"/></svg>' },
+  { name: '书签', svg: '<svg viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z" fill="currentColor"/></svg>' },
+  { name: '锁', svg: '<svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6z" fill="currentColor"/></svg>' },
+  { name: '火箭', svg: '<svg viewBox="0 0 24 24"><path d="M13.13 2.86l-.22.21c-2.17 2.17-2.17 5.7 0 7.88l.22.21c.38.38.9.6 1.44.6.54 0 1.06-.22 1.44-.6l3.54-3.54c.39-.39.39-1.02 0-1.41l-1.41-1.41c-.39-.39-1.02-.39-1.41 0l-1.06 1.06-1.54-1.54c-.39-.39-1.02-.39-1.41 0s-.39 1.02 0 1.41l1.54 1.54-1.06 1.06c-.39.39-.39 1.02 0 1.41s1.02.39 1.41 0l1.06-1.06 1.54 1.54c.38.38.9.6 1.44.6.54 0 1.06-.22 1.44-.6l3.54-3.54c.39-.39.39-1.02 0-1.41L18.2 2.45c-.39-.39-1.02-.39-1.41 0l-3.66 3.66v-.01z" fill="currentColor"/></svg>' },
+  { name: '代码', svg: '<svg viewBox="0 0 24 24"><polyline points="16,18 22,12 16,6" fill="none" stroke="currentColor" stroke-width="2"/><polyline points="8,6 2,12 8,18" fill="none" stroke="currentColor" stroke-width="2"/></svg>' },
+];
+
+// 渲染图标网格
+icons.forEach(icon => {
+  const btn = document.createElement('button');
+  btn.title = icon.name;
+  btn.innerHTML = icon.svg;
+  btn.addEventListener('click', () => {
+    insertAtCursor(icon.svg);
+    iconModal.classList.remove('show');
+    showToast('已插入: ' + icon.name);
+  });
+  iconGrid.appendChild(btn);
+});
+
+// 插入到光标处
+function insertAtCursor(text) {
+  const start = editor.selectionStart;
+  const end = editor.selectionEnd;
+  editor.value = editor.value.slice(0, start) + text + editor.value.slice(end);
+  editor.selectionStart = editor.selectionEnd = start + text.length;
+  editor.focus();
+  updateStats();
+}
+
+// 图标弹窗
+document.getElementById('btnIcons').addEventListener('click', () => {
+  iconModal.classList.add('show');
+});
+iconModal.addEventListener('click', e => {
+  if (e.target === iconModal) iconModal.classList.remove('show');
+});
+
+// 初始化统计
+updateStats();
+</script>
+</body>
+</html>

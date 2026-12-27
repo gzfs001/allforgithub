@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>共展论坛：虚拟机bug已经修复80%！</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  h1 {
+    color: #fff;
+    font-size: 28px;
+    margin: 18px 0 10px;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    letter-spacing: 4px;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+    background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-radius: 16px;
+    padding: 12px 20px;
+    margin-bottom: 12px;
+    border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  }
+
+  .toolbar label {
+    color: #ccc;
+    font-size: 13px;
+    margin-right: 4px;
+    white-space: nowrap;
+  }
+
+  .toolbar select, .toolbar button {
+    padding: 7px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.25s;
+    outline: none;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .toolbar select:hover, .toolbar button:hover {
+    background: rgba(255,255,255,0.2);
+    transform: translateY(-1px);
+  }
+
+  .toolbar select:active, .toolbar button:active {
+    transform: translateY(0);
+  }
+
+  .toolbar button.active {
+    background: #e94560;
+    border-color: #e94560;
+    box-shadow: 0 0 12px rgba(233,69,96,0.5);
+  }
+
+  .toolbar button#saveBtn {
+    background: linear-gradient(135deg, #00b894, #00a382);
+    border: none;
+    font-weight: bold;
+    padding: 8px 20px;
+  }
+  .toolbar button#saveBtn:hover {
+    box-shadow: 0 0 16px rgba(0,184,148,0.5);
+  }
+
+  .toolbar button#clearBtn {
+    background: linear-gradient(135deg, #e17055, #d63031);
+    border: none;
+    font-weight: bold;
+    padding: 8px 20px;
+  }
+  .toolbar button#clearBtn:hover {
+    box-shadow: 0 0 16px rgba(214,48,49,0.5);
+  }
+
+  .toolbar button#undoBtn {
+    background: linear-gradient(135deg, #6c5ce7, #5b4fcf);
+    border: none;
+    font-weight: bold;
+    padding: 8px 20px;
+  }
+  .toolbar button#undoBtn:hover {
+    box-shadow: 0 0 16px rgba(108,92,231,0.5);
+  }
+
+  .toolbar button#eraserBtn:hover {
+    box-shadow: 0 0 16px rgba(233,69,96,0.5);
+  }
+
+  .size-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .size-wrapper input[type=range] {
+    width: 90px;
+    accent-color: #e94560;
+    cursor: pointer;
+  }
+  .size-value {
+    color: #fff;
+    font-size: 13px;
+    min-width: 28px;
+    text-align: center;
+  }
+
+  .color-panel {
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    gap: 5px;
+    background: rgba(255,255,255,0.06);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-radius: 14px;
+    padding: 12px 16px;
+    margin-bottom: 12px;
+    border: 1px solid rgba(255,255,255,0.1);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  }
+
+  .color-swatch {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .color-swatch:hover {
+    transform: scale(1.25);
+    box-shadow: 0 0 10px rgba(255,255,255,0.4);
+  }
+  .color-swatch.active {
+    border-color: #fff;
+    box-shadow: 0 0 0 3px rgba(233,69,96,0.7), 0 0 12px rgba(233,69,96,0.4);
+    transform: scale(1.2);
+  }
+
+  .canvas-wrapper {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.35);
+    border: 2px solid rgba(255,255,255,0.1);
+    background: #fff;
+    touch-action: none;
+  }
+
+  canvas {
+    display: block;
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  .status-bar {
+    color: rgba(255,255,255,0.5);
+    font-size: 12px;
+    margin-top: 8px;
+    letter-spacing: 1px;
+  }
+
+  /* 画笔光标预览 */
+  .brush-cursor {
+    position: fixed;
+    pointer-events: none;
+    border-radius: 50%;
+    border: 2px solid rgba(0,0,0,0.4);
+    transform: translate(-50%, -50%);
+    z-index: 9999;
+    display: none;
+    mix-blend-mode: difference;
+  }
+
+  /* 确认弹窗 */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 10000;
+    justify-content: center;
+    align-items: center;
+  }
+  .modal-overlay.active {
+    display: flex;
+  }
+  .modal-box {
+    background: #2d2d44;
+    border-radius: 16px;
+    padding: 30px 36px;
+    text-align: center;
+    box-shadow: 0 16px 64px rgba(0,0,0,0.4);
+    border: 1px solid rgba(255,255,255,0.1);
+    animation: popIn 0.2s ease;
+  }
+  .modal-box p {
+    color: #fff;
+    font-size: 16px;
+    margin-bottom: 20px;
+  }
+  .modal-box button {
+    padding: 8px 28px;
+    border-radius: 10px;
+    border: none;
+    font-size: 14px;
+    cursor: pointer;
+    margin: 0 8px;
+    transition: all 0.2s;
+    font-weight: bold;
+  }
+  .modal-box .btn-confirm {
+    background: linear-gradient(135deg, #e17055, #d63031);
+    color: #fff;
+  }
+  .modal-box .btn-cancel {
+    background: rgba(255,255,255,0.15);
+    color: #ccc;
+  }
+  .modal-box button:hover { transform: translateY(-1px); }
+
+  @keyframes popIn {
+    from { transform: scale(0.85); opacity: 0; }
+    to   { transform: scale(1);    opacity: 1; }
+  }
+
+  /* Toast 提示 */
+  .toast {
+    position: fixed;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(45,45,68,0.95);
+    color: #fff;
+    padding: 10px 24px;
+    border-radius: 10px;
+    font-size: 14px;
+    z-index: 20000;
+    opacity: 0;
+    transition: all 0.3s ease;
+    pointer-events: none;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  @media (max-width: 700px) {
+    .color-panel { grid-template-columns: repeat(8, 1fr); }
+    .toolbar { padding: 8px 10px; gap: 6px; }
+    h1 { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<h1>🎨 专业画板</h1>
+
+<!-- 工具栏 -->
+<div class="toolbar">
+  <label>画笔：</label>
+  <select id="brushType">
+    <option value="watercolor">水彩笔</option>
+    <option value="brush">毛笔</option>
+    <option value="sign">签字笔</option>
+    <option value="neutral">中性笔</option>
+    <option value="marker">马克笔</option>
+    <option value="liner">勾线笔</option>
+  </select>
+
+  <div class="size-wrapper">
+    <label>粗细：</label>
+    <input type="range" id="brushSize" min="1" max="80" value="8">
+    <span class="size-value" id="sizeValue">8</span>
+  </div>
+
+  <button id="eraserBtn" title="橡皮擦 (快捷键E)">🧹 橡皮擦</button>
+  <button id="clearBtn" title="清空画布">🗑️ 清空</button>
+  <button id="undoBtn" title="撤销 (Ctrl+Z)">↩️ 撤销</button>
+  <button id="saveBtn" title="保存图片 (Ctrl+S)">💾 保存本地</button>
+</div>
+
+<!-- 颜色面板 -->
+<div class="color-panel" id="colorPanel"></div>
+
+<!-- 画布 -->
+<div class="canvas-wrapper">
+  <canvas id="canvas" width="900" height="560"></canvas>
+</div>
+
+<div class="status-bar" id="statusBar">画笔：水彩笔 | 颜色：#000000 | 大小：8</div>
+
+<!-- 画笔光标 -->
+<div class="brush-cursor" id="brushCursor"></div>
+
+<!-- 自定义确认弹窗 -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-box">
+    <p>确定要清空画布吗？</p>
+    <button class="btn-confirm" id="modalConfirm">确定</button>
+    <button class="btn-cancel" id="modalCancel">取消</button>
+  </div>
+</div>
+
+<!-- Toast 提示 -->
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ====== 元素 ====== */
+  const canvas  = document.getElementById('canvas');
+  const ctx     = canvas.getContext('2d');
+  const wrap    = document.querySelector('.canvas-wrapper');
+  const cursor  = document.getElementById('brushCursor');
+
+  const brushTypeEl  = document.getElementById('brushType');
+  const brushSizeEl  = document.getElementById('brushSize');
+  const sizeValueEl  = document.getElementById('sizeValue');
+  const eraserBtn    = document.getElementById('eraserBtn');
+  const clearBtn     = document.getElementById('clearBtn');
+  const undoBtn      = document.getElementById('undoBtn');
+  const saveBtn      = document.getElementById('saveBtn');
+  const colorPanel   = document.getElementById('colorPanel');
+  const statusBar    = document.getElementById('statusBar');
+  const modalOverlay = document.getElementById('modalOverlay');
+  const modalConfirm = document.getElementById('modalConfirm');
+  const modalCancel  = document.getElementById('modalCancel');
+  const toastEl      = document.getElementById('toast');
+
+  /* ====== 32 种颜色 ====== */
+  const colors = [
+    '#000000','#ffffff','#c0c0c0','#808080',
+    '#ff0000','#ff4500','#ff6347','#ff7f50',
+    '#ffa500','#ffd700','#ffff00','#adff2f',
+    '#00ff00','#32cd32','#00fa9a','#00ffff',
+    '#1e90ff','#0000ff','#4169e1','#8a2be2',
+    '#9400d3','#ff00ff','#ff69b4','#ff1493',
+    '#8b0000','#a0522d','#d2691e','#cd853f',
+    '#f5deb3','#f0e68c','#e6e6fa','#b0c4de'
+  ];
+
+  /* ====== 状态 ====== */
+  let drawing     = false;
+  let isEraser    = false;
+  let currentColor= '#000000';
+  let brushType   = 'watercolor';
+  let brushSize   = 8;
+  let lastX, lastY;
+  let history     = [];
+
+  /* ====== Toast 提示 ====== */
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+  }
+
+  /* ====== 初始化画布 ====== */
+  function initCanvas() {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // 清空历史，重新记录
+    history = [];
+    saveHistory();
+  }
+
+  /* ====== 颜色面板 ====== */
+  function buildColorPanel() {
+    colorPanel.innerHTML = '';
+    colors.forEach(c => {
+      const el = document.createElement('div');
+      el.className = 'color-swatch' + (c === currentColor ? ' active' : '');
+      el.style.background = c;
+      if (c === '#ffffff') el.style.border = '2px solid #ccc';
+      el.addEventListener('click', () => {
+        if (isEraser) toggleEraser();
+        currentColor = c;
+        document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
+        el.classList.add('active');
+        updateStatus();
+      });
+      colorPanel.appendChild(el);
+    });
+  }
+
+  /* ====== 画笔配置 ====== */
+  function getBrushConfig(type) {
+    const configs = {
+      watercolor: { globalAlpha: 0.35, lineCap: 'round', lineJoin: 'round' },
+      brush:      { globalAlpha: 0.6,  lineCap: 'round', lineJoin: 'round' },
+      sign:       { globalAlpha: 0.9,  lineCap: 'round', lineJoin: 'round' },
+      neutral:    { globalAlpha: 1.0,  lineCap: 'round', lineJoin: 'round' },
+      marker:     { globalAlpha: 0.55, lineCap: 'butt',  lineJoin: 'round' },
+      liner:      { globalAlpha: 1.0,  lineCap: 'round', lineJoin: 'round' }
+    };
+    return configs[type] || configs.watercolor;
+  }
+
+  /* ====== 绘图核心 ====== */
+  function startDraw(e) {
+    drawing = true;
+    const pos = getPos(e);
+    lastX = pos.x;
+    lastY = pos.y;
+
+    if (isEraser) {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(lastX, lastY, brushSize / 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const cfg = getBrushConfig(brushType);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = cfg.globalAlpha;
+      ctx.strokeStyle = currentColor;
+      ctx.lineCap = cfg.lineCap;
+      ctx.lineJoin = cfg.lineJoin;
+      ctx.lineWidth = brushSize;
+      ctx.beginPath();
+      ctx.moveTo(lastX, lastY);
+    }
+  }
+
+  function draw(e) {
+    if (!drawing) return;
+    const pos = getPos(e);
+
+    if (isEraser) {
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, brushSize / 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      if (brushType === 'watercolor' || brushType === 'brush') {
+        const offset = (Math.random() - 0.5) * brushSize * 0.4;
+        ctx.lineTo(pos.x + offset, pos.y + offset);
+      } else {
+        ctx.lineTo(pos.x, pos.y);
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(pos.x, pos.y);
+    }
+    lastX = pos.x;
+    lastY = pos.y;
+  }
+
+  function endDraw() {
+    if (!drawing) return;
+    drawing = false;
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    saveHistory();
+  }
+
+  function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    if (e.touches && e.touches.length > 0) {
+      return {
+        x: (e.touches[0].clientX - rect.left) * scaleX,
+        y: (e.touches[0].clientY - rect.top) * scaleY
+      };
+    }
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY
+    };
+  }
+
+  /* ====== 历史记录 (撤销) ====== */
+  function saveHistory() {
+    history.push(canvas.toDataURL('image/png'));
+    if (history.length > 40) history.shift();
+  }
+
+  function undo() {
+    if (history.length <= 1) {
+      showToast('没有更多可撤销的操作了');
+      return;
+    }
+    history.pop(); // 移除当前状态
+    const img = new Image();
+    img.onload = () => {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0);
+    };
+    img.src = history[history.length - 1];
+  }
+
+  /* ====== 橡皮擦 ====== */
+  function toggleEraser() {
+    isEraser = !isEraser;
+    eraserBtn.classList.toggle('active', isEraser);
+    canvas.style.cursor = isEraser ? 'cell' : 'crosshair';
+    updateStatus();
+  }
+
+  /* ====== 清空画布 ====== */
+  function clearCanvas() {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    saveHistory();
+    updateStatus();
+    showToast('画布已清空');
+  }
+
+  function showClearConfirm() {
+    modalOverlay.classList.add('active');
+  }
+
+  function hideClearConfirm() {
+    modalOverlay.classList.remove('active');
+  }
+
+  /* ====== 保存本地 — 可靠方案 ====== */
+  function saveToLocal() {
+    try {
+      const dataURL = canvas.toDataURL('image/png');
+
+      // 方案1：使用 <a> 标签下载（主流浏览器支持）
+      const link = document.createElement('a');
+      link.download = '我的画作_' + new Date().toISOString().slice(0,19).replace(/[T:]/g,'-') + '.png';
+      link.href = dataURL;
+
+      // 确保链接在 DOM 中，触发点击
+      link.style.display = 'none';
+      document.body.appendChild(link);
+
+      // 使用 MouseEvent 触发更真实的点击
+      const clickEvent = new MouseEvent('click', {
+        view: window,
+        bubbles: true,
+        cancelable: true
+      });
+      link.dispatchEvent(clickEvent);
+      document.body.removeChild(link);
+
+      showToast('图片已保存！');
+    } catch (err) {
+      console.error('保存失败:', err);
+      // 方案2：兜底 — 打开新标签页让用户手动右键保存
+      const dataURL = canvas.toDataURL('image/png');
+      const w = window.open();
+      if (w) {
+        w.document.write('<img src="' + dataURL + '" alt="我的画作" style="max-width:100%">');
+        w.document.title = '我的画作 - 右键保存图片';
+        w.document.body.style.margin = '20px';
+        w.document.body.style.background = '#f0f0f0';
+        showToast('已在新标签页打开，请右键保存');
+      } else {
+        showToast('保存失败，请允许弹出窗口或检查浏览器设置');
+      }
+    }
+  }
+
+  /* ====== 自定义画笔光标 ====== */
+  function updateCursor(e) {
+    let clientX, clientY;
+    if (e.touches && e.touches.length > 0) {
+      clientX = e.touches[0].clientX;
+      clientY = e.touches[0].clientY;
+    } else {
+      clientX = e.clientX;
+      clientY = e.clientY;
+    }
+    cursor.style.left = clientX + 'px';
+    cursor.style.top  = clientY + 'px';
+    const size = isEraser ? brushSize * 2 : brushSize;
+    cursor.style.width  = size + 'px';
+    cursor.style.height = size + 'px';
+    cursor.style.display = 'block';
+  }
+
+  /* ====== 状态栏 ====== */
+  function updateStatus() {
+    const brushLabel = { watercolor:'水彩笔', brush:'毛笔', sign:'签字笔', neutral:'中性笔', marker:'马克笔', liner:'勾线笔' };
+    const mode = isEraser ? '橡皮擦' : brushLabel[brushType] || brushType;
+    statusBar.textContent = '画笔：' + mode + ' | 颜色：' + (isEraser ? '—' : currentColor) + ' | 大小：' + brushSize;
+  }
+
+  /* ====== 事件绑定 ====== */
+
+  // 阻止右键菜单
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  // 鼠标
+  canvas.addEventListener('mousedown', (e) => { e.preventDefault(); startDraw(e); });
+  canvas.addEventListener('mousemove', (e) => { draw(e); updateCursor(e); });
+  canvas.addEventListener('mouseup', endDraw);
+  canvas.addEventListener('mouseleave', () => { endDraw(); cursor.style.display = 'none'; });
+  canvas.addEventListener('mouseenter', (e) => { cursor.style.display = 'block'; updateCursor(e); });
+
+  // 触摸
+  canvas.addEventListener('touchstart', (e) => { e.preventDefault(); startDraw(e); updateCursor(e); }, { passive: false });
+  canvas.addEventListener('touchmove',  (e) => { e.preventDefault(); draw(e); updateCursor(e); }, { passive: false });
+  canvas.addEventListener('touchend',   (e) => { e.preventDefault(); endDraw(); }, { passive: false });
+  canvas.addEventListener('touchcancel', () => { endDraw(); }, { passive: false });
+
+  // 工具栏 - 画笔类型
+  brushTypeEl.addEventListener('change', () => {
+    brushType = brushTypeEl.value;
+    if (isEraser) toggleEraser();
+    updateStatus();
+  });
+
+  // 工具栏 - 画笔粗细
+  brushSizeEl.addEventListener('input', () => {
+    brushSize = parseInt(brushSizeEl.value, 10);
+    sizeValueEl.textContent = brushSize;
+    updateStatus();
+  });
+
+  // 工具栏 - 橡皮擦
+  eraserBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    toggleEraser();
+  });
+
+  // 工具栏 - 清空
+  clearBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    showClearConfirm();
+  });
+
+  // 模态框按钮
+  modalConfirm.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    hideClearConfirm();
+    clearCanvas();
+  });
+
+  modalCancel.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    hideClearConfirm();
+  });
+
+  // 点击遮罩层关闭
+  modalOverlay.addEventListener('click', (e) => {
+    if (e.target === modalOverlay) hideClearConfirm();
+  });
+
+  // 工具栏 - 撤销
+  undoBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    undo();
+  });
+
+  // 工具栏 - 保存
+  saveBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    saveToLocal();
+  });
+
+  /* ====== 键盘快捷键 ====== */
+  document.addEventListener('keydown', (e) => {
+    // 如果焦点在模态框上，不触发快捷键
+    if (modalOverlay.classList.contains('active')) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        hideClearConfirm();
+      }
+      return;
+    }
+    if (e.ctrlKey && e.key === 'z') { e.preventDefault(); undo(); }
+    if (e.key === 'e' || e.key === 'E') { toggleEraser(); }
+    if (e.key === 's' && e.ctrlKey) { e.preventDefault(); saveToLocal(); }
+  });
+
+  /* ====== 窗口失焦时结束绘制 ====== */
+  window.addEventListener('blur', () => {
+    endDraw();
+    cursor.style.display = 'none';
+  });
+
+  /* ====== 初始化 ====== */
+  buildColorPanel();
+  initCanvas();
+  updateStatus();
+})();
+</script>
+</body>
+</html>

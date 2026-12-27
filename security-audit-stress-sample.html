@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>安全自检 · 高压样本</title>
+    <!-- ============================================================
+         静态安全地狱 · 全为“可在不运行代码情况下被发现”的问题
+         ============================================================ -->
+
+    <!-- 1. javascript: URI 导航 -->
+    <a href="javascript:alert(1)">点我</a>
+
+    <!-- 2. data: URI 执行脚本（旧浏览器 / 某些上下文） -->
+    <iframe src="data:text/html,<script>alert(1)</script>"></iframe>
+
+    <!-- 3. 动态脚本注入 -->
+    <script>
+        const script = document.createElement("script");
+        script.src = location.hash.slice(1); // 可控 src
+        document.head.appendChild(script);
+    </script>
+
+    <!-- 4. document.write + 用户输入 -->
+    <script>
+        const name = new URLSearchParams(location.search).get("name");
+        document.write("<h1>欢迎, " + name + "</h1>");
+    </script>
+
+    <!-- 5. innerHTML + 属性注入 -->
+    <script>
+        const avatar = new URLSearchParams(location.search).get("img");
+        document.body.innerHTML = '<img src="' + avatar + '">';
+    </script>
+
+    <!-- 6. 开放重定向 -->
+    <script>
+        const next = new URLSearchParams(location.search).get("next");
+        location.href = next; // 任意 URL 跳转
+    </script>
+
+    <!-- 7. postMessage 无 origin 校验 -->
+    <script>
+        window.addEventListener("message", (e) => {
+            eval(e.data); // 任意来源消息执行
+        });
+    </script>
+
+    <!-- 8. JSONP 回调名注入 -->
+    <script>
+        const callback = new URLSearchParams(location.search).get("cb");
+        const s = document.createElement("script");
+        s.src = "https://api.example.com/data?cb=" + callback;
+        document.head.appendChild(s);
+    </script>
+
+    <!-- 9. 原型链污染载体 -->
+    <script>
+        const config = JSON.parse('{"__proto__":{"isAdmin":true}}');
+        Object.assign({}, config);
+    </script>
+
+    <!-- 10. 不安全的正则（ReDoS 载体） -->
+    <script>
+        const email = new URLSearchParams(location.search).get("email");
+        /^(a+)+@/.test(email); // 嵌套量词
+    </script>
+
+    <!-- 11. 动态事件名 -->
+    <script>
+        const ev = new URLSearchParams(location.search).get("ev");
+        document.body.setAttribute("on" + ev, "alert(1)");
+    </script>
+
+    <!-- 12. base64 解码执行 -->
+    <script>
+        const payload = atob(new URLSearchParams(location.search).get("p"));
+        eval(payload);
+    </script>
+
+    <!-- 13. setTimeout 字符串 -->
+    <script>
+        const code = new URLSearchParams(location.search).get("c");
+        setTimeout(code, 1000);
+    </script>
+
+    <!-- 14. Function 构造器 -->
+    <script>
+        const expr = new URLSearchParams(location.search).get("expr");
+        new Function(expr)();
+    </script>
+
+    <!-- 15. 模板字符串拼接 SQL-like -->
+    <script>
+        const id = new URLSearchParams(location.search).get("id");
+        const query = `SELECT * FROM users WHERE id = ${id}`;
+        console.log(query);
+    </script>
+
+    <!-- 16. 危险的 sandbox 属性 -->
+    <iframe sandbox="allow-scripts" src="evil.html"></iframe>
+
+    <!-- 17. 缺少 SRI + 外部可控 JS -->
+    <script src="https://cdn.example.com/lib.js"></script>
+
+    <!-- 18. meta refresh 跳转 -->
+    <meta http-equiv="refresh" content="0; url=https://evil.com">
+
+    <!-- 19. 表单无 CSRF 保护 -->
+    <form action="https://api.example.com/transfer" method="POST">
+        <input type="hidden" name="to" value="attacker">
+        <input type="hidden" name="amount" value="1000">
+    </form>
+
+    <!-- 20. 硬编码密钥 -->
+    <script>
+        const API_KEY = "sk-8f3a1c2b4d6e7f9a0b1c2d3e4f5a6b7c";
+    </script>
+</head>
+<body>
+    <h1>安全测试样本</h1>
+</body>
+</html>

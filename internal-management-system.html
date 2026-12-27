@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>内部管理系统</title>
+    <!-- 规则1：Meta CSP 形同虚设（太宽） -->
+    <meta http-equiv="Content-Security-Policy" 
+          content="default-src * 'unsafe-inline'; img-src * data:; connect-src *;">
+    
+    <!-- 规则2：缺少 X-Frame-Options（点击劫持） -->
+    <!-- 规则3：缺少 HSTS（中间人） -->
+    
+    <style>
+        /* 规则4：CSS 注入点（用户可控） */
+        :root {
+            --theme-color: {{ userThemeColor }}; /* 后端直接拼接 */
+        }
+        body {
+            background: var(--theme-color);
+        }
+    </style>
+</head>
+<body>
+    <h1>欢迎, {{ userName }}</h1> <!-- 规则5：HTML 注入（非 XSS，但破坏结构） -->
+
+    <!-- 规则6：JSONP 回调污染 -->
+    <script src="/api/userinfo?callback=userInfoCallback"></script>
+
+    <!-- 规则7：动态域名加载（不受控） -->
+    <script src="https://{{ dynamicCdnDomain }}/lib.js"></script>
+
+    <!-- 规则8：内联事件 + 内联样式（CSP 放行） -->
+    <button onclick="doSave()" style="color: {{ buttonColor }};">
+        保存
+    </button>
+
+    <!-- 规则9：Blob URL 持久化脚本 -->
+    <script>
+        const maliciousCode = 'console.log(document.cookie)';
+        const blob = new Blob([maliciousCode], { type: 'text/javascript' });
+        const blobUrl = URL.createObjectURL(blob);
+        // 规则10：动态插入不受 CSP 限制的脚本
+        const s = document.createElement('script');
+        s.src = blobUrl;
+        document.head.appendChild(s);
+    </script>
+
+    <!-- 规则11：postMessage 无验证监听 -->
+    <script>
+        window.addEventListener('message', function(event) {
+            // 信任所有来源的消息
+            if (event.data.type === 'updateTheme') {
+                document.body.style.background = event.data.color;
+            }
+        });
+    </script>
+
+    <!-- 规则12：iframe 无 sandbox + 允许脚本 -->
+    <iframe src="https://untrusted-widget.com" allow="scripts"></iframe>
+
+    <!-- 规则13：localStorage 作为代码仓库 -->
+    <script>
+        // 规则14：从 localStorage 读取并执行“配置”
+        const config = JSON.parse(localStorage.getItem('appConfig') || '{}');
+        if (config.customScript) {
+            // 规则15：间接执行（非 eval，但效果一样）
+            new Function(config.customScript)();
+        }
+    </script>
+
+    <!-- 规则16：使用 document.write（已弃用且危险） -->
+    <script>
+        // 后端直接输出，无过滤
+        document.write('<div>欢迎回来, ' + userName + '</div>');
+    </script>
+
+    <!-- 规则17：注释泄露后端逻辑 -->
+    <!-- 
+        后端渲染逻辑：
+        if (user.isAdmin) {
+            // 显示管理员面板
+            echo '<div id="admin-panel"></div>';
+        }
+    -->
+
+    <!-- 规则18：表单无 CSRF 保护 -->
+    <form action="/admin/delete-user" method="POST">
+        <input type="hidden" name="userId" value="{{ targetUserId }}">
+        <button type="submit">删除用户</button>
+    </form>
+
+    <!-- 规则19：使用过时的 <marquee> 标签 -->
+    <marquee behavior="scroll" direction="left">系统公告</marquee>
+
+    <!-- 规则20：图片 src 为动态协议（可能触发伪协议） -->
+    <img src="{{ imageProtocol }}://cdn.com/avatar.png">
+
+</body>
+</html>
